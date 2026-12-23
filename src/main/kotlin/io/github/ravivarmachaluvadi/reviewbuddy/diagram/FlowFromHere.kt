@@ -1,0 +1,349 @@
+package io.github.ravivarmachaluvadi.reviewbuddy.diagram
+
+import com.intellij.openapi.project.Project
+import com.intellij.psi.PsiMethod
+import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.BlockKind
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallSequence
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallSequenceBuilder
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallSite
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallerWalk
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowStep
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowText
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.GraphLimits
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.MethodNode
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.NoEntryPoint
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.SeqBlock
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.SeqCall
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.SeqEvent
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
+
+/**
+ * What "Flow from here" draws: how many levels of calls ([depth], 1 = only the calls the method itself makes), and which
+ * kinds of call it leaves out. [simpleCalls] are getters, setters and builder steps ([io.github.ravivarmachaluvadi.reviewbuddy.graph.TrivialCalls],
+ * the same rule as the Flows and Diagram tabs); [libraryCalls] are library methods called on the project's types.
+ */
+data class FromHereOptions(
+    val depth: Int = CallSequenceBuilder.DEFAULT_DEPTH,
+    val simpleCalls: Boolean = false,
+    val libraryCalls: Boolean = true,
+    val privateMethods: Boolean = true,
+)
+
+/**
+ * The diagram, where each message's call is written (`m1`, `m2`, …), and the size line, e.g. "12 calls across 7 classes".
+ *
+ * @param root the calls drawn as a flow's steps (phase 5d): each under the method that makes it, in run order, once under
+ *   the same parent, and without the blocks they are in
+ */
+data class FromHere(val diagram: Diagram, val callSites: Map<String, CallSite>, val size: String, val root: FlowStep)
+
+/** Where a click on the "Flow from here" diagram takes the editor: a method, or the line where a call is written. */
+sealed interface FromHerePlace {
+    data class Method(val method: MethodNode) : FromHerePlace
+    /** [column]: where on the line the called method's name starts; null opens the line on its first character. */
+    data class Line(val filePath: String, val line: Int, val column: Int? = null) : FromHerePlace
+}
+
+/**
+ * "Flow from here": a method's calls as a numbered sequence diagram, in the order they run ([CallSequenceBuilder]).
+ *
+ * - The method drawn from is the first participant (`p1`); each class it reaches is another. Every call is a message,
+ *   numbered by `autonumber` in the order written, which is the order the calls run. There is no Client and no return
+ *   arrow, so step 1 is the first call the method makes. A call to another server is a dashed arrow ending "· RPC"
+ *   (phase 4i-1, [io.github.ravivarmachaluvadi.reviewbuddy.graph.ClientChains]).
+ * - Blocks: `alt`, `opt` and `loop`, labelled with the code's own condition (cut at 48 characters). A branch with no
+ *   calls isn't drawn (phase 4i-1); see [tidy].
+ * - Filters ([FromHereOptions]): a hidden private method's own calls stay, since they come from the same class. A client
+ *   chain's setup steps count as simple calls (phase 4i-1), so the chain draws as its last call. A method the branch
+ *   changed is always shown, in the same colour band as the branch's diagrams, and so is a simple call with a change
+ *   under it. A block left with no calls isn't drawn.
+ * - Above [MAX_PARTICIPANTS] participants the least-used classes share one participant, "Others", and their messages
+ *   name the class (`D.go`). A split, as the branch's sequence diagrams do, would cut through `alt` and `loop` blocks.
+ * - [Diagram.targets]: `p1` opens the method drawn from, each other participant the first method called on it, and
+ *   `m1`, `m2`, … the method each message calls; [FromHere.callSites] says where each message's call is written.
+ */
+object FlowFromHere {
+
+    const val MAX_PARTICIPANTS = 5
+
+    /** The merged participant's key: not a class name, so no class can take its place. */
+    private const val OTHERS = "<others>"
+
+    private const val SHOWN_ENTRY_POINTS = 3
+
+    /** Walks [method] and draws it. Inside a read action, in smart mode. */
+    fun draw(project: Project, method: PsiMethod, options: FromHereOptions = FromHereOptions(), changes: Map<String, ChangeKind> = emptyMap()): FromHere =
+        diagram(CallSequenceBuilder(project, options.depth).build(method), options, changes)
+
+    fun diagram(
+        sequence: CallSequence,
+        options: FromHereOptions = FromHereOptions(),
+        changes: Map<String, ChangeKind> = emptyMap(),
+        maxParticipants: Int = MAX_PARTICIPANTS,
+    ): FromHere {
+        require(maxParticipants >= 3) { "merging needs room for the method's class, one other and Others" }
+        val changed = changes.filterValues { it != ChangeKind.MECHANICAL }
+        val events = Filter(options, changed).apply(sequence.events)
+
+        val calls = ArrayList<SeqCall>().also { collect(events, it) }
+        val startClass = CallSequenceBuilder.classOf(sequence.start)
+        val classes = LinkedHashSet<String>().apply {
+            add(startClass)
+            calls.forEach { add(it.callerClass); add(classOf(it)) }
+        }
+        val merged = merged(classes.toList(), calls, maxParticipants)
+        fun slot(cls: String) = if (cls in merged) OTHERS else cls
+
+        // Participants in the order they first take part, each opening the first method called on it
+        val order = LinkedHashSet<String>().apply {
+            add(startClass)
+            calls.forEach { add(slot(it.callerClass)); add(slot(classOf(it))) }
+        }
+        val firstCalled = HashMap<String, MethodNode>().apply { put(startClass, sequence.start) }
+        calls.forEach { firstCalled.putIfAbsent(slot(classOf(it)), it.method) }
+        val ids = order.withIndex().associate { (i, slot) -> slot to "p${i + 1}" }
+        val position = order.withIndex().associate { (i, slot) -> slot to i }
+        val names = MermaidGenerator.participantNames(classes.filter { it !in merged })
+
+        val lines = arrayListOf("sequenceDiagram", "  autonumber")
+        ids.forEach { (slot, id) -> lines += "  participant $id as ${if (slot == OTHERS) "Others" else MermaidGenerator.escape(names.getValue(slot))}" }
+        val targets = LinkedHashMap<String, MethodNode>()
+        ids.forEach { (slot, id) -> firstCalled[slot]?.let { targets[id] = it } }
+        val sites = LinkedHashMap<String, CallSite>()
+
+        var number = 0
+        fun emit(list: List<SeqEvent>, indent: String) {
+            for (event in list) {
+                when (event) {
+                    is SeqCall -> {
+                        number++
+                        val to = slot(classOf(event))
+                        val name = if (to == OTHERS) event.method.display else MermaidGenerator.callName(event.method)
+                        val change = changed[event.method.key]
+                        // Mermaid's dotted arrow: a call to another server (phase 4i-1)
+                        val line = if (event.remote) "-->>" else "->>"
+                        val arrow = "${ids.getValue(slot(event.callerClass))}$line${ids.getValue(to)}: ${MermaidGenerator.escape(name)}${suffix(event, change)}"
+                        val band = change?.let(MermaidGenerator.BAND::get)
+                        if (band == null) {
+                            lines += indent + arrow
+                        } else {
+                            lines += "${indent}rect $band"
+                            lines += "$indent  $arrow"
+                            lines += "${indent}end"
+                        }
+                        targets["m$number"] = event.method
+                        sites["m$number"] = event.site
+                        if (event.inner.isNotEmpty()) {
+                            // What the called method does sits in a bar on its class (phase 4i-2)
+                            lines += "${indent}activate ${ids.getValue(to)}"
+                            emit(event.inner, indent)
+                            lines += "${indent}deactivate ${ids.getValue(to)}"
+                        }
+                    }
+                    is SeqBlock -> {
+                        // How many participants the block spans, from its leftmost to its rightmost: how wide Mermaid draws it
+                        val drawnAt = ArrayList<SeqCall>().also { collect(listOf(event), it) }
+                            .flatMap { listOf(position.getValue(slot(it.callerClass)), position.getValue(slot(classOf(it)))) }
+                        val span = if (drawnAt.isEmpty()) 1 else drawnAt.max() - drawnAt.min() + 1
+                        event.branches.forEachIndexed { i, branch ->
+                            val keyword = if (i == 0) event.kind.name.lowercase() else "else"
+                            lines += indent + "$keyword ${BlockLabels.text(blockLabel(branch.label), span)}".trimEnd()
+                            emit(branch.events, "$indent  ")
+                        }
+                        lines += "${indent}end"
+                    }
+                }
+            }
+        }
+        emit(events, "  ")
+
+        val size = sizeLine(calls.size, classes.size, merged.toList(), sequence.truncated)
+        return FromHere(Diagram(sequence.start.display, DiagramKind.SEQUENCE, lines.joinToString("\n"), targets), sites, size, steps(sequence.start, listOf(events), changed, emptySet()))
+    }
+
+    /**
+     * Where a click takes the editor. A double-click on a message opens the method it calls; a walk step (← →) opens the
+     * line where the call is written, so walking reads the code in the order it runs. A participant opens the first method
+     * called on it. A walk step whose call has no known line falls back to the method.
+     */
+    fun place(drawn: FromHere, hit: DiagramHit): FromHerePlace? {
+        val method = DiagramBridge.target(drawn.diagram, hit) ?: return null
+        if (hit.action == DiagramAction.WALK && hit.message != null) {
+            val site = drawn.callSites["m${hit.message}"]
+            if (site?.filePath != null && site.line != null) return FromHerePlace.Line(site.filePath, site.line, site.column)
+        }
+        return FromHerePlace.Method(method)
+    }
+
+    /**
+     * The step the caret lights, null for none (the panel then clears the highlight, phase 4i-2):
+     * - on a line ([filePath], 0-based [line]) with drawn calls: the call whose method name starts at or before the caret's
+     *   [column] (phase 4i-2: two calls on one line); before every one of them, or with no column, the first step written
+     *   on that line;
+     * - else the first step that calls the method the caret is in ([methodKey]).
+     */
+    fun selection(drawn: FromHere, filePath: String?, line: Int?, methodKey: String?, column: Int? = null): DiagramSelection.Message? {
+        if (filePath != null && line != null) {
+            val onLine = drawn.callSites.entries.filter { (_, site) -> site.filePath == filePath && site.line == line }
+            val atCaret = column?.let { caret -> onLine.filter { (_, site) -> site.column != null && site.column <= caret }.maxByOrNull { it.value.column!! } }
+            (atCaret ?: onLine.firstOrNull())?.let { return DiagramSelection.Message(it.key.removePrefix("m").toInt()) }
+        }
+        return methodKey?.let { DiagramBridge.selection(drawn.diagram, it) as? DiagramSelection.Message }
+    }
+
+    /** The branch's changed methods by key, for the change colours. Whitespace-only changes aren't coloured. */
+    fun changesOf(map: ChangeMap): Map<String, ChangeKind> =
+        map.files.flatMap { it.members }.filter { it.isMethod && it.kind != ChangeKind.MECHANICAL }.associate { it.key to it.kind }
+
+    /**
+     * The line above the diagram, from the walk up ([io.github.ravivarmachaluvadi.reviewbuddy.graph.CallGraphBuilder.callersUp]):
+     * "Reached from POST /orders", "Entry point: POST /orders", or why no entry point reaches it, as the Flows tab says it.
+     * While the project is being imported ([importing]) that isn't known yet.
+     */
+    fun reachedFrom(walk: CallerWalk, isTest: Boolean = false, callerDepth: Int = GraphLimits().callerDepth, importing: Boolean = false): String {
+        if (isTest) return "Test code, run by the test runner"
+        walk.entryPaths.firstOrNull { it.methods.size == 1 }?.let { return "Entry point: ${it.entryPoint.label}" }
+        val labels = walk.entryPaths.map { it.entryPoint.label }.distinct()
+        if (labels.isNotEmpty()) {
+            val more = labels.size - SHOWN_ENTRY_POINTS
+            return "Reached from " + labels.take(SHOWN_ENTRY_POINTS).joinToString(", ") + if (more > 0) " and $more more" else ""
+        }
+        if (importing) return FlowText.NOT_FOUND_YET
+        return "${NoEntryPoint.NOT_REACHED}: " + NoEntryPoint.why(listOf(walk), callerDepth)
+    }
+
+    // ---- helpers ----
+
+    private fun classOf(call: SeqCall): String = CallSequenceBuilder.classOf(call.method)
+
+    /**
+     * A block's label (a line of code) as Mermaid sequence text. Mermaid wraps a label to its block and hyphenates long
+     * words; a code such as `#gt;` inside a word was cut by the hyphen and drawn as garbage. So no code sits inside a word:
+     * - `"` is left alone: only flowchart labels need it coded;
+     * - `->`, `>=` and `<=` become → ≥ ≤, and any other `<` or `>` a code standing as a word of its own;
+     * - `;` and `#` (which end a label or start a code) become look-alikes needing no code: the Greek question mark
+     *   U+037E and the full-width number sign U+FF03.
+     */
+    private fun blockLabel(text: String): String = text
+        .replace("->", "→").replace(">=", "≥").replace("<=", "≤")
+        .replace(";", "\u037E").replace("#", "\uFF03")
+        .replace("<", " #lt; ").replace(">", " #gt; ")
+        .replace(Regex(" {2,}"), " ").trim()
+
+    /**
+     * [method] with the calls it makes as steps. A method called more than once under one caller is one step, with what
+     * each of its calls ([made]) does below it; a call back to one of the methods [above] isn't a step again.
+     */
+    private fun steps(method: MethodNode, made: List<List<SeqEvent>>, changes: Map<String, ChangeKind>, above: Set<String>): FlowStep {
+        val here = above + method.key
+        val calls = made.flatMap(::callsIn).filter { it.method.key !in here }.groupBy { it.method.key }.values
+        return FlowStep(method, changes[method.key], calls.map { same -> steps(same.first().method, same.map { it.inner }, changes, here) })
+    }
+
+    /** The calls of [events] themselves, in blocks or not, without what they call in turn. */
+    private fun callsIn(events: List<SeqEvent>): List<SeqCall> = events.flatMap { event ->
+        when (event) {
+            is SeqCall -> listOf(event)
+            is SeqBlock -> event.branches.flatMap { callsIn(it.events) }
+        }
+    }
+
+    private fun collect(events: List<SeqEvent>, into: MutableList<SeqCall>) {
+        for (event in events) {
+            when (event) {
+                is SeqCall -> {
+                    into += event
+                    collect(event.inner, into)
+                }
+                is SeqBlock -> event.branches.forEach { collect(it.events, into) }
+            }
+        }
+    }
+
+    /**
+     * The classes that share "Others" when there are more than [max]: all but the method's own class and the [max] - 2
+     * classes in the most messages (on a tie, the one that takes part first).
+     */
+    private fun merged(classes: List<String>, calls: List<SeqCall>, max: Int): Set<String> {
+        if (classes.size <= max) return emptySet()
+        val uses = HashMap<String, Int>()
+        calls.forEach { call -> setOf(call.callerClass, classOf(call)).forEach { uses.merge(it, 1, Int::plus) } }
+        val others = classes.drop(1)
+        val kept = others.sortedWith(compareByDescending<String> { uses[it] ?: 0 }.thenBy { others.indexOf(it) }).take(max - 2).toSet()
+        return others.filterNot { it in kept }.toCollection(LinkedHashSet())
+    }
+
+    private fun suffix(call: SeqCall, change: ChangeKind?): String = when {
+        change != null -> " · ${change.label}"
+        call.recursive -> " · recursive, not expanded"
+        call.method.outsideProject -> " · outside this project"
+        else -> ""
+    } + if (call.remote) " · RPC" else ""
+
+    /**
+     * A block as drawn, once its branches with no calls are left out (phase 4i-1: "if the deadline passed: nothing; else
+     * …" read wrong). Null when no branch has calls. One branch left makes it an `opt`; a bare `else` or `default` left
+     * alone says what it skips ("unless deadline ≤ 0", "unless case 1"). The first branch of "one of these runs" keeps
+     * saying so.
+     */
+    private fun tidy(block: SeqBlock): SeqBlock? {
+        val kept = block.branches.filter { it.events.isNotEmpty() }
+        if (kept.isEmpty()) return null
+        if (kept.size == block.branches.size) return block
+        var first = kept.first()
+        val oneOf = CallSequenceBuilder.ONE_OF
+        if (block.branches.first().label.startsWith(oneOf) && !first.label.startsWith(oneOf)) first = first.copy(label = oneOf + first.label)
+        if (kept.size == 1 && (first.label.isEmpty() || first.label == "default")) {
+            val skipped = block.branches.filter { it.events.isEmpty() }.map { it.label.removePrefix("if ") }
+            first = first.copy(label = CallSequenceBuilder.label("unless " + skipped.joinToString(" or ")))
+        }
+        val branches = listOf(first) + kept.drop(1)
+        return SeqBlock(if (branches.size == 1 && block.kind == BlockKind.ALT) BlockKind.OPT else block.kind, branches)
+    }
+
+    private fun sizeLine(calls: Int, classes: Int, merged: List<String>, truncated: Boolean): String {
+        if (calls == 0) return "No calls"
+        val parts = arrayListOf("${count(calls, "call", "calls")} across ${count(classes, "class", "classes")}")
+        if (merged.isNotEmpty()) {
+            val simple = merged.map { it.substringAfterLast('.') }
+            val listed = when {
+                simple.size == 1 -> simple[0]
+                simple.size <= 3 -> simple.dropLast(1).joinToString(", ") + " and " + simple.last()
+                else -> simple.take(3).joinToString(", ") + " and ${simple.size - 3} more"
+            }
+            parts += "$listed drawn as Others"
+        }
+        if (truncated) parts += "stopped at ${CallSequenceBuilder.MAX_CALLS} calls"
+        return parts.joinToString(" · ")
+    }
+
+    private fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
+
+    /**
+     * Leaves out what [options] hides, keeping anything the branch changed (and the calls that lead to it). A client
+     * chain's setup step counts as a simple call (phase 4i-1), with what it calls in turn.
+     */
+    private class Filter(private val options: FromHereOptions, private val changes: Map<String, ChangeKind>) {
+
+        fun apply(events: List<SeqEvent>): List<SeqEvent> = events.flatMap { event ->
+            when (event) {
+                is SeqCall -> {
+                    val changedHere = event.method.key in changes
+                    when {
+                        event.method.outsideProject && !options.libraryCalls && !changedHere -> emptyList()
+                        (event.method.trivial || event.setup) && !options.simpleCalls && !hasChange(event) -> emptyList()
+                        event.isPrivate && !options.privateMethods && !changedHere -> apply(event.inner)
+                        else -> listOf(event.copy(inner = apply(event.inner)))
+                    }
+                }
+                is SeqBlock -> listOfNotNull(tidy(event.copy(branches = event.branches.map { it.copy(events = apply(it.events)) })))
+            }
+        }
+
+        private fun hasChange(event: SeqEvent): Boolean = when (event) {
+            is SeqCall -> event.method.key in changes || event.inner.any(::hasChange)
+            is SeqBlock -> event.branches.any { branch -> branch.events.any(::hasChange) }
+        }
+    }
+}

@@ -1,0 +1,38 @@
+<idea-plugin>
+    <id>io.github.ravivarmachaluvadi.reviewbuddy.ai</id>
+    <name>Review Buddy AI</name>
+    <vendor>Ravi Varma Chaluvadi</vendor>
+    <description><![CDATA[
+        <p>An optional add-on for Review Buddy: "Explain this flow" puts a question about one flow of your branch together,
+        with its steps, the diff of each changed method on it and your team's review guide, and shows you the exact text. Copy it to any chat you may
+        use, or send it to a model you set up: one on your own computer (LM Studio, Ollama), your
+        company's gateway, or Claude.</p>
+        <p>Nothing is sent until you set up a model in Settings | Tools | Review Buddy AI and press Send in the preview.</p>
+        <p>AI agents can read your branch's flows through IntelliJ's own MCP server: method names, relative paths and line numbers, no
+        code. This is off until you switch it on for a project in Settings | Tools | Review Buddy AI | AI Agents.</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.java</depends>
+    <depends>io.github.ravivarmachaluvadi.reviewbuddy</depends>
+    <!-- IntelliJ's own MCP server, for AI agents. Without it the add-on works the same, and there is nothing for agents. -->
+    <depends optional="true" config-file="reviewbuddy-ai-mcp.xml">com.intellij.mcpServer</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationConfigurable parentId="tools" id="ReviewBuddyAI.Settings" displayName="Review Buddy AI"
+                                 instance="io.github.ravivarmachaluvadi.reviewbuddy.ai.AiConfigurable"/>
+    </extensions>
+
+    <actions>
+        <!-- Last in the toolbars of the Flows, Diagram and Flow from here tabs: the slot Review Buddy leaves for other plugins -->
+        <action id="ReviewBuddyAI.ExplainFlow" class="io.github.ravivarmachaluvadi.reviewbuddy.ai.ExplainFlowAction"
+                text="Explain This Flow…" icon="AllIcons.Actions.IntentionBulb"
+                description="Put a question about the flow shown together, with the diff of each changed method on it, and preview it">
+            <add-to-group group-id="ReviewBuddy.FlowActions"/>
+        </action>
+        <action id="ReviewBuddyAI.EarlierAnswers" class="io.github.ravivarmachaluvadi.reviewbuddy.ai.EarlierAnswersAction"
+                text="Review Buddy AI: Earlier Answers…" description="Read, copy or delete the answers kept on this computer">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

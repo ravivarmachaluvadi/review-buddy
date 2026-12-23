@@ -1,0 +1,70 @@
+<idea-plugin>
+    <id>io.github.ravivarmachaluvadi.reviewbuddy</id>
+    <name>Review Buddy</name>
+    <vendor>Ravi Varma Chaluvadi</vendor>
+    <description><![CDATA[
+        <p>See what a Java branch really changes, before you read the diff. Review Buddy is for reviewing a branch you don't know,
+        or checking your own before you open a pull request.</p>
+        <p>It compares the Git branch you have checked out with <code>master</code> or <code>main</code>, finds the changed methods,
+        and follows the calls back to where work enters the code: REST endpoints, message listeners, scheduled jobs.</p>
+        <ul>
+            <li><b>Overview:</b> changed files and methods, sorted by what matters, with the same edit in many places shown once</li>
+            <li><b>Flows:</b> each path from an entry point to the changes, numbered in reading order, with ticks for what you have read</li>
+            <li><b>Diagram:</b> the same path as a flowchart or sequence diagram; double-click a box to open its code</li>
+            <li><b>Hints:</b> 11 checks for things that often cause trouble after a merge, such as a changed public signature, a changed
+            query, an empty catch or a new version of a library</li>
+            <li><b>Tour:</b> the changes one by one, with notes the author of the branch left for you</li>
+            <li><b>Flow from here:</b> right-click any Java method to see the calls it makes, in the order they run</li>
+        </ul>
+        <p>Works best with Spring; JAX-RS, Kafka, JMS, RabbitMQ and MyBatis are known too. It follows calls in Java code only: files in
+        other languages are listed but not traced, and calls made by reflection are not found.</p>
+        <p>Everything is worked out inside the IDE. Review Buddy sends nothing anywhere, collects no data, and has no AI in it.</p>
+    ]]></description>
+    <change-notes><![CDATA[
+        <p>The first public release:</p>
+        <ul>
+            <li>Overview, Flows, Diagram, Hints, Tour and Flow from here, in one tool window</li>
+            <li>An icon in the editor beside each method the branch changed, with its callers and entry points</li>
+            <li>Changed library versions in Maven and Gradle builds, with the modules that get them</li>
+        </ul>
+    ]]></change-notes>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.java</depends>
+    <depends>Git4Idea</depends>
+    <!-- The Diagram tab draws in JCEF, the IDE's built-in browser. From 2026.2 JCEF is its own bundled plugin; in 2025.2 it
+         is part of the platform and this id doesn't exist, so the dependency is optional. Without it the tab shows the
+         Mermaid text instead. -->
+    <depends optional="true" config-file="reviewbuddy-jcef.xml">com.intellij.modules.jcef</depends>
+    <!-- Only to know while Maven imports the project. Without it Review Buddy works the same, but can't say so. -->
+    <depends optional="true" config-file="reviewbuddy-maven.xml">org.jetbrains.idea.maven</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="Review Buddy" anchor="right" icon="/icons/reviewBuddy.svg"
+                    factoryClass="io.github.ravivarmachaluvadi.reviewbuddy.ui.ReviewBuddyToolWindowFactory"/>
+        <!-- An icon beside each method the branch changed: "Modified · 7 callers · in POST /orders" on hover, a click opens
+             its diff. Can be switched off in Settings › Editor › General › Gutter Icons. -->
+        <codeInsight.lineMarkerProvider language="JAVA"
+                                        implementationClass="io.github.ravivarmachaluvadi.reviewbuddy.ui.ChangeMarkerProvider"/>
+        <!-- While Gradle imports the project (and Maven, in reviewbuddy-maven.xml), the tabs say that flows may be missing -->
+        <externalSystemTaskNotificationListener implementation="io.github.ravivarmachaluvadi.reviewbuddy.ui.GradleImportTasks"/>
+    </extensions>
+
+    <projectListeners>
+        <listener class="io.github.ravivarmachaluvadi.reviewbuddy.ui.GradleDataImport"
+                  topic="com.intellij.openapi.externalSystem.service.project.manage.ProjectDataImportListener"/>
+    </projectListeners>
+
+    <actions>
+        <!-- Right-click in a Java method: its calls in the order they run, on the tool window's "Flow from here" tab -->
+        <action id="ReviewBuddy.FlowFromHere" class="io.github.ravivarmachaluvadi.reviewbuddy.ui.FlowFromHereAction"
+                text="Flow from here" icon="/icons/reviewBuddy.svg"
+                description="Draw the calls this method makes, in the order they run, as a numbered sequence diagram">
+            <!-- Beside Find Usages: at the end of this long menu it was below the visible part -->
+            <add-to-group group-id="EditorPopupMenu1.FindRefactor" anchor="after" relative-to-action="FindUsages"/>
+        </action>
+        <!-- Empty here: another plugin can add an action for the flow shown, and it comes last in the toolbars of the
+             Flows, Diagram and Flow from here tabs. The action finds the flow through SelectedFlow.KEY. -->
+        <group id="ReviewBuddy.FlowActions"/>
+    </actions>
+</idea-plugin>

@@ -1,0 +1,7 @@
+<!-- Loaded when IntelliJ's Maven plugin is on: tells Review Buddy while Maven imports the project. See plugin.xml. -->
+<idea-plugin>
+    <applicationListeners>
+        <listener class="io.github.ravivarmachaluvadi.reviewbuddy.ui.MavenImports"
+                  topic="org.jetbrains.idea.maven.project.MavenSyncListener"/>
+    </applicationListeners>
+</idea-plugin>

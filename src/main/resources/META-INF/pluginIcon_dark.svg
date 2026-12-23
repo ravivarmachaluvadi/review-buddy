@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <!-- Review Buddy: a branch leaves the main line and ends in a change that has been read -->
+  <path d="M9 11.5v17M9 26c0-6 4-7 9-7" fill="none" stroke="#AEB8C2" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="9" cy="8" r="4.5" fill="#2B2D30" stroke="#AEB8C2" stroke-width="3"/>
+  <circle cx="9" cy="32" r="4.5" fill="#2B2D30" stroke="#AEB8C2" stroke-width="3"/>
+  <circle cx="27" cy="19" r="10.5" fill="#2BB8A5"/>
+  <path d="M22 19.5l3.6 3.6 6.6-7.4" fill="none" stroke="#12312D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

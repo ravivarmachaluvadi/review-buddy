@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 13 13">
+  <!-- Gutter marker beside a changed method: the tool window icon at gutter size (12 px), with the changed node filled -->
+  <circle cx="3" cy="3" r="1.6" fill="none" stroke="#6C707E" stroke-width="1.2"/>
+  <circle cx="3" cy="10" r="1.6" fill="none" stroke="#6C707E" stroke-width="1.2"/>
+  <circle cx="10" cy="5" r="2" fill="#3574F0" stroke="#3574F0" stroke-width="1"/>
+  <path d="M3 4.6v3.8M3 8.2c0-2 7-1 7-1.6" fill="none" stroke="#6C707E" stroke-width="1.2"/>
+</svg>
