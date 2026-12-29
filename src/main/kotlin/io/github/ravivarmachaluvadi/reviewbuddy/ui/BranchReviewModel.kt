@@ -536,7 +536,7 @@ class BranchReviewModel(private val project: Project) : Disposable {
                     if (paths == null) {
                         readAll(root)
                     } else {
-                        FreshFiles.reread(root, paths)
+                        FreshFiles.reread(project, root, paths)
                         "${paths.size} files: ${paths.joinToString(", ")}"
                     }
                 }

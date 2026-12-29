@@ -1,6 +1,7 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.diff
 
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.FileTypeRegistry
@@ -37,7 +38,7 @@ import java.nio.file.Path
  * reported nothing. Headless tests have no watcher, so there every refresh re-checks everything it is given, and a test
  * can't tell a refresh without the marking from this one; `runIde` is the proof.
  *
- * All functions return once IntelliJ has read the files. Not on the UI thread, and not inside a read action (the
+ * All functions return once IntelliJ has read the files and parsed them anew. Not on the UI thread, and not inside a read action (the
  * refresh needs a write action on the UI thread).
  */
 internal object FreshFiles {
@@ -47,7 +48,7 @@ internal object FreshFiles {
      * to it, the folder holding it reloads its list of files, or with that folder new too, the nearest folder it knows,
      * all levels down.
      */
-    fun reread(root: Path, paths: Collection<String>) {
+    fun reread(project: Project, root: Path, paths: Collection<String>) {
         if (paths.isEmpty()) return
         val fs = LocalFileSystem.getInstance()
         val files = LinkedHashSet<VirtualFile>()
@@ -78,7 +79,8 @@ internal object FreshFiles {
         }
         if (files.isNotEmpty()) VfsUtil.markDirtyAndRefresh(false, false, false, *files.toTypedArray())
         if (folders.isNotEmpty()) VfsUtil.markDirtyAndRefresh(false, false, true, *folders.toTypedArray())
-        if (deepFolders.isNotEmpty()) VfsUtil.markDirtyAndRefresh(false, true, true, *deepFolders.toTypedArray())
+        if (deepFolders.isNotEmpty()) allLevels(deepFolders)
+        waitUntilParsed(project)
     }
 
     /**
@@ -89,8 +91,26 @@ internal object FreshFiles {
     fun repository(project: Project, root: Path) {
         val folders = folders(project, root)
         folders.forEach { forEachKnown(it) { } }
-        VfsUtil.markDirtyAndRefresh(false, true, true, *folders.toTypedArray())
+        allLevels(folders)
+        waitUntilParsed(project)
     }
+
+    /**
+     * IntelliJ takes over a changed file's text at once, but parses it anew only later, in the background, when it has parsed
+     * the file before. Until then a search finds the new file and reads the old methods: Refresh and the comparison after a
+     * checkout could show the old flow without a word (phase 7p, seen in a test on Linux).
+     */
+    private fun waitUntilParsed(project: Project) {
+        if (!project.isDisposed) ReadAction.nonBlocking<Unit> { }.withDocumentsCommitted(project).executeSynchronously()
+    }
+
+    /**
+     * Twice, because IntelliJ refreshes files by itself, too (when it opens a project, or its window gets the focus). One that
+     * is just running takes along what is marked here; ours, next in line, finds nothing marked any more and is back before
+     * the changes the other one found are applied, so the old files would be compared (phase 7p). By the second time the
+     * other one has looked at everything: a change still waiting is found again, and waited for.
+     */
+    private fun allLevels(folders: Collection<VirtualFile>) = repeat(2) { VfsUtil.markDirtyAndRefresh(false, true, true, *folders.toTypedArray()) }
 
     /** The repository, and the project's folders that lie outside it (another repository, whose code may call this one's). */
     private fun folders(project: Project, root: Path): List<VirtualFile> {

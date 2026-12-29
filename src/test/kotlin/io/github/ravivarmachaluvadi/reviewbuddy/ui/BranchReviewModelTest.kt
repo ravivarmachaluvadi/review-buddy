@@ -362,8 +362,23 @@ class BranchReviewModelTest : LightJavaCodeInsightFixtureTestCase() {
         model.refresh()
         waitUntil("the Refresh comparison", 5_000) { steps.finished.size == 2 }
 
-        assertEquals("Prices: priceInCents | Coupons: none | Old: old | Codes: none", steps.reads.last())
+        val want = "Prices: priceInCents | Coupons: none | Old: old | Codes: none"
+        if (steps.reads.last() != want) {
+            val io = File(repo, PRICES)
+            val vf = LocalFileSystem.getInstance().findFileByIoFile(io)!!
+            fun state() = "[${System.currentTimeMillis() % 1_000_000}] disk ${io.length()} bytes at ${io.lastModified()}, IntelliJ ${vf.length} bytes at ${vf.timeStamp}, its text ${String(vf.contentsToByteArray()).lines()[2].trim()}, index ${code()}, " +
+                "refresh running ${com.intellij.openapi.vfs.newvfs.RefreshQueueImpl.isRefreshInProgress()}, events pending ${com.intellij.openapi.vfs.newvfs.RefreshQueueImpl.isEventProcessingInProgress()}"
+            val said = mutableListOf("reads ${steps.reads}", "reread ${model.rereadsForTests}", "started ${steps.started}", state())
+            Thread.sleep(300); said += "after 0.3 s " + state()
+            Thread.sleep(2_000); said += "after 2.3 s " + state()
+            runInEdtAndWait { com.intellij.psi.PsiManager.getInstance(project).dropPsiCaches() }; said += "PSI caches dropped " + state()
+            io_github_refresh(repo); said += "read again " + state()
+            throw IllegalStateException("DIAGNOSIS\n" + said.joinToString("\n"))
+        }
+        assertEquals(want, steps.reads.last())
     }
+
+    private fun io_github_refresh(repo: File) = io.github.ravivarmachaluvadi.reviewbuddy.diff.FreshFiles.repository(project, repo.toPath())
 
     /**
      * The cost guard: the first comparison and Refresh read the whole repository again, a checkout exactly the files git

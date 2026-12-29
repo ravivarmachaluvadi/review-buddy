@@ -7,12 +7,18 @@ import com.intellij.openapi.file.exclude.OverrideFileTypeManager
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.VirtualFileWithId
+import com.intellij.openapi.vfs.local.FileWatcherNotificationSink
+import com.intellij.openapi.vfs.local.PluggableFileWatcher
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.ManagingFS
 import com.intellij.openapi.vfs.newvfs.NewVirtualFile
+import com.intellij.openapi.vfs.newvfs.RefreshQueueImpl
+import com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
@@ -24,15 +30,22 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.FileBasedIndexImpl
 import io.github.ravivarmachaluvadi.reviewbuddy.GitFolder
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowText
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SpringStubs
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.JavaMembers
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.readPsiInSmartMode
 import io.github.ravivarmachaluvadi.reviewbuddy.ui.ReviewSnapshot
 import io.github.ravivarmachaluvadi.reviewbuddy.ui.ReviewSteps
 import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Phase 7p's test IDE: a branch switched while it was closed. Right after a start IntelliJ holds few folders in memory, and
@@ -75,6 +88,79 @@ class FreshFilesTest : LightJavaCodeInsightFixtureTestCase() {
         })
         FreshFiles.repository(project, repo.root)
         assertEquals(listOf("gone Old.java", "new New.java"), events.sorted())
+    }
+
+    /**
+     * IntelliJ's file watcher as it was in phase 4g: it runs, but reports nothing of what is done in a terminal. A refresh looks
+     * only at files marked as possibly changed then; without a watcher, as in other tests, it looks at everything it is given.
+     */
+    private fun aWatcherThatReportsNothing() = PluggableFileWatcher.EP_NAME.point.registerExtension(object : PluggableFileWatcher() {
+        override fun initialize(managingFS: ManagingFS, notificationSink: FileWatcherNotificationSink) = Unit
+        override fun dispose() = Unit
+        override fun isOperational() = true
+        override fun isSettingRoots() = false
+        override fun setWatchRoots(recursive: List<String>, flat: List<String>, shuttingDown: Boolean) = Unit
+        override fun startup() = Unit
+        override fun shutdown() = Unit
+    }, testRootDisposable)
+
+    /** The files whose new text IntelliJ has taken over since. */
+    private fun applied() = CopyOnWriteArrayList<String>().also { names ->
+        project.messageBus.connect(testRootDisposable).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
+            override fun after(all: List<VFileEvent>) {
+                for (e in all) if (e is VFileContentChangeEvent) names += e.file.name
+            }
+        })
+    }
+
+    fun testChangesTheWatcherDoesntReportAreFound() {
+        repo.write("src/A.java", "class A { }")
+        repo.write("src/B.java", "class B { }")
+        known("src/A.java")
+        known("src/B.java")
+        aWatcherThatReportsNothing()
+        val applied = applied()
+        repo.write("src/A.java", "class Changed { }")
+        FreshFiles.reread(project, repo.root, listOf("src/A.java"))
+        assertEquals(listOf("A.java"), applied.toList())
+        repo.write("src/B.java", "class Changed { }")
+        FreshFiles.repository(project, repo.root)
+        assertEquals(listOf("A.java", "B.java"), applied.toList())
+    }
+
+    /**
+     * IntelliJ refreshes files by itself, too, for example when its window gets the focus. One that is just running takes along
+     * what [FreshFiles] marks, so ours finds nothing left to do; it mustn't come back before that change is applied.
+     */
+    fun testARefreshOfIntelliJsOwnAtTheSameTime() {
+        repo.write("src/A.java", "class A { }")
+        val file = known("src/A.java")
+        repo.write("src/A.java", "class Changed { }")
+        aWatcherThatReportsNothing()
+        val applied = applied()
+
+        val held = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        RefreshQueueImpl.setTestListener {
+            held.countDown()
+            goOn.await(10, TimeUnit.SECONDS)
+        }
+        val slow = AtomicBoolean(true)
+        VirtualFileManager.getInstance().addAsyncFileListener({ if (slow.getAndSet(false)) Thread.sleep(700); null }, testRootDisposable)
+        try {
+            VfsUtil.markDirtyAndRefresh(true, true, false, known(""))
+            assertTrue("IntelliJ's own refresh runs", held.await(10, TimeUnit.SECONDS))
+            val ours = CompletableFuture.runAsync({ FreshFiles.repository(project, repo.root) }, AppExecutorUtil.getAppExecutorService())
+            Thread.sleep(500) // ours has marked the files and waits for its turn
+            goOn.countDown()
+            ours.get(10, TimeUnit.SECONDS)
+            // Not the text: IntelliJ may fetch that from the disk while its record, which the index goes by, is still the old one
+            assertEquals("the change is applied", setOf("A.java"), applied.toSet())
+            assertEquals("class Changed { }".length.toLong(), file.length)
+        } finally {
+            RefreshQueueImpl.setTestListener(null)
+            goOn.countDown()
+        }
     }
 
     /** A project of two repositories: the other one's code may call the compared one's. */
@@ -121,8 +207,32 @@ class FreshFilesTest : LightJavaCodeInsightFixtureTestCase() {
         assertFalse("no search finds it", knowsApi())
     }
 
-    /** IntelliJ forgets its kept "no such class" by itself, but only when the UI thread has time. */
+    /** What IntelliJ does by itself when the UI thread has time: forget its kept "no such class", parse a changed file anew. */
     private fun keepTheUiThreadBusy() = ApplicationManager.getApplication().invokeLater({ Thread.sleep(700) }, ModalityState.any())
+
+    /**
+     * IntelliJ takes over the text of a changed file at once, but parses it anew only when its UI thread has time. Until then a
+     * search finds the new file and reads the old methods, as Refresh did on Linux.
+     */
+    fun testAChangedFileIsParsedAnewBeforeTheNextRead() {
+        openShop()
+        fun change(method: String) = repo.write("src/shop/Service.java", "package shop;\npublic class Service {\n    void $method() { }\n}\n")
+        fun methods() = readPsiInSmartMode(project) {
+            JavaMembers.methods(JavaPsiFacade.getInstance(project).findClass("shop.Service", GlobalSearchScope.projectScope(project))!!).map { it.name }
+        }
+        assertEquals(listOf("save"), methods())
+        project.messageBus.connect(testRootDisposable).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
+            override fun after(all: List<VFileEvent>) {
+                if (all.any { it.path.endsWith("Service.java") }) keepTheUiThreadBusy()
+            }
+        })
+        change("store")
+        FreshFiles.repository(project, repo.root)
+        assertEquals("the whole repository read again", listOf("store"), methods())
+        change("keep")
+        FreshFiles.reread(project, repo.root, listOf("src/shop/Service.java"))
+        assertEquals("one file read again", listOf("keep"), methods())
+    }
 
     /** The controller calls the changed method, but no search finds it: without a word the flow would be missing. */
     fun testAFileThatWasNeverIndexedIsIndexedBeforeTheFlows() {
