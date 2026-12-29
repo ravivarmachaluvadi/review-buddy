@@ -4,6 +4,7 @@ import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiMethod
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.Hint
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.HintKind
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.JavaMembers
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 import io.github.ravivarmachaluvadi.reviewbuddy.sql.MapperXml
 
@@ -39,6 +40,15 @@ internal object RepositoryQueryRule : HintRule {
             val source = source(method) ?: return@mapNotNull null
             file.hint(HintKind.REPOSITORY_QUERY, "${Code.describe(member)} ${Code.verb(member)}: $source", member)
         }
+
+    /**
+     * What decides [method]'s query, to tell a changed one from the same one (phase 7a): its query annotation, or for a Spring
+     * Data method with none its header. Null when it has no query of its own.
+     */
+    fun query(method: PsiMethod): List<String>? {
+        Code.annotation(method, queryAnnotations)?.let { return JavaMembers.tokens(it) }
+        return if (method.body == null && method.containingClass?.let(::isSpringDataRepository) == true) listOf(JavaMembers.methodHeader(method), method.name) else null
+    }
 
     private fun source(method: PsiMethod): String? {
         val cls = method.containingClass

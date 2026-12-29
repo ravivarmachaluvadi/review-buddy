@@ -1,12 +1,18 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.diagram
 
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.Condition
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.Conditions
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.Flow
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowStep
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.MessageName
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.MethodNode
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.UnlinkedSend
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.changedPathsOnly
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.visitAll
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.withoutSimpleCalls
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 import io.github.ravivarmachaluvadi.reviewbuddy.sql.MapperStatements
+import java.util.IdentityHashMap
 
 enum class DiagramKind { FLOWCHART, SEQUENCE }
 
@@ -28,6 +34,8 @@ data class LegendEntry(val label: String, val fill: String, val stroke: String, 
  *   `m1`, `m2`, … (the messages, in the order written in this part, each opening the method it calls)
  * @param aliases a method drawn in another's box or message, by key → that method's key: an interface method drawn
  *   with its only implementation (phase 4i-3), so the caret in it lights the implementation's box
+ * @param tips a flowchart's arrows that run only under a condition (phase 7d), or stand for a message (phase 7c): the arrow's id
+ *   (`L_n1_n2_0`) → the whole condition, which its label may cut, and the message
  */
 data class Diagram(
     val title: String,
@@ -35,6 +43,7 @@ data class Diagram(
     val source: String,
     val targets: Map<String, MethodNode>,
     val aliases: Map<String, String> = emptyMap(),
+    val tips: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -51,11 +60,18 @@ data class Diagram(
  * An SQL step (phase 4f-2b: a mapper XML statement, or a method written with `@Select` and its siblings) is a cylinder
  * in the flowchart. In the sequence diagram a mapper XML statement is a message to a participant of its own, named by
  * its XML file (`ClusterMapper.xml`); an annotated method stays on its interface, its message marked "· SQL".
+ *
+ * A message on its way to a listener (phase 7c) is a dashed arrow that says "by message, Kafka orders". One sent to no listener
+ * that is known is a line in the sender's box, or a note beside the sender.
  */
 object MermaidGenerator {
 
     /** Participants in one sequence diagram, the Client included: wider diagrams don't fit a tool window. */
     const val MAX_PARTICIPANTS = 5
+
+    /** Arrows and characters in one flowchart: Mermaid refuses more than 500 and 50,000, and draws an error instead (phase 7j). */
+    const val MAX_ARROWS = 490
+    const val MAX_TEXT = 49_000
 
     private const val CLIENT = ""
 
@@ -110,12 +126,76 @@ object MermaidGenerator {
         ChangeKind.DELETED to "rgba(122, 122, 122, 0.16)",
     )
 
-    fun flowchart(flow: Flow, showSimpleCalls: Boolean = false, changedPathsOnly: Boolean = false): Diagram {
+    /**
+     * [conditions] (phase 7d): the arrow of a call that runs only under a condition says it, and calls of one method under
+     * different conditions have an arrow each, up to [Arrows.APART]. Off: one plain arrow for each pair of methods.
+     *
+     * A flow too big for Mermaid is cut ([fitting]), and a box says how many calls are left out.
+     */
+    fun flowchart(flow: Flow, showSimpleCalls: Boolean = false, changedPathsOnly: Boolean = false, conditions: Boolean = true): Diagram {
         val view = shown(flow, showSimpleCalls, changedPathsOnly)
-        val root = view.root
+        var arrows = MAX_ARROWS
+        while (true) {
+            val (root, left) = fitting(view.root, arrows, conditions)
+            val diagram = flowchart(flow, view, root, left, conditions)
+            if (diagram.source.length <= MAX_TEXT || arrows <= 1) return diagram
+            arrows = minOf(arrows - 1, arrows * MAX_TEXT / diagram.source.length)
+        }
+    }
+
+    /**
+     * [root] with as many of its calls as [room] arrows can show, and how many calls that leaves out: the ways to a changed
+     * method first, then the others; of both, what is nearest the entry point.
+     */
+    private fun fitting(root: FlowStep, room: Int, conditions: Boolean): Pair<FlowStep, Int> {
+        val leads = IdentityHashMap<FlowStep, Boolean>()
+        val all = HashSet<Pair<String, String>>()
+        var needed = 1 // the entry point's own arrow
+        fun arrows(step: FlowStep) = if (conditions) Arrows.apart(step.under).size else 1
+        fun look(step: FlowStep): Boolean {
+            val below = step.children.map { child ->
+                if (all.add(step.method.key to child.method.key)) needed += arrows(child)
+                look(child)
+            }
+            return (step.change != null || step.removed.isNotEmpty() || true in below).also { leads[step] = it }
+        }
+        look(root)
+        val gone = HashSet<Pair<String, String>>()
+        fun removed(step: FlowStep) {
+            step.removed.mapTo(gone) { step.method.key to it.target.key }
+            step.children.forEach(::removed)
+        }
+        removed(root)
+        needed += gone.size
+        if (needed <= room) return root to 0
+
+        val kept = HashSet<Pair<String, String>>()
+        var used = 1 + gone.size
+        for (changesOnly in listOf(true, false)) {
+            val queue = ArrayDeque(listOf(root))
+            while (queue.isNotEmpty()) {
+                val step = queue.removeFirst()
+                for (child in step.children) {
+                    if (changesOnly && !leads.getValue(child)) continue
+                    val call = step.method.key to child.method.key
+                    if (call !in kept) {
+                        if (used + arrows(child) > room) continue
+                        used += arrows(child)
+                        kept += call
+                    }
+                    queue += child
+                }
+            }
+        }
+        fun cut(step: FlowStep): FlowStep = step.copy(children = step.children.filter { (step.method.key to it.method.key) in kept }.map(::cut))
+        return cut(root) to all.size - kept.size
+    }
+
+    private fun flowchart(flow: Flow, view: Shown, root: FlowStep, left: Int, conditions: Boolean): Diagram {
         val ids = LinkedHashMap<String, String>()
         val boxes = ArrayList<FlowStep>()
-        val arrows = LinkedHashSet<Pair<String, String>>()
+        val calls = LinkedHashMap<Pair<String, String>, LinkedHashSet<List<Condition>>>()
+        val sent = HashMap<Pair<String, String>, MessageName>()
 
         fun id(step: FlowStep): String = ids.getOrPut(step.method.key) {
             boxes += step
@@ -125,7 +205,8 @@ object MermaidGenerator {
         fun visit(step: FlowStep) {
             val from = id(step)
             for (child in step.children) {
-                arrows += from to id(child)
+                calls.getOrPut(from to id(child)) { LinkedHashSet() } += child.under
+                child.byMessage?.let { sent[from to id(child)] = it }
                 visit(child)
             }
         }
@@ -150,33 +231,37 @@ object MermaidGenerator {
         boxes.forEach { step ->
             val second = view.ownChange(step)?.label
                 ?: if (step.method.key in removedOnly) "no longer called" else if (step.method.outsideProject) "outside this project" else null
-            val text = listOfNotNull(step.method.display, second, view.declared[step.method.key])
-            val label = "\"${text.joinToString("<br>", transform = ::escape)}\""
-            // Mermaid's [( )] is a cylinder, the usual sign for a database
-            lines += "  ${ids.getValue(step.method.key)}" + if (step.method.sql) "[($label)]" else "[$label]"
+            val text = listOfNotNull(step.method.display, second, view.declared[step.method.key]) + step.sends.flatMap(::sendsTo)
+            lines += "  " + box(ids.getValue(step.method.key), text, step.method.sql)
         }
-        lines += "  ep --> ${ids.getValue(root.method.key)}"
-        arrows.forEach { (from, to) -> lines += "  $from --> $to" }
-        gone.forEach { (from, to) -> lines += "  $from -.->|no longer| $to" }
+        val arrows = Arrows()
+        arrows.add("ep", ids.getValue(root.method.key))
+        calls.forEach { (ends, under) ->
+            (if (conditions) Arrows.apart(under) else listOf(emptyList())).forEach { arrows.add(ends.first, ends.second, it, message = sent[ends]) }
+        }
+        val made = arrows.lines.size
+        gone.forEach { (from, to) -> arrows.add(from, to, note = "no longer", dotted = true) }
+        lines += arrows.lines
         // linkStyle counts arrows in the order written, from 0: ep's arrow, the calls made, then these
-        if (gone.isNotEmpty()) lines += "  linkStyle ${(1 + arrows.size until 1 + arrows.size + gone.size).joinToString(",")} $REMOVED_LINK"
+        if (gone.isNotEmpty()) lines += "  linkStyle ${(made until made + gone.size).joinToString(",")} $REMOVED_LINK"
 
         // The entry oval is the request coming in, not a method this branch changed
         val byStyle = LinkedHashMap<String, MutableList<String>>()
         byStyle.getOrPut(UNCHANGED) { ArrayList() } += "ep"
         boxes.forEach { step ->
-            val style = if (step.method.key in removedOnly && step.change == null) REMOVED_BOX else styleOf(step)
+            val style = if (step.method.key in removedOnly && step.change == null) REMOVED_BOX else styleOf(step.change, step.method.outsideProject)
             byStyle.getOrPut(style) { ArrayList() } += ids.getValue(step.method.key)
         }
-        BOX_STYLE.forEach { (name, style) -> if (byStyle.containsKey(name)) lines += "  classDef $name $style" }
-        BOX_STYLE.keys.forEach { name ->
-            byStyle[name]?.let { boxIds -> lines += "  class ${boxIds.joinToString(",")} $name" }
+        if (left > 0) {
+            lines += "  " + box("more", listOf("$left more ${if (left == 1) "call isn't" else "calls aren't"} drawn:", "a diagram holds $MAX_ARROWS arrows"), sql = false)
+            byStyle.getOrPut(REMOVED_BOX) { ArrayList() } += "more"
         }
+        lines += styles(byStyle)
 
         val targets = LinkedHashMap<String, MethodNode>()
         targets["ep"] = root.method
         boxes.forEach { targets[ids.getValue(it.method.key)] = it.method }
-        return Diagram(flow.entryPoint.label, DiagramKind.FLOWCHART, lines.joinToString("\n"), targets, view.aliases)
+        return Diagram(flow.entryPoint.label, DiagramKind.FLOWCHART, lines.joinToString("\n"), targets, view.aliases, arrows.tips)
     }
 
     fun sequence(flow: Flow, showSimpleCalls: Boolean = false, maxParticipants: Int = MAX_PARTICIPANTS, changedPathsOnly: Boolean = false): List<Diagram> {
@@ -185,7 +270,7 @@ object MermaidGenerator {
         val root = view.root
 
         fun message(from: MethodNode?, to: FlowStep, text: String) =
-            Message(from, to.method, text, to.change, own = view.ownChange(to), declared = view.declared[to.method.key])
+            Message(from, to.method, text, to.change, own = view.ownChange(to), declared = view.declared[to.method.key], sent = to.byMessage)
 
         val messages = arrayListOf(message(null, root, "${flow.entryPoint.label} → ${callName(root.method)}"))
         fun visit(step: FlowStep) {
@@ -195,6 +280,7 @@ object MermaidGenerator {
                 val text = step.removed.joinToString(", ") { it.target.display + if (it.deleted) " (deleted)" else "" }
                 messages += Message(step.method, step.method, "no longer calls $text", null, note = true)
             }
+            step.sends.forEach { messages += Message(step.method, step.method, sendsTo(it).joinToString(" "), null, note = true, sent = it.message) }
             for (child in step.children) {
                 messages += message(step.method, child, callName(child.method))
                 visit(child)
@@ -229,8 +315,8 @@ object MermaidGenerator {
     }
 
     /**
-     * One call: [from] is null for the Client's call into the entry point. A [note] (calls [from] no longer makes) is
-     * written beside [from] and isn't numbered. [change] colours its band; [own] is the change its label names (they
+     * One call: [from] is null for the Client's call into the entry point. A [note] (calls [from] no longer makes, or a message
+     * to nobody known) is written beside [from] and isn't numbered. [sent]: not a call but this message. [change] colours its band; [own] is the change its label names (they
      * differ for an implementation drawn with its interface method, which [declared] names, phase 4i-3).
      */
     private data class Message(
@@ -241,7 +327,13 @@ object MermaidGenerator {
         val note: Boolean = false,
         val own: ChangeKind? = change,
         val declared: String? = null,
+        val sent: MessageName? = null,
     )
+
+    /** What a message to no listener that is known says, in two lines. */
+    internal fun sendsTo(send: UnlinkedSend): List<String> = listOf("sends to ${send.message.text}:", send.why)
+
+    internal fun byMessage(message: MessageName): String = "by message, ${message.text}"
 
     private fun sequencePart(title: String, messages: List<Message>, firstNumber: Int, entry: MethodNode, names: Map<String, String>): Diagram {
         val ids = LinkedHashMap<String, String>()
@@ -255,13 +347,17 @@ object MermaidGenerator {
 
         val body = ArrayList<String>()
         messages.forEach { message ->
+            if (message.note && message.sent != null) {
+                body += "  Note right of ${id(message.from)}: ${escape(message.text)}"
+                return@forEach
+            }
             if (message.note) {
                 body += "  rect ${BAND.getValue(ChangeKind.DELETED)}"
                 body += "    Note right of ${id(message.from)}: ${escape(message.text)}"
                 body += "  end"
                 return@forEach
             }
-            val arrow = "${id(message.from)}->>${id(message.to)}: ${escape(message.text)}${suffix(message)}"
+            val arrow = "${id(message.from)}${if (message.sent != null) "-->>" else "->>"}${id(message.to)}: ${escape(message.text)}${suffix(message)}"
             val band = message.change?.let(BAND::get)
             if (band == null) {
                 body += "  $arrow"
@@ -293,6 +389,7 @@ object MermaidGenerator {
         message.own?.label ?: "outside this project".takeIf { message.to.outsideProject },
         "SQL".takeIf { message.to.sql && !isXmlStatement(message.to) },
         message.declared,
+        message.sent?.let(::byMessage),
     ).joinToString("") { " · ${escape(it)}" }
 
     /**
@@ -324,11 +421,7 @@ object MermaidGenerator {
     private fun shown(flow: Flow, showSimpleCalls: Boolean, changedPathsOnly: Boolean): Shown {
         val all = if (showSimpleCalls) flow.root else flow.root.withoutSimpleCalls()
         val steps = LinkedHashMap<String, FlowStep>() // the first step of each key
-        fun collect(step: FlowStep) {
-            steps.putIfAbsent(step.method.key, step)
-            step.children.forEach(::collect)
-        }
-        collect(all)
+        all.visitAll { steps.putIfAbsent(it.method.key, it) }
         // Both still drawn after the filter for simple calls (which keeps a changed method, but can leave out an unchanged
         // implementation that only returns a field: then the interface method keeps its own box)
         val merge = flow.implementations.filter { (declared, implementation) -> declared in steps && implementation in steps }
@@ -368,14 +461,64 @@ object MermaidGenerator {
         return Shown(if (changedPathsOnly) whole.changedPathsOnly() else whole, steps.keys - merge.keys, own, declared, merge, drawnAs)
     }
 
-    private const val UNCHANGED = "unchanged"
+    /** The arrows of a flowchart, in the order written, and the whole text of each one's conditions (phase 7d). */
+    internal class Arrows {
 
-    private fun styleOf(step: FlowStep): String = when (step.change) {
+        val lines = ArrayList<String>()
+
+        /** By the arrow's id: [Diagram.tips]. */
+        val tips = LinkedHashMap<String, String>()
+
+        private val between = HashMap<Pair<String, String>, Int>()
+
+        /** Adds an arrow for a call that runs [under] these conditions, and returns the id Mermaid gives it. [note]: "RPC", "no longer". A [message] is dotted. */
+        fun add(from: String, to: String, under: List<Condition> = emptyList(), note: String? = null, dotted: Boolean = false, message: MessageName? = null): String {
+            // 0 for the first between two boxes, then 2, 3, …
+            val before = between.merge(from to to, 1, Int::plus)!! - 1
+            val id = "L_${from}_${to}_${if (before == 0) 0 else before + 1}"
+            val label = when {
+                under.isEmpty() && message == null -> note?.let { "|$it|" }.orEmpty()
+                else -> "|\"${BlockLabels.wrap(listOfNotNull(Conditions.short(under).ifEmpty { null }, note, message?.let(::byMessage)).joinToString(" · "), ROOM).joinToString("<br>", transform = ::escapeCode)}\"|"
+            }
+            lines += "  $from ${if (dotted || message != null) "-.->" else "-->"}$label $to"
+            listOfNotNull(Conditions.full(under).ifEmpty { null }, message?.let(::byMessage)).takeIf { it.isNotEmpty() }?.let { tips[id] = it.joinToString("\n") }
+            return id
+        }
+
+        companion object {
+            /** Calls of one method under more different conditions than this share one arrow, so a big diagram stays readable. */
+            const val APART = 3
+
+            /** The widest line of a label, as [BlockLabels] measures (16 px; an arrow's label is drawn in 14 px, 170 px wide). */
+            private const val ROOM = 194.0
+
+            /** The conditions of each arrow between two boxes: one for each different set in [under], or one for all of them. */
+            fun apart(under: Collection<List<Condition>>): List<List<Condition>> {
+                val different = under.distinctBy(Conditions::full)
+                return if (different.size <= APART) different.ifEmpty { listOf(emptyList()) } else listOf(Conditions.together(different))
+            }
+        }
+    }
+
+    internal const val UNCHANGED = "unchanged"
+
+    /** A flowchart's box with its lines of [text]. Mermaid's `[( )]` is a cylinder, the usual sign for a database. */
+    internal fun box(id: String, text: List<String>, sql: Boolean): String {
+        val label = "\"${text.joinToString("<br>", transform = ::escape)}\""
+        return id + if (sql) "[($label)]" else "[$label]"
+    }
+
+    /** The lines that colour a flowchart's boxes, from the ids of each style ([styleOf]). */
+    internal fun styles(byStyle: Map<String, List<String>>): List<String> =
+        BOX_STYLE.filterKeys(byStyle::containsKey).map { (name, style) -> "  classDef $name $style" } +
+            BOX_STYLE.keys.mapNotNull { name -> byStyle[name]?.let { ids -> "  class ${ids.joinToString(",")} $name" } }
+
+    internal fun styleOf(change: ChangeKind?, outsideProject: Boolean): String = when (change) {
         ChangeKind.ADDED -> "added"
         ChangeKind.MODIFIED -> "modified"
         ChangeKind.SIGNATURE_CHANGED -> "signature"
         ChangeKind.DELETED -> "deleted"
-        ChangeKind.MECHANICAL, null -> if (step.method.outsideProject) "outside" else UNCHANGED
+        ChangeKind.MECHANICAL, null -> if (outsideProject) "outside" else UNCHANGED
     }
 
     /**
@@ -414,6 +557,14 @@ object MermaidGenerator {
         isXmlStatement(method) -> method.display.substringAfter(": ")
         method.display.startsWith("new ") -> method.display
         else -> method.display.substringAfterLast('.')
+    }
+
+    /**
+     * [text], a piece of the repository's code, for a flowchart's label. Beyond [escape]: `&` would start an HTML code, a `\n`
+     * in a string would break the line, `$$` start a formula, `%%` a comment and `fa:fa-` an icon.
+     */
+    internal fun escapeCode(text: String): String = text.split('&').joinToString("#amp;") { part ->
+        escape(part).replace("\\", "#92;").replace("$", "#36;").replace("%", "#37;").replace(":fa-", "#58;fa-")
     }
 
     /**

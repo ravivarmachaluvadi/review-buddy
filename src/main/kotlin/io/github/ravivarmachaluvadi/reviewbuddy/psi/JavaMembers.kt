@@ -5,6 +5,7 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiCompiledElement
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiField
 import com.intellij.psi.PsiJavaFile
@@ -12,6 +13,7 @@ import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiModifierListOwner
+import com.intellij.psi.PsiParameter
 import com.intellij.psi.PsiTypeElement
 import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.util.PsiTreeUtil
@@ -49,7 +51,8 @@ internal object JavaMembers {
     /** Named classes, outer before inner. Anonymous and local classes are part of the method that contains them. */
     fun classes(file: PsiJavaFile): List<PsiClass> = file.classes.flatMap(::withInnerClasses).filter { it.qualifiedName != null }
 
-    private fun withInnerClasses(cls: PsiClass): List<PsiClass> = listOf(cls) + cls.innerClasses.flatMap(::withInnerClasses)
+    /** The inner classes written in [cls], not those another plugin adds (`innerClasses` has the one Lombok makes for `@Builder`). */
+    private fun withInnerClasses(cls: PsiClass): List<PsiClass> = listOf(cls) + PsiTreeUtil.getChildrenOfTypeAsList(cls, PsiClass::class.java).flatMap(::withInnerClasses)
 
     /** Methods and constructors written in this class (not inherited, not generated, not inside inner classes). */
     fun methods(cls: PsiClass): List<PsiMethod> = PsiTreeUtil.getChildrenOfTypeAsList(cls, PsiMethod::class.java)
@@ -59,13 +62,42 @@ internal object JavaMembers {
 
     fun classKey(cls: PsiClass): String = cls.qualifiedName!!
 
-    /** e.g. `shop.OrderService#findAll(Map,int[])`: erased simple type names, so `java.util.Map<K, V>` and `Map` agree. */
-    fun methodKey(classFqn: String, method: PsiMethod): String =
-        "$classFqn#${method.name}(${method.parameterList.parameters.joinToString(",") { typeKey(it.typeElement) }})"
+    /** e.g. `shop.OrderService#findAll(Map,int[])`: erased simple type names, so `java.util.Map<K, V>` and `Map` agree. Two overloads never have the same ([types]). */
+    fun methodKey(classFqn: String, method: PsiMethod): String = "$classFqn#${method.name}(${types(method).joinToString(",")})"
 
     /** e.g. `findAll(Map, int[])`: what the reviewer sees. */
-    fun methodSignature(method: PsiMethod): String =
-        "${method.name}(${method.parameterList.parameters.joinToString(", ") { typeKey(it.typeElement) }})"
+    fun methodSignature(method: PsiMethod): String = "${method.name}(${types(method).joinToString(", ")})"
+
+    /** The short names, or the types as they are written where another method of the class has the same short ones: `on(Order.Event)` beside `on(Store.Event)` (phase 7o). */
+    private fun types(method: PsiMethod): List<String> = shortTypes(method).let { short -> if (short.isNotEmpty() && alike(method).any { it != method }) writtenTypes(method) else short }
+
+    fun shortTypes(method: PsiMethod): List<String> = method.parameterList.parameters.map(::typeKey)
+
+    /** The types as the code writes them, without annotations and generics; a type parameter with what it extends: `T extends Order`. */
+    fun writtenTypes(method: PsiMethod): List<String> = method.parameterList.parameters.map { parameter ->
+        val written = plain(parameter.typeElement?.text ?: parameter.type.presentableText)
+        val own = method.typeParameters.firstOrNull { it.name == written.substringBefore('[') } ?: return@map written
+        "$written extends ${own.extendsList.referenceElements.joinToString(" & ") { plain(it.text) }.ifEmpty { "Object" }}"
+    }
+
+    /** The methods of [method]'s class with its name and its short types: itself, and seldom an overload. */
+    private fun alike(method: PsiMethod): List<PsiMethod> {
+        val cls = method.containingClass ?: return emptyList()
+        return alike(method, if (cls is PsiCompiledElement) cls.findMethodsByName(method.name, false).toList() else methods(cls))
+    }
+
+    private fun alike(method: PsiMethod, among: List<PsiMethod>): List<PsiMethod> {
+        val count = method.parameterList.parametersCount
+        val named = among.filter { it.name == method.name && it.parameterList.parametersCount == count }
+        return if (named.isEmpty() || named.singleOrNull() == method) named else shortTypes(method).let { short -> named.filter { shortTypes(it) == short } }
+    }
+
+    /** The one of [others], the methods of the same class in another version of its file, that [method] is; null when it isn't there. */
+    fun find(method: PsiMethod, others: List<PsiMethod>): PsiMethod? {
+        val found = alike(method, others)
+        val written = writtenTypes(method)
+        return found.firstOrNull { writtenTypes(it) == written } ?: found.singleOrNull()?.takeIf { one -> alike(method).none { writtenTypes(it) == writtenTypes(one) } }
+    }
 
     fun fieldKey(classFqn: String, field: PsiField): String = "$classFqn#${field.name}"
 
@@ -130,14 +162,18 @@ internal object JavaMembers {
     private fun visibility(owner: PsiModifierListOwner): String =
         listOf(PsiModifier.PUBLIC, PsiModifier.PROTECTED, PsiModifier.PRIVATE).firstOrNull(owner::hasModifierProperty) ?: "package"
 
+    /** [parameter]'s type as a key. A record's short constructor (`Range { … }`) writes no parameters: it takes the record's values. */
+    private fun typeKey(parameter: PsiParameter): String =
+        parameter.typeElement?.let(::typeKey) ?: typeKey(parameter.type.presentableText)
+
     /** A type as written, without annotations, generics or package: `java.util.Map<K, V>` → `Map`, `String...` → `String[]`. */
     fun typeKey(type: PsiTypeElement?): String {
-        val written = type?.text ?: return "?"
-        val withoutAnnotations = written.replace(Regex("@[\\w.]+(\\([^)]*\\))?"), "")
-        return squash(stripGenerics(withoutAnnotations))
-            .replace("...", "[]")
-            .replace(Regex("([\\w$]+\\.)+"), "")
+        return typeKey(type?.text ?: return "?")
     }
+
+    private fun typeKey(written: String): String = plain(written).replace(Regex("([\\w$]+\\.)+"), "")
+
+    private fun plain(written: String): String = squash(stripGenerics(written.replace(Regex("@[\\w.]+(\\([^)]*\\))?"), ""))).replace("...", "[]")
 
     private fun stripGenerics(text: String): String = buildString {
         var depth = 0

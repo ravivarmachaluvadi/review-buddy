@@ -2,13 +2,8 @@ package io.github.ravivarmachaluvadi.reviewbuddy.graph
 
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
-import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiMethod
-import com.intellij.psi.javadoc.PsiDocComment
 import com.intellij.psi.search.GlobalSearchScope
-import com.intellij.psi.search.searches.MethodReferencesSearch
-import com.intellij.psi.util.PsiTreeUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ImportanceGroups
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.CallerCount
@@ -22,8 +17,8 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.readPsiInSmartMode
  * same number. Every call site counts (a method calling it twice counts twice), in main code and in tests apart.
  *
  * A call through an interface or superclass method it overrides reaches it too, so it counts, as it does for the flows'
- * walk up ([CallGraphBuilder]); only the project's own super methods, not a library's. A Javadoc link isn't a call, and
- * neither is a value written in an annotation ([CallTargets.isAnnotationValue]).
+ * walk up ([CallTargets.callsOf]); only the project's own super methods, not a library's. A Javadoc link isn't a call, and
+ * neither is a value written in an annotation, nor a call of another class's version.
  * Searches the indexes: off the UI thread, or in a test.
  */
 class CallerCounter(private val project: Project) {
@@ -32,15 +27,7 @@ class CallerCounter(private val project: Project) {
     fun count(member: ChangedMember): CallerCount? = readPsiInSmartMode(project) {
         val method = MemberLocator.findInProject(project, member) as? PsiMethod ?: return@readPsiInSmartMode null
         val scope = GlobalSearchScope.projectScope(project)
-        val calls = LinkedHashSet<PsiElement>()
-        for (target in listOf(method) + CallTargets.projectSuperMethods(method)) {
-            MethodReferencesSearch.search(target, scope, true).findAll()
-                .map { it.element }
-                .filterTo(calls) {
-                    it.containingFile is PsiJavaFile && PsiTreeUtil.getParentOfType(it, PsiDocComment::class.java) == null &&
-                        !CallTargets.isAnnotationValue(it)
-                }
-        }
+        val calls = CallTargets.callsOf(method, scope, viaImplementations = true)
         val tests = calls.count(ProjectCode::isTest)
         CallerCount(main = calls.size - tests, tests = tests)
     }

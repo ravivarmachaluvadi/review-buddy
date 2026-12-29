@@ -1,5 +1,9 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.psi
 
+import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiElement
+import com.intellij.psi.augment.PsiAugmentProvider
+import com.intellij.psi.impl.light.LightPsiClassBuilder
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 
 /**
@@ -20,6 +24,39 @@ class ChangedSymbolMapperTest : LightJavaCodeInsightFixtureTestCase() {
     private fun String.edit(old: String, new: String): String {
         assertTrue("fixture text must contain: $old", contains(old))
         return replace(old, new)
+    }
+
+    /** Phase 7m, gravitee-api-management #25185: Lombok's plugin adds the class `@Builder` makes to IntelliJ's view of the file; nobody wrote it. */
+    fun testAClassAnotherPluginMakesUpIsNotAChange() {
+        val lombok = object : PsiAugmentProvider() {
+            override fun <T : PsiElement> getAugments(element: PsiElement, type: Class<T>, nameHint: String?): List<T> {
+                if (type != PsiClass::class.java || element !is PsiClass || element.name != "OrderService") return emptyList()
+                return listOf(type.cast(object : LightPsiClassBuilder(element, "OrderServiceBuilder") {
+                    override fun getQualifiedName() = "shop.OrderService.OrderServiceBuilder"
+                }.also { it.containingClass = element }))
+            }
+        }
+        PsiAugmentProvider.EP_NAME.point.registerExtension(lombok, testRootDisposable)
+        val file = ChangedSymbolMapper.parse(project, "OrderService.java", BASE)
+        assertTrue("IntelliJ shows the made-up class", file.classes.single().innerClasses.any { it.name == "OrderServiceBuilder" })
+        assertFalse(map(null, BASE).summary().any { "Builder" in it })
+        assertFalse(map(BASE, null).summary().any { "Builder" in it })
+    }
+
+    /** Phase 7o, CloudStack #14270: two overloads whose types have the same short name; a change in one is none of the other. */
+    fun testOverloadsWhoseTypesHaveTheSameShortName() {
+        val store = "    void on(Store.Event e) { store(); }\n"
+        val order = "    void on(Order.Event e) { order(); }\n"
+        fun snapshot(vararg methods: String) = "package shop;\nclass Snapshot {\n${methods.joinToString("")}}\n"
+        val both = snapshot(store, order)
+        assertEquals(listOf("Snapshot.on(Order.Event) MODIFIED"), map(both, both.edit("order();", "order(); more();")).summary())
+        assertEquals("moved", emptyList<String>(), map(both, snapshot(order, store)).summary())
+        assertEquals("a new one above the old one", listOf("Snapshot.on(Order.Event) ADDED"), map(snapshot(store), snapshot(order, store)).summary())
+        assertEquals("the first one goes", listOf("Snapshot.on(Store.Event) DELETED"), map(both, snapshot(order)).summary())
+        assertEquals("one alone keeps its short name", listOf("Snapshot.on(Event) MODIFIED"), map(snapshot(store), snapshot(store.edit("store();", "more();"))).summary())
+        assertEquals(2, map(both, both.edit("store();", "a();").edit("order();", "b();")).members.map { it.key }.toSet().size)
+        val typed = snapshot("    <T extends Store> void put(T t) { store(); }\n", "    <T extends Order> void put(T t) { order(); }\n")
+        assertEquals(listOf("Snapshot.put(T extends Order) MODIFIED"), map(typed, typed.edit("order();", "more();")).summary())
     }
 
     fun testUnchangedFileReportsNothing() {
@@ -179,6 +216,14 @@ class ChangedSymbolMapperTest : LightJavaCodeInsightFixtureTestCase() {
         val base = "package shop;\n\npublic record Money(java.math.BigDecimal amount) {\n    public Money plus(Money other) {\n        return new Money(amount.add(other.amount));\n    }\n}\n"
         val branch = base.edit("amount.add(other.amount)", "amount.add(other.amount()).stripTrailingZeros()")
         assertEquals(listOf("Money.plus(Money) MODIFIED"), map(base, branch).summary())
+    }
+
+    /** Phase 7j: a record's short constructor writes no parameters, but it takes the record's values. */
+    fun testARecordsShortConstructorIsNamedByItsValues() {
+        val base = "package shop;\n\npublic record Range(long from, java.util.List<String> names) {\n    public Range {\n        if (from < 0) throw new IllegalArgumentException();\n    }\n}\n"
+        val member = map(base, base.edit("from < 0", "from < 1")).members.single()
+        assertEquals("shop.Range#Range(long,List)", member.key)
+        assertEquals("Range(long, List)", member.signature)
     }
 
     fun testClassAnnotationChangeIsAClassChangeAndAnnotationsAreReported() {

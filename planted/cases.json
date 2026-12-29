@@ -1,0 +1,10 @@
+[
+{
+"name": "hawkbit-2833",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-o"
+}
+]

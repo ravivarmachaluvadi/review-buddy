@@ -5,12 +5,14 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiField
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiImportList
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.PsiUtil
 
 enum class ChangeKind(val label: String) {
@@ -56,12 +58,20 @@ data class ChangedMember(
 }
 
 /**
+ * By the key of each one's member. A class moved to another module is deleted in one file and added in another under the
+ * same key: the member that is there now wins, whichever comes first. Of two that are both there, the last.
+ */
+fun <T> List<T>.byKey(member: (T) -> ChangedMember): Map<String, T> =
+    sortedBy { member(it).kind != ChangeKind.DELETED }.associateBy { member(it).key }
+
+/**
  * @param mechanical the file's texts differ, but only in whitespace and imports (and no import now points to a
  *   different class with the same name)
  * @param classAnnotations annotation names on the file's top-level classes (branch side, or base for a deleted file)
  * @param edits each Modified method's or constructor's edit, by member key, for finding the same edit in many places
  * @param calls the calls each Modified or Signature-changed method or constructor no longer makes and its new ones, by
  *   member key (on the branch); only methods whose calls changed are listed
+ * @param syntaxErrors the branch's text has some (a file in the middle of an edit, a merge's conflict marks), so members may be missing
  */
 data class FileMapping(
     val members: List<ChangedMember>,
@@ -69,6 +79,7 @@ data class FileMapping(
     val classAnnotations: Set<String>,
     val edits: Map<String, MemberEdit> = emptyMap(),
     val calls: Map<String, CallChange> = emptyMap(),
+    val syntaxErrors: Boolean = false,
 )
 
 /**
@@ -108,6 +119,7 @@ class ChangedSymbolMapper(private val project: Project) {
             classAnnotations = (branch ?: base)?.let(JavaMembers::classAnnotations).orEmpty(),
             edits = found.edits,
             calls = found.calls,
+            syntaxErrors = branch != null && PsiTreeUtil.findChildOfType(branch, PsiErrorElement::class.java) != null,
         )
     }
 
@@ -176,17 +188,21 @@ class ChangedSymbolMapper(private val project: Project) {
         found: Found,
     ): List<ChangedMember> {
         val result = ArrayList<ChangedMember>()
-        val baseByKey = before.groupBy { kind.key(fqn, it) }
-        val branchByKey = after.groupBy { kind.key(fqn, it) }
+        val baseByKey = before.groupBy(kind::short)
+        val branchByKey = after.groupBy(kind::short)
         val baseOnly = ArrayList<T>()
         val branchOnly = ArrayList<T>()
 
         for (key in (branchByKey.keys + baseByKey.keys).distinct()) {
             val olds = baseByKey[key].orEmpty()
             val news = branchByKey[key].orEmpty()
-            olds.zip(news).forEach { (old, new) -> compareMatched(fqn, old, new, kind, found)?.let(result::add) }
-            baseOnly += olds.drop(news.size)
-            branchOnly += news.drop(olds.size)
+            // Of overloads whose types have the same short name, those written alike belong together (phase 7o)
+            val oldsWritten = olds.groupBy(kind::written)
+            val alike = news.groupBy(kind::written).flatMap { (written, same) -> oldsWritten[written].orEmpty().zip(same) }
+            val pairs = alike + (olds - alike.map { it.first }.toSet()).zip(news - alike.map { it.second }.toSet())
+            pairs.forEach { (old, new) -> compareMatched(fqn, old, new, kind, found)?.let(result::add) }
+            baseOnly += olds - pairs.map { it.first }.toSet()
+            branchOnly += news - pairs.map { it.second }.toSet()
         }
 
         // One unmatched member with the same name on each side is the same member with a new signature
@@ -234,16 +250,24 @@ class ChangedSymbolMapper(private val project: Project) {
     private enum class MemberKind {
         METHOD {
             override fun key(fqn: String, member: PsiMember) = JavaMembers.methodKey(fqn, member as PsiMethod)
+            override fun short(member: PsiMember) = "${member.name}(${JavaMembers.shortTypes(member as PsiMethod)})"
+            override fun written(member: PsiMember) = JavaMembers.writtenTypes(member as PsiMethod).toString()
             override fun signature(member: PsiMember) = JavaMembers.methodSignature(member as PsiMethod)
             override fun header(member: PsiMember) = JavaMembers.methodHeader(member as PsiMethod)
         },
         FIELD {
             override fun key(fqn: String, member: PsiMember) = JavaMembers.fieldKey(fqn, member as PsiField)
+            override fun short(member: PsiMember) = member.name.orEmpty()
+            override fun written(member: PsiMember) = member.name.orEmpty()
             override fun signature(member: PsiMember) = member.name.orEmpty()
             override fun header(member: PsiMember) = JavaMembers.fieldHeader(member as PsiField)
         };
 
         abstract fun key(fqn: String, member: PsiMember): String
+
+        /** The same for a member and its other version, and for few others: overloads whose types have the same short name are told apart by [written]. */
+        abstract fun short(member: PsiMember): String
+        abstract fun written(member: PsiMember): String
         abstract fun signature(member: PsiMember): String
         abstract fun header(member: PsiMember): String
     }
