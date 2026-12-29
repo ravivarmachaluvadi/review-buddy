@@ -1,0 +1,75 @@
+# Runs the tests on GitHub's machines. Only on the branch test-machines, or by hand.
+name: Tests
+
+on:
+  push:
+    branches: ['test-machines*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: ${{ matrix.part }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-26-intel, macos-26]
+        part: [main, add-on]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep the line ends as they are in git
+        run: git config --global core.autocrlf input
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Name for the commits the tests make
+        run: |
+          git config --global user.name "Tests"
+          git config --global user.email "tests@example.invalid"
+      - name: Run the tests
+        run: ${{ startsWith(matrix.os, 'ubuntu') && 'xvfb-run -a' || '' }} bash ./gradlew ${{ matrix.part == 'main' && ':test' || ':ai:test' }} --continue --console=plain
+      - name: Count what ran
+        if: always()
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          python - <<'PY'
+          import os, pathlib, xml.etree.ElementTree as ET
+          roots = [pathlib.Path('.')] + ([pathlib.Path(os.environ['LOCALAPPDATA']) / 'ReviewBuddy'] if os.environ.get('LOCALAPPDATA') else [])
+          files = {f.resolve() for r in roots if r.exists() for f in r.rglob('TEST-*.xml')}
+          ran = failed = skipped = 0; seconds = 0.0; bad = []
+          for f in files:
+              s = ET.parse(f).getroot()
+              ran += int(s.get('tests')); skipped += int(s.get('skipped')); seconds += float(s.get('time'))
+              for c in s.iter('testcase'):
+                  p = c.find('failure') if c.find('failure') is not None else c.find('error')
+                  if p is not None:
+                      failed += 1; bad.append(f"- {c.get('classname').split('.')[-1]}.{c.get('name')}: {(p.get('message') or p.get('type') or '')[:200]!r}")
+          out = [f'{len(files)} classes, {ran} tests, {failed} failed, {skipped} skipped, {seconds:.0f} s in tests', *sorted(bad)]
+          print('\n'.join(out))
+          import shutil; keep = pathlib.Path('results'); keep.mkdir(exist_ok=True)
+          for f in files: shutil.copy(f, keep)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as h: h.write('\n'.join(out) + '\n')
+          raise SystemExit(0 if files else 'no test results found')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: reports-${{ matrix.os }}-${{ matrix.part }}
+          path: results/*.xml
+          retention-days: 5
