@@ -75,5 +75,6 @@ class FlowFromHereActionTest : LightJavaCodeInsightFixtureTestCase() {
         val upper = ids(manager.getAction("EditorPopupMenu1.FindRefactor"))
         assertTrue("$upper", "FindUsages" in upper)
         assertEquals("$upper", upper.indexOf("FindUsages") + 1, upper.indexOf(FlowFromHereAction.ID))
+        assertEquals("$upper", upper.indexOf("FindUsages") + 2, upper.indexOf("ReviewBuddy.WhoUsesTable"))
     }
 }

@@ -75,7 +75,14 @@ object BlockLabels {
     /** [label] (Mermaid text: codes stand as words of their own) in the lines it is drawn in, in a block across [span] participants. */
     fun lines(label: String, span: Int): List<String> {
         if (label.isEmpty() || width(label) + BRACKETS <= mermaidLimit(span)) return listOf(label)
-        val room = room(span) - BRACKETS
+        return broken(label, room(span) - BRACKETS)
+    }
+
+    /** The lines of an arrow's label (phase 7d), none wider than [room] unless a piece of it can't be broken. */
+    fun wrap(label: String, room: Double): List<String> = if (width(label) <= room) listOf(label) else broken(label, room)
+
+    /** [label] in at least two lines, broken as described above. */
+    private fun broken(label: String, room: Double): List<String> {
         val chunks = chunks(label, room)
         val greedy = pack(chunks, room)
         val wanted = maxOf(2, greedy.size)

@@ -76,4 +76,31 @@ class SqlShapeTest {
         assertNotEquals("an attribute name is kept", SqlShape.line("<bind name=\"x\"/>", HashMap()), SqlShape.line("<bind value=\"x\"/>", HashMap()))
         assertNotEquals("a tag name is kept", SqlShape.line("<if test=\"x\">", HashMap()), SqlShape.line("<when test=\"x\">", HashMap()))
     }
+
+    /** Phase 7o: a letter outside ASCII threw, and with it the whole review was lost. The line is jeecg-boot #6036's own (`SysUserMapper.xml`). */
+    @Test
+    fun aCommentInAnotherScriptIsRead() {
+        val line = "<!--【QQYUN-8239】用户角色，添加用户 返回2页数据，实际只显示一页 需要将不符合的用户id排除-->"
+        assertEquals("< ! - - 【 $1 - ? 】 $2 ， $3 $4 ， $5 $6 - - >", SqlShape.line(line, HashMap()))
+    }
+
+    @Test
+    fun aNumberInAnotherScriptIsOneNumber() {
+        assertEquals("limit ?", SqlShape.line("limit ١٢.٥", HashMap()))
+    }
+
+    /** `&lt;` is how XML writes `<`: one sign, and another one than `&gt;`. */
+    @Test
+    fun anEntityIsOneSign() {
+        assertEquals("where $1 &lt; # { :1 }", SqlShape.line("where a &lt; #{b}", HashMap()))
+        assertNotEquals(SqlShape.line("where a &lt; #{b}", HashMap()), SqlShape.line("where a &gt; #{b}", HashMap()))
+    }
+
+    /** Before 7o `größe` was read as the name after it: the text between was left out, so two edits looked the same. */
+    @Test
+    fun aNameInAnotherScriptIsOneName() {
+        assertEquals("select $1 , $2 from $3 where $1 = ?", SqlShape.line("select größe, 名称 from t where größe = ٣", HashMap()))
+        assertNotEquals(SqlShape.line("where größe = größe", HashMap()), SqlShape.line("where größe = höhe", HashMap()))
+        assertEquals("a parameter", "# { :1 }", SqlShape.line("#{größe}", HashMap()))
+    }
 }
