@@ -2,11 +2,15 @@ package io.github.ravivarmachaluvadi.reviewbuddy.ui
 
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.FileReview
+import io.github.ravivarmachaluvadi.reviewbuddy.changes.ImportanceGroup
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ImportanceGroups
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.OverviewText
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiff
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.ChangedFile
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.FileChangeStatus
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedMember
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.SameEditFixture as F
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -14,7 +18,7 @@ import org.junit.Test
 /**
  * The Overview's tree as text (importance group → file → class → member). Phase 4d-2: a same-edit group gets a row with
  * its members under it, in the importance group that holds most of them; the files whose only changes are in the group
- * fold into it there. A grouped method that stays under its file (other changes beside it, or in another importance
+ * stand under it there (since phase 7f with their own row, as the table that had their numbers is gone). A grouped method that stays under its file (other changes beside it, or in another importance
  * group) says it's part of the group.
  */
 class OverviewTreeTest {
@@ -24,37 +28,40 @@ class OverviewTreeTest {
         assertEquals(
             """
             Core logic · 4 files
-              AlertService.java · service · +1 −1
+              AlertService.java · service · Modified · +1 −1 · 1 method changed, 1 same edit
                 AlertService
                   list(String) · Modified · same edit in 6 methods
-              TenantService.java · service · +1 −1
+              TenantService.java · service · Modified · +1 −1 · 1 method changed, 1 same edit
                 TenantService
                   list(String) · Modified · same edit in 6 methods
-              ParameterUtils.java · util · +1 −1
+              ParameterUtils.java · util · Modified · +1 −1 · 1 method changed
                 ParameterUtils
                   handleEscapes(String) · Deleted
-              ClusterMapper.xml · mapper · +1 −1
+              ClusterMapper.xml · mapper · Modified · +1 −1
             API contract · 4 files
               Same edit in 6 methods (1 with other names or values): removed `searchVal = ParameterUtils.handleEscapes(searchVal);`
-                AccessTokenController.list(String) · Modified
-                ClusterController.list(String) · Modified
+                AccessTokenController.java · api · Modified · +1 −1 · 1 method changed, 1 same edit
+                  AccessTokenController.list(String) · Modified
+                ClusterController.java · api · Modified · +1 −1 · 1 method changed, 1 same edit
+                  ClusterController.list(String) · Modified
                 UsersController.queryUserList(String) · Modified
                 UsersController.activateUser(String) · Modified · other names or values
                 AlertService.list(String) · Modified
                 TenantService.list(String) · Modified
-              SearchController.java · api · +1 −1
+              SearchController.java · api · Modified · +1 −1 · 1 method changed
                 SearchController
                   search(String) · Modified
-              UsersController.java · api · +1 −1
+              UsersController.java · api · Modified · +1 −1 · 3 methods changed, 2 same edit
                 UsersController
                   queryUserList(String) · Modified · same edit in 6 methods
                   activateUser(String) · Modified · same edit in 6 methods
                   registerUser(String) · Modified
             Tests · 2 files
               Same edit in 2 methods: `String searchVal = "test";` → `String searchVal = "test%_|";`
-                AccessTokenControllerTest.listsTokens() · Modified
-                AccessTokenControllerTest.listsTokensPaged() · Modified
-              ClusterControllerTest.java · api · +1 −1
+                AccessTokenControllerTest.java · api · Modified · +1 −1 · 2 methods changed, 2 same edit
+                  AccessTokenControllerTest.listsTokens() · Modified
+                  AccessTokenControllerTest.listsTokensPaged() · Modified
+              ClusterControllerTest.java · api · Modified · +1 −1 · 1 method changed
                 ClusterControllerTest
                   listsClusters() · Modified
             """.trimIndent(),
@@ -77,9 +84,9 @@ class OverviewTreeTest {
         assertEquals(
             """
             Docs & other · 3 files
-              README.md · +2 −0
-              incompatible.md · docs › en › upgrade · +2 −0
-              incompatible.md · docs › zh › upgrade · +2 −0
+              README.md · Modified · +2 −0
+              incompatible.md · docs › en › upgrade · Modified · +2 −0
+              incompatible.md · docs › zh › upgrade · Modified · +2 −0
             """.trimIndent(),
             OverviewTree.lines(OverviewTree.build(map)).joinToString("\n"),
         )
@@ -94,9 +101,36 @@ class OverviewTreeTest {
         assertEquals(0, lines.count { "same edit" in it.lowercase() })
     }
 
-    /** The table keeps one row per file; its Methods column says how many of a file's methods are in a same-edit group. */
+    /** Phase 7f: every changed file has exactly one row, in the group it belongs to, as it had in the table. */
     @Test
-    fun theMethodsColumnCountsTheSameEdits() {
+    fun everyFileHasOneRowWithItsNumbers() {
+        val files = ArrayList<Pair<ImportanceGroup, String>>()
+        fun visit(row: OverviewRow, group: ImportanceGroup) {
+            (row.node as? OverviewNode.File)?.let { files += group to it.review.file.path }
+            row.children.forEach { visit(it, group) }
+        }
+        OverviewTree.build(F.map).forEach { visit(it, (it.node as OverviewNode.Group).group) }
+        assertEquals(F.files.map { it.group to it.file.path }.sortedBy { it.second }, files.sortedBy { it.second })
+    }
+
+    /** What only the table had: the change, the lines, and how many methods, how many of them reformatted or in a same edit. */
+    @Test
+    fun aFileRowSaysWhatTheTableSaid() {
+        fun member(name: String, kind: ChangeKind) = ChangedMember(MemberType.METHOD, "shop.A", name, "$name()", "shop.A#$name()", kind, 1, 1)
+        fun text(status: FileChangeStatus, vararg members: ChangedMember, binary: Boolean = false, mechanical: Boolean = false, path: String = "src/main/java/shop/A.java") =
+            OverviewTree.text(OverviewNode.File(FileReview(ChangedFile(path, "src/main/java/old/A.java".takeIf { status == FileChangeStatus.RENAMED }, status, 5, 2, binary), members.toList(), mechanical, ImportanceGroup.CORE_LOGIC)))
+        val a = member("a", ChangeKind.MODIFIED)
+        assertEquals("A.java · shop · Added · +5 −2 · 2 methods changed", text(FileChangeStatus.ADDED, a, member("b", ChangeKind.ADDED)))
+        assertEquals("A.java · shop · Deleted · +5 −2 · 1 method changed", text(FileChangeStatus.DELETED, a))
+        assertEquals("A.java · shop · Renamed · +5 −2 · 1 method changed, 1 reformatted · was src/main/java/old/A.java", text(FileChangeStatus.RENAMED, a, member("b", ChangeKind.MECHANICAL)))
+        assertEquals("A.java · shop · Mechanical · +5 −2 · 1 method reformatted", text(FileChangeStatus.MODIFIED, member("b", ChangeKind.MECHANICAL), mechanical = true))
+        assertEquals("A.java · shop · Modified · +5 −2 · no method changed", text(FileChangeStatus.MODIFIED))
+        assertEquals("logo.png · docs · Added · binary", text(FileChangeStatus.ADDED, binary = true, path = "docs/logo.png"))
+    }
+
+    /** The counts as the pull request reports print them (without the word "methods"). */
+    @Test
+    fun theReportsCountTheSameEdits() {
         val grouped = F.map.sameEdits.flatMap { group -> group.members.map { it.member.key } }.toSet()
         fun column(path: String) = OverviewText.methods(F.files.first { it.file.path == path }, grouped)
         assertEquals("1 changed, 1 same edit", column(F.ACCESS))

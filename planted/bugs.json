@@ -1,0 +1,336 @@
+[
+{
+"name": "7o 2 own class last",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "cls != method.containingClass }",
+"new": "cls == method.containingClass }",
+"test": [
+"InheritedEntryPointsTest"
+]
+},
+{
+"name": "7o 2 not in a fixed order",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "{ (_, at) -> at.joinToString() }",
+"new": "{ (_, at) -> -at.joinToString().hashCode() }",
+"test": [
+"InheritedEntryPointsTest"
+]
+},
+{
+"name": "7o 2 all addresses in the title",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "const val MOST = 3",
+"new": "const val MOST = 300",
+"test": [
+"InheritedEntryPointsTest"
+]
+},
+{
+"name": "7o 2 the others not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (all.size > most) \" and ${all.size - most} more\" else \"\"",
+"new": "\"\"",
+"test": [
+"InheritedEntryPointsTest"
+]
+},
+{
+"name": "7o 2 the tab says 3 as well",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "inherited?.label(Int.MAX_VALUE) ?: label",
+"new": "label",
+"test": [
+"InheritedEntryPointsTest"
+]
+},
+{
+"name": "7o 2 a flow names every address",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (inherited == null || classes == null) this else on(inherited, classes.names)",
+"new": "this",
+"test": [
+"InheritedEntryPointsTest"
+]
+},
+{
+"name": "7o 2 two parts of a flow, one address",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "on(inherited, inherited.on + other.inherited.on)",
+"new": "this",
+"test": [
+"InheritedEntryPointsTest"
+]
+},
+{
+"name": "7o 2 classes that are no controllers answer",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (serves(cls)) paths(cls) else null",
+"new": "paths(cls)",
+"test": [
+"InheritedEntryPointsTest"
+]
+},
+{
+"name": "7o 2 path of a parent forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "withParents(cls).firstNotNullOfOrNull(read)",
+"new": "read(cls)",
+"test": [
+"InheritedEntryPointsTest"
+]
+},
+{
+"name": "7o 7 a path alone is an endpoint",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "(path == null || (owner as? PsiMethod)?.returnType == PsiTypes.voidType())",
+"new": "path == null",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7o 7 every void method is none",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "verbs.isEmpty() && (path == null || (owner as? PsiMethod)?.returnType == PsiTypes.voidType())",
+"new": "verbs.isEmpty() && path == null || (owner as? PsiMethod)?.returnType == PsiTypes.voidType()",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7m batch listeners forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "listOf(\"\", \"Batch\").flatMap",
+"new": "listOf(\"\").flatMap",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7m session listener forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "SessionAwareMessageListener\", \"onMessage\", 2",
+"new": "SessionAwareMessageListener\", \"onMessage\", 1",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7m plain batch listener forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "listener.BatchMessageListener\", \"onMessage\", 1",
+"new": "listener.BatchMessageListener\", \"onMessage\", 9",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7k feign-is-an-entry",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (bodiless && isClients(method)) return null",
+"new": "",
+"test": [
+"KindsOfCallsTest",
+"MixedFlowsTest"
+]
+},
+{
+"name": "7h gRPC helper listed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "method.modifierList.findAnnotation(\"java.lang.Override\") == null && method.findSuperMethods().isEmpty()",
+"new": "false",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h private method called",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "&& !method.hasModifierProperty(PsiModifier.PRIVATE)\n",
+"new": "\n",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h unresolved name trusted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "JavaMembers.importedNames(file)[name]?.let { return listOf(it) }\n        return",
+"new": "return",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h parameters not counted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "?.filter { it.parameters == method.parameterList.parametersCount }",
+"new": "",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h functions always consumers",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "JavaPsiFacade.getInstance(method.project).findClass(STREAM_BRIDGE, method.resolveScope) != null",
+"new": "true",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h project type of the same name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "(written.resolve() as? PsiClass)?.let { return listOfNotNull(it.qualifiedName) }",
+"new": "if (written.resolve() is PsiClass) return interfaces.filter { simple(it.type) == written.referenceName }.map { it.type }",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h servlet path lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "strings(it, \"value\", \"urlPatterns\")",
+"new": "strings(it, \"urlPatterns\")",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h SQS names lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "strings(listener, \"value\", \"queueNames\")",
+"new": "strings(listener, \"value\")",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h tests listed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (ProjectCode.isTest(method)) return null\n        return spring",
+"new": "return spring",
+"test": [
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "7h overload counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": " && method.findSuperMethods().isEmpty()) return null\n        return EntryPoint(through",
+"new": " && false) return null\n        return EntryPoint(through",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7q job: the unit is not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "val unit = scheduled.findDeclaredAttributeValue(\"timeUnit\")?.text?.substringAfterLast('.')?.let { timeUnits[it] ?: it }",
+"new": "val unit: String? = null",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7q job: only TimeUnit.SECONDS is read, not SECONDS alone",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "findDeclaredAttributeValue(\"timeUnit\")?.text?.substringAfterLast('.')",
+"new": "findDeclaredAttributeValue(\"timeUnit\")?.text?.substringAfter(\"TimeUnit.\", \"\")",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7q job: the unit written out",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "?.let { timeUnits[it] ?: it }\n        strings(scheduled, attribute)",
+"new": "\n        strings(scheduled, attribute)",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7q job: minutes are ms",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "\"MINUTES\" to \"min\"",
+"new": "\"MINUTES\" to \"ms\"",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7q job: no unit without timeUnit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "firstOrNull()?.let { return \"$it ${unit ?: \"ms\"}\" }",
+"new": "firstOrNull()?.let { return \"$it ${unit.orEmpty()}\".trim() }",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7q job: the text is not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "strings(scheduled, attribute + \"String\").firstOrNull() ?: return null",
+"new": "strings(scheduled, attribute + \"Text\").firstOrNull() ?: return null",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7q job: a plain number in a text has no unit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "            text.toLongOrNull() != null -> \"$text ${unit ?: \"ms\"}\"\n",
+"new": "",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7q job: a setting has no unit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "            unit != null && \"\\${\" in text -> \"$text $unit\"\n",
+"new": "",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7q job: any text gets the unit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "unit != null && \"\\${\" in text",
+"new": "unit != null",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7q job: a text is always ms",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "            else -> text\n        }\n    }\n\n    /** The event type",
+"new": "            else -> \"$text ms\"\n        }\n    }\n\n    /** The event type",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7q job: the rate reads the delay",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "val rate = time(scheduled, \"fixedRate\")",
+"new": "val rate = time(scheduled, \"fixedDelay\")",
+"test": [
+"EntryPointDetectorTest"
+]
+},
+{
+"name": "7q job: the delay is not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "val delay = time(scheduled, \"fixedDelay\")",
+"new": "val delay: String? = null",
+"test": [
+"EntryPointDetectorTest"
+]
+}
+]
