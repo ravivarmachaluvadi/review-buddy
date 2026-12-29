@@ -1,0 +1,98 @@
+[
+{
+"name": "hertzbeat-4668",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-j5"
+},
+{
+"name": "streampark-4475",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-j5"
+},
+{
+"name": "hawkbit-2833",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-j5"
+},
+{
+"name": "halo-7822",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-j5"
+},
+{
+"name": "kafka-24501",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-j5"
+},
+{
+"name": "metersphere-35724",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-j5"
+},
+{
+"name": "broadleaf-3085",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-j5"
+},
+{
+"name": "jeecg-6036",
+"sections": "flows,entries,seq,ways,tests,counts,wide",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-j5"
+},
+{
+"name": "dtrack-6516",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7pTest.kt.txt",
+"heap": "3g",
+"folder": "join-j5p"
+},
+{
+"name": "hertzbeat-4668",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g",
+"folder": "join-j5p"
+},
+{
+"name": "streampark-4475",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g",
+"folder": "join-j5p"
+},
+{
+"name": "trino-32070",
+"sections": "flows,entries,tests",
+"os": "ubuntu-latest",
+"template": "Dump7pTest.kt.txt",
+"heap": "4g",
+"folder": "join-j5p"
+}
+]
