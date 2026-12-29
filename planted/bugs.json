@@ -1,0 +1,3454 @@
+[
+{
+"name": "7a tests count in flows",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "(withTests || !ProjectCode.isTest(element))",
+"new": "true",
+"test": [
+"CallGraphBuilderTest"
+]
+},
+{
+"name": "7a other overrides count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": " && mayRun(call, it, method)) calls += call",
+"new": " && (ProjectCode.isTest(call) || mayRun(call, it, method))) calls += call",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a switched off runs",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "any { means(it, off) } || isNotEnabled(member)",
+"new": "any { false } || isNotEnabled(member)",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a set-up ignored",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "isTest(method) || means(method, around) || runsAroundEach(method)",
+"new": "isTest(method)",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a any helper is a test",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "hasTests(code.method.containingClass) else isRun(code.method)",
+"new": "hasTests(code.method.containingClass) else true",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a fields of any test file",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "!isOff(code.cls) && hasTests(code.cls)",
+"new": "false",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a junit3 unknown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "means(method, tests) || isJUnit3(method) || isTestNg(method)",
+"new": "means(method, tests) || isTestNg(method)",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a mock fields ignored",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "cls.fields.filter { TestCode.has(it, annotations) }",
+"new": "cls.fields.filter { false }",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a verify is a call",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "name in stubbing &&",
+"new": "name == \"none\" &&",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a should is a call",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "name == \"should\" ||",
+"new": "",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a mock variable is real",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "if (Mocks.isMock(it)) Mock else Real",
+"new": "Real",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a assigned mock unseen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": ".any { isMockCall(it.rExpression) &&",
+"new": ".any { false &&",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a static mock ignored",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "is Receiver.Static -> call.cls in statics",
+"new": "is Receiver.Static -> false",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a static mock stops all",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "\"mockStatic\" -> mocked(call)?.let(statics::add)",
+"new": "\"mockStatic\" -> mocked(call)?.let { statics += it; objects += it }",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a mock the other way round",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "InheritanceUtil.isInheritorOrSelf(it, call.type, true)",
+"new": "it == call.type || InheritanceUtil.isInheritorOrSelf(call.type, it, true)",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a other tests' mocks",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestCode.kt",
+"old": "filter { it == own || !TestCode.isTest(it) }",
+"new": "toList()",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a way around unseen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestFinder.kt",
+"old": "at.key !in asked) continue",
+"new": "true) continue",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a mocks on the way ignored",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestFinder.kt",
+"old": " && !mocks.stop(callsOf(caller.caller))",
+"new": "",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a first level only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestFinder.kt",
+"old": "repeat(depth)",
+"new": "repeat(1)",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a limit unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestFinder.kt",
+"old": "            return MethodTests(cut = true)\n        }\n\n",
+"new": "            return MethodTests()\n        }\n\n",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a never cut off",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestFinder.kt",
+"old": "asked.size >= GraphLimits.MOST_METHODS",
+"new": "asked.size >= 1_000_000",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a not the nearest",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestFinder.kt",
+"old": ".minByOrNull { (steps, _) -> steps }",
+"new": ".maxByOrNull { (steps, _) -> steps }",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a old code remembered",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestFinder.kt",
+"old": "if (now != stamp) {",
+"new": "if (stamp == -1L) {",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "7a old conditions are new",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestPoints.kt",
+"old": "left == 0\n",
+"new": "true\n",
+"test": [
+"TestPointsTest"
+]
+},
+{
+"name": "7a limit off by one",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestPoints.kt",
+"old": "above -> \"$number and ${number + 1}\"",
+"new": "above -> \"${number - 1} and $number\"",
+"test": [
+"TestPointsTest"
+]
+},
+{
+"name": "7a left number",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestPoints.kt",
+"old": "val mirrored = wholeNumber(right) == null && number != null",
+"new": "val mirrored = false",
+"test": [
+"TestPointsTest"
+]
+},
+{
+"name": "7a loops count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestPoints.kt",
+"old": "if (!inLoopHeader(element)) limit",
+"new": "if (true) limit",
+"test": [
+"TestPointsTest"
+]
+},
+{
+"name": "7a message is new",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestPoints.kt",
+"old": "Found(\"throw ${thrown.filterNot(Char::isWhitespace)}${whenRun(element, method, ::key)}\"",
+"new": "Found(\"throw ${thrown.filterNot(Char::isWhitespace)}${whenRun(element, method, ::key)} ${element.text}\"",
+"test": [
+"TestPointsTest"
+]
+},
+{
+"name": "7a else lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestPoints.kt",
+"old": "if (inside == around.elseBranch) \"not \" else \"\"",
+"new": "if (false) \"not \" else \"\"",
+"test": [
+"TestPointsTest"
+]
+},
+{
+"name": "7a orElseThrow lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestPoints.kt",
+"old": "name == \"orElseThrow\"",
+"new": "name == \"orThrow\"",
+"test": [
+"TestPointsTest"
+]
+},
+{
+"name": "7a old switch",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestPoints.kt",
+"old": "if (wasThere || switch != null && coversAll(switch)) \"\"",
+"new": "if (switch != null && coversAll(switch)) \"\"",
+"test": [
+"TestPointsTest"
+]
+},
+{
+"name": "7a query always",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/RepositoryQueryRule.kt",
+"old": "let { return JavaMembers.tokens(it) }",
+"new": "let { return listOf(method.text) }",
+"test": [
+"TestPointsTest"
+]
+},
+{
+"name": "7a interfaces listed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestMapBuilder.kt",
+"old": "method == null || method.body != null || member.key in points",
+"new": "true",
+"test": [
+"TestMapBuilderTest"
+]
+},
+{
+"name": "7a missing is untested",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestMapBuilder.kt",
+"old": "runs to method?.takeIf { runs }?.let(finder::find)",
+"new": "runs to (method?.takeIf { runs }?.let(finder::find) ?: MethodTests())",
+"test": [
+"ReviewStepsTest",
+"TestMapBuilderTest"
+]
+},
+{
+"name": "7a test files listed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestMapBuilder.kt",
+"old": "if (ImportanceGroups.isTestPath(file.file.path)) continue",
+"new": "",
+"test": [
+"TestMapBuilderTest"
+]
+},
+{
+"name": "7a mechanical listed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestMapBuilder.kt",
+"old": " || member.kind == ChangeKind.MECHANICAL",
+"new": "",
+"test": [
+"TestMapBuilderTest"
+]
+},
+{
+"name": "7a fragment lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestMapBuilder.kt",
+"old": "MapperLinks.including(mapper, member.name).map { it.id }",
+"new": "listOf(member.name)",
+"test": [
+"TestMapBuilderTest"
+]
+},
+{
+"name": "7a no test code unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/testing/TestFinder.kt",
+"old": "return !FileTypeIndex",
+"new": "return true || !FileTypeIndex",
+"test": [
+"TestMapBuilderTest"
+]
+},
+{
+"name": "7a order kept",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TestsTree.kt",
+"old": "rows.sortedBy { !it.untested }",
+"new": "rows",
+"test": [
+"WhatToTestPanelTest"
+]
+},
+{
+"name": "7a off flow lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TestsTree.kt",
+"old": "listOfNotNull(group(ReadingSection.NO_FLOW.title, tests.methods.keys - placed))",
+"new": "emptyList()",
+"test": [
+"WhatToTestPanelTest"
+]
+},
+{
+"name": "7a one call too many",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TestsTree.kt",
+"old": "val between = found.steps - 1",
+"new": "val between = found.steps",
+"test": [
+"WhatToTestPanelTest"
+]
+},
+{
+"name": "7a copied twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TestsTree.kt",
+"old": "if (!row.again) row.children",
+"new": "row.children",
+"test": [
+"WhatToTestPanelTest"
+]
+},
+{
+"name": "7a unfolded twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WhatToTestPanel.kt",
+"old": "it.row.again && !it.isLeaf",
+"new": "false",
+"test": [
+"WhatToTestPanelTest"
+]
+},
+{
+"name": "7a import unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WhatToTestPanel.kt",
+"old": ".takeIf { snapshot.importing }",
+"new": ".takeIf { false }",
+"test": [
+"WhatToTestPanelTest"
+]
+},
+{
+"name": "7a error unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WhatToTestPanel.kt",
+"old": "if (snapshot.testsError != null)",
+"new": "if (false)",
+"test": [
+"WhatToTestPanelTest"
+]
+},
+{
+"name": "7a tooltip raw",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WhatToTestPanel.kt",
+"old": "plainTooltip(",
+"new": "(",
+"test": [
+"TooltipsTest"
+]
+},
+{
+"name": "7a failure stops all",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/ReviewSteps.kt",
+"old": "thisLogger().warn(\"Review Buddy: $what failed\", e)\n            null to e",
+"new": "throw e",
+"test": [
+"ReviewStepsTest"
+]
+},
+{
+"name": "7b new files lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "for (path in untracked(root)) {",
+"new": "for (path in emptyList<String>()) {",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b ignored files listed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "paths(output(root, GitCommand.LS_FILES, \"--others\", \"--exclude-standard\", \"-z\"))",
+"new": "paths(output(root, GitCommand.LS_FILES, \"--others\", \"-z\"))",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b last line lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "else lines + 1, 0",
+"new": "else lines, 0",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b binary counted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "read + i < BINARY_CHECK && buffer[i] == 0.toByte()",
+"new": "false",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b taken out twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "if (count == null) files.remove(path) else files[path] = changedFile(path, null, FileChangeStatus.MODIFIED, count)",
+"new": "files[path] = changedFile(path, null, FileChangeStatus.ADDED, count)",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b line ends kept",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "texts[it]?.replace(\"\\r\\n\", \"\\n\")",
+"new": "texts[it]",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b second parent",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "\"$sha^1\"",
+"new": "\"$sha^${commit.parents}\"",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b cut off is first",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "if (raw.any { it.startsWith(\"parent \") })",
+"new": "if (raw.none { true })",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b gone commit shown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "if (!run(root, GitCommand.MERGE_BASE, \"--is-ancestor\", sha, head).success())",
+"new": "if (sha.startsWith(\"0123\"))",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b merges in the header",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "own.filter { it.parents < 2 }",
+"new": "own",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b new files not since",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "untracked(root).forEach { changed.putIfAbsent(it, null) }",
+"new": "",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b rename not followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "else oldPath ?: path }",
+"new": "else path }",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b latest not offered",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": ".orEmpty().ifEmpty { latestCommits(root, head) }",
+"new": ".orEmpty()",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b one name for ticks",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "is CompareScope.Commit -> \"$branch (commit ${scope.sha})\"",
+"new": "is CompareScope.Commit -> \"$branch (commit)\"",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b deleted files on disk",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "filter { wanted(it) && isFile(root.resolve(it)) }",
+"new": "filter { wanted(it) }",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b needs a base",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diff/BranchDiffService.kt",
+"old": "CompareScope.Uncommitted -> return uncommitted(root, branch, compareWith)",
+"new": "CompareScope.Uncommitted -> if (BASE_CANDIDATES.any { exists(root, it) }) return uncommitted(root, branch, compareWith)",
+"test": [
+"CompareScopeTest"
+]
+},
+{
+"name": "7b today is then",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CodeAtCommit.kt",
+"old": "if (path !in since) return today",
+"new": "return today",
+"test": [
+"CommitInTodaysCodeTest"
+]
+},
+{
+"name": "7b any call will do",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CodeAtCommit.kt",
+"old": "if (callerThen === caller || caller is PsiClass || sameCode(caller, callerThen)) return true",
+"new": "if (caller != callee) return true",
+"test": [
+"CommitInTodaysCodeTest"
+]
+},
+{
+"name": "7b entry not compared",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CodeAtCommit.kt",
+"old": "then === today || then is PsiMethod && declaration(today) == declaration(then)",
+"new": "true",
+"test": [
+"CommitInTodaysCodeTest"
+]
+},
+{
+"name": "7b new not compared",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CodeAtCommit.kt",
+"old": "PsiNewExpression::class.java).any { creates(it, name) }",
+"new": "PsiNewExpression::class.java).let { true }",
+"test": [
+"CommitInTodaysCodeTest"
+]
+},
+{
+"name": "7b library not compared",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CodeAtCommit.kt",
+"old": "return then === caller || sameCode(caller, then) || callsName(then, name)",
+"new": "return then != null",
+"test": [
+"CommitInTodaysCodeTest"
+]
+},
+{
+"name": "7b callees not asked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "            if (!wasThere(caller, MethodCode(target))) return\n",
+"new": "",
+"test": [
+"CommitInTodaysCodeTest"
+]
+},
+{
+"name": "7b says dynamically",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "callers.isEmpty() && current.node.key in lostCallers -> lost = true",
+"new": "false -> lost = true",
+"test": [
+"CommitInTodaysCodeTest"
+]
+},
+{
+"name": "7b left out unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/FlowBuilder.kt",
+"old": "offFlow, graph.leftOut, farther",
+"new": "offFlow, 0, farther",
+"test": [
+"CommitInTodaysCodeTest"
+]
+},
+{
+"name": "7b gone is unknown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/FlowBuilder.kt",
+"old": "if (change.path in diff.since || change.path in diff.since.values)",
+"new": "if (false)",
+"test": [
+"CommitInTodaysCodeTest"
+]
+},
+{
+"name": "7b notes of the commit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/tour/TourNotes.kt",
+"old": "service.fileText(root, diff.checkedOut, path)",
+"new": "service.fileText(root, diff.head, path)",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b own file on the right",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/CodeNavigator.kt",
+"old": "local = if (diff.scope is CompareScope.Commit) null else localFile(ready, review)",
+"new": "local = localFile(ready, review)",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b editor at a wrong line",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/CodeNavigator.kt",
+"old": "if (ready.map.diff.scope !is CompareScope.Commit || review.file.binary) return true",
+"new": "if (review.file.path.isNotEmpty()) return true",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b line of today",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/CodeNavigator.kt",
+"old": "if (review != null && ready.map.diff.scope is CompareScope.Commit)",
+"new": "if (review != null && ready.map.files.isEmpty())",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b member line only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/CodeNavigator.kt",
+"old": "scroll = if (line != null) Pair.create(Side.RIGHT, line) else",
+"new": "scroll =",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b subject is html",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/ScopeBar.kt",
+"old": "StringUtil.escapeXmlEntities(it)",
+"new": "it",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b no way back",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/ScopeBar.kt",
+"old": "root?.let { model.show(it, CompareScope.Branch) }",
+"new": "root?.let { }",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b gutter unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/ChangeMarks.kt",
+"old": "is CompareScope.Commit -> \" in commit ${scope.sha.take(7)}\"",
+"new": "is CompareScope.Commit -> \"\"",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b tick of a commit outdated",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/review/ReviewTicks.kt",
+"old": "if (map.diff.scope is CompareScope.Commit)",
+"new": "if (map.files.isEmpty())",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b ticks of the branch",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/BranchReviewModel.kt",
+"old": "ticks.track(next.map.diff.tickName,",
+"new": "ticks.track(next.map.diff.branch,",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b guide of the branch",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/HintsPanel.kt",
+"old": "val branch = ready.map.diff.tickName",
+"new": "val branch = ready.map.diff.branch",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b merge unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/changes/ChangeMap.kt",
+"old": "else -> \" (a merge, compared with the branch before it)\"",
+"new": "else -> \"\"",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b empty looks reviewed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/changes/ChangeMap.kt",
+"old": "CompareScope.Uncommitted -> \"Nothing to commit",
+"new": "CompareScope.Uncommitted -> \"No changes",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b chosen not ticked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewPanel.kt",
+"old": "choice(name, shown == CompareScope.Commit(commit.id))",
+"new": "choice(name, false)",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7b branch keeps the part",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/BranchReviewModel.kt",
+"old": "settings.setScope(root, CompareScope.Branch)\n        settings.setCompareWith",
+"new": "settings.setCompareWith",
+"test": [
+"BranchReviewModelTest"
+]
+},
+{
+"name": "7b commit follows a checkout",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/BranchReviewModel.kt",
+"old": "key.head?.branch != commitPickedOn",
+"new": "key.root == null",
+"test": [
+"BranchReviewModelTest"
+]
+},
+{
+"name": "7b unsaved not saved",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/BranchReviewModel.kt",
+"old": "if (uncommitted) FileDocumentManager",
+"new": "if (false) FileDocumentManager",
+"test": [
+"BranchReviewModelTest"
+]
+},
+{
+"name": "7b not read again",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/BranchReviewModel.kt",
+"old": "reason == CompareReason.REFRESH || uncommitted ||",
+"new": "reason == CompareReason.REFRESH ||",
+"test": [
+"BranchReviewModelTest"
+]
+},
+{
+"name": "7b edit unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/BranchReviewModel.kt",
+"old": "publish(generation, shown.copy(editedSince = true))",
+"new": "publish(generation, shown)",
+"test": [
+"BranchReviewModelTest"
+]
+},
+{
+"name": "7b edit always said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/BranchReviewModel.kt",
+"old": "if (uncommitted) editsRead = edits",
+"new": "editsRead = edits",
+"test": [
+"BranchReviewModelTest"
+]
+},
+{
+"name": "7c any broker",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "listening.filter { it.broker == broker }",
+"new": "listening",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c no address check",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "            differ(from.firstOrNull(), to.firstOrNull()) -> Between.OTHERS\n",
+"new": "",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c two brokers in code unseen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "            from.size > 1 -> Between.SENDER_HAS_SEVERAL\n",
+"new": "",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c listener own address unseen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "if (listenersOwn != null) listOf(setOf(listenersOwn)) else ",
+"new": "",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c own exchange unseen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "!target.toQueue && ownExchange(application)",
+"new": "false",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c jms topics unseen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "this == Broker.JMS && mixesTopics(application)",
+"new": "false",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c star is many",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "pattern[0] == \"#\" ->",
+"new": "pattern[0] == \"#\" || pattern[0] == \"*\" ->",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c hash needs one",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "(0..key.size).any",
+"new": "(1..key.size).any",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c any key of a direct exchange",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "\"direct\" -> keys.any { it.id == target.key.id }",
+"new": "\"direct\" -> true",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c own send taken",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "if (method != null && ProjectCode.isSource(method)) return null",
+"new": "if (method != null && false) return null",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c test listeners",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "|| ProjectCode.isTest(annotation)",
+"new": "",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c one handler only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "is PsiClass -> owner.allMethods.filter {",
+"new": "is PsiClass -> owner.allMethods.take(1).filter {",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c pattern not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "if (written(annotation, \"topicPattern\").isNotEmpty()) unreadable = true",
+"new": "",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c kept after an edit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "known?.takeIf { it.first == now }",
+"new": "known?.takeIf { true }",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c profiles: first wins",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageNames.kt",
+"old": "names.distinctBy { it?.id }.singleOrNull()",
+"new": "names.firstOrNull()",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c same key in two applications",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageNames.kt",
+"old": "\"\\u0001$application\\u0001$written\"",
+"new": "\"\\u0001$written\"",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c changed variable followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageNames.kt",
+"old": "variable.initializer?.takeIf { writes(variable, within).isEmpty() }",
+"new": "variable.initializer",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c changed field followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageNames.kt",
+"old": "return if (writes.isEmpty()) of(initializer, depth + 1) else AT_RUN_TIME",
+"new": "return of(initializer, depth + 1)",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c default before the value",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageNames.kt",
+"old": "if (values.isEmpty()) return default ?:",
+"new": "if (values.isEmpty() || default != null) return default ?:",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c no relaxed keys",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageNames.kt",
+"old": "key.lowercase().filterNot { it == '-' || it == '_' }",
+"new": "key",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c spel read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageNames.kt",
+"old": "if (\"#{\" in text || depth > MAX_DEPTH",
+"new": "if (depth > MAX_DEPTH",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c comment in the value",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/YamlKeys.kt",
+"old": "value.substringBefore(\" #\").trimEnd()",
+"new": "value",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c messages from a test drawn",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallSequence.kt",
+"old": "if (!includeTests) messages",
+"new": "messages",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c up stops at the listener",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "goOn(at, senders(current).map { Reaching(it, null, it) })\n",
+"new": "\n",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c no condition upwards",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "caller.references.filterNotNull().map { Conditions.of(it) +",
+"new": "caller.references.filterNotNull().map { emptyList<Condition>() +",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c circle downwards",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "            if (Receivers.goesRound(onPath, node.key, on?.id.orEmpty())) return\n",
+"new": "",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c unlinked lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "sent.unlinked()?.let { sentToNobody",
+"new": "null?.let { it: UnlinkedSend -> sentToNobody",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c older commit: listener",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CodeAtCommit.kt",
+"old": "&& (listener == null || sameEntry(listener))",
+"new": "",
+"test": [
+"CommitInTodaysCodeTest",
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c older commit: sender",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CodeAtCommit.kt",
+"old": "return (then === caller || sameCode(caller, then)) &&",
+"new": "return true &&",
+"test": [
+"CommitInTodaysCodeTest",
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c run order without messages",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "RunOrder(project, messages)",
+"new": "RunOrder(project)",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c solid arrow",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/MermaidGenerator.kt",
+"old": "${if (dotted || message != null) \"-.->\"",
+"new": "${if (dotted) \"-.->\"",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c ways without senders",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "calls + graph.senders(code)",
+"new": "calls + graph.senders(code).take(0)",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c list without senders",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": "if (found.none { it.entryPoint.kind in LISTENERS }) return found",
+"new": "return found",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c filter misses senders",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": " ${row.entry?.senders.orEmpty().joinToString(\" \")}",
+"new": "",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7c from here: no message in the text",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "} + (if (call.remote) \" · RPC\" else \"\") + call.message?.let",
+"new": "} + (if (call.remote) \" · RPC\" else \"\") + null?.let { x: io.github.ravivarmachaluvadi.reviewbuddy.graph.MessageName -> x }?.let",
+"test": [
+"ConfigKeysTest",
+"EntryPointsTreeTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest"
+]
+},
+{
+"name": "7e copies by identity",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "methods.firstOrNull { it == called }\n        ?: called.containingClass?.qualifiedName?.let",
+"new": "methods.firstOrNull { it == called }\n        ?: called.containingClass?.qualifiedName?.takeIf { false }?.let",
+"test": [
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"FlowBuilderTest",
+"TestFinderTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7e siblings count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "else -> own(called, targets)?.let {",
+"new": "else -> called.let {",
+"test": [
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"FlowBuilderTest",
+"TestFinderTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7e own super() lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "method.isConstructor -> if (call !is PsiMethod || constructorCall(call) == null) calls += call",
+"new": "method.isConstructor -> if (call !is PsiMethod && !(call is PsiMethodCallExpression && call.methodExpression.text == \"super\")) calls += call",
+"test": [
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"FlowBuilderTest",
+"TestFinderTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7e interface method alone",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "val callers = callers(current, viaImplementations = true)",
+"new": "val callers = callers(current)",
+"test": [
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"FlowBuilderTest",
+"TestFinderTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7e viaImplementations for all",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "val implemented = viaImplementations && isAbstract(method)",
+"new": "val implemented = viaImplementations",
+"test": [
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"FlowBuilderTest",
+"TestFinderTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7e types ignored up",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": " && mayRun(call, it, method)) calls += call",
+"new": ") calls += call",
+"test": [
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"FlowBuilderTest",
+"TestFinderTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7e types ignored down",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "CallTargets.runs(call, called, withTests), withTests)",
+"new": "listOf(called) + CallTargets.implementationsOf(called, withTests), withTests)",
+"test": [
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"FlowBuilderTest",
+"TestFinderTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7e one of these: all names",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "CallTargets.names(called, versions.map { it.first }, call)",
+"new": "CallTargets.names(called, listOf(called) + CallTargets.implementationsOf(called, withTests), call)",
+"test": [
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"FlowBuilderTest",
+"TestFinderTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7e sequence: types ignored",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallSequence.kt",
+"old": "val usual = CallTargets.runs(written, target, includeTests)",
+"new": "val usual = listOf(target) + CallTargets.implementationsOf(target, includeTests)",
+"test": [
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"FlowBuilderTest",
+"TestFinderTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7e called name not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "is PsiReferenceExpression -> call.resolve() as? PsiMethod\n        is PsiResourceListElement",
+"new": "is PsiReferenceExpression -> null\n        is PsiResourceListElement",
+"test": [
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"FlowBuilderTest",
+"TestFinderTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7e subtype refused",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": " || !exact && bracketsFit(held, substitutor, own, exact = false) && (cast || isKeptLoosely(cls, held))",
+"new": "",
+"test": [
+"KindsWithVersionsTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7e2 config values without a budget",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageNames.kt",
+"old": "|| ++steps > MOST_STEPS",
+"new": "",
+"test": [
+"MessageLinksTest"
+]
+},
+{
+"name": "7e2 unreadable name at the limit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageNames.kt",
+"old": "        if (steps > MOST_STEPS) return AT_RUN_TIME\n",
+"new": "",
+"test": [
+"MessageLinksTest"
+]
+},
+{
+"name": "7e2 budget never starts again",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageNames.kt",
+"old": "        if (depth == 0) steps = 0\n        val written",
+"new": "        val written",
+"test": [
+"MessageLinksTest"
+]
+},
+{
+"name": "7e2 code budget never starts again",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageNames.kt",
+"old": "        if (depth == 0) read = 0\n",
+"new": "",
+"test": [
+"MessageLinksTest"
+]
+},
+{
+"name": "7e2 aliases without a budget",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/YamlKeys.kt",
+"old": ".takeIf { lookedAt <= MOST_LOOKED_AT }",
+"new": ".takeIf { true }",
+"test": [
+"HostileYamlTest"
+]
+},
+{
+"name": "7e2 budget too small",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/YamlKeys.kt",
+"old": "1_000_000L",
+"new": "10_000L",
+"test": [
+"HostileYamlTest"
+]
+},
+{
+"name": "7e2 no depth limit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/YamlKeys.kt",
+"old": "if (depth > DEEPEST)",
+"new": "if (depth < 0)",
+"test": [
+"HostileYamlTest"
+]
+},
+{
+"name": "7e2 depth limit too small",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/YamlKeys.kt",
+"old": "DEEPEST = 100",
+"new": "DEEPEST = 3",
+"test": [
+"HostileYamlTest"
+]
+},
+{
+"name": "7e2 hover not cut",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "if (text.length <= MAX_HOVER) text",
+"new": "if (text.length >= 0) text",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7e2 spaces stay in the key",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/YamlKeys.kt",
+"old": ".trimEnd().removeSurrounding",
+"new": ".removeSurrounding",
+"test": [
+"HostileYamlTest"
+]
+},
+{
+"name": "7d else reads as if",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "statement.elseBranch -> condition(unless(not + own))",
+"new": "statement.elseBranch -> condition(\"if $own\")",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d else forgets the ones before",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "condition(unless(not + own))",
+"new": "condition(unless(listOf(own)))",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d else if forgets the ones before",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "\"else if $own (${not.joinToString(\", \") { \"not $it\" }})\"",
+"new": "\"else if $own\"",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d own condition unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "if (not.isEmpty()) null else condition(unless(not))",
+"new": "null",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d inner first",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "return found.asReversed()",
+"new": "return found",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d for each value in the loop",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": " || child == (parent as? PsiForeachStatement)?.iteratedValue",
+"new": "",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d for start in the loop",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "child == (parent as? PsiForStatement)?.initialization || ",
+"new": "",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d fall through unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "first > 0 && !leaves(above[first - 1])",
+"new": "false",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d fall through always",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "first > 0 && !leaves(above[first - 1])",
+"new": "first > 0",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d shared cases lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "above.subList(first, last + 1)",
+"new": "above.subList(last, last + 1)",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d guard lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "\"case \" + it.joinToString(\", \") + asks",
+"new": "\"case \" + it.joinToString(\", \")",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d default lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "defaults.isNotEmpty() || ",
+"new": "",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d catch lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "if (child == parent.catchBlock) condition(caught(parent)) else null",
+"new": "null",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d question mark swapped",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "parent.elseExpression -> condition(unless(",
+"new": "parent.elseExpression -> condition(\"if \" + (",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d or not turned round",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "if (or) negated(it) else text(unwrap(it))",
+"new": "text(unwrap(it))",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d stops at an anonymous class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "member !is PsiAnonymousClass else member.containingClass !is PsiAnonymousClass",
+"new": "true else true",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d hover is cut too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "Condition(label(full), hover(full))",
+"new": "Condition(label(full), label(full))",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d outer unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Conditions.kt",
+"old": "all else \"…$INSIDE${under.last().label}\"",
+"new": "all else under.last().label",
+"test": [
+"ConditionsTest"
+]
+},
+{
+"name": "7d one set only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": ".map { Conditions.of(it) + listOfNotNull(if (old == null) oneOf(it) else today) }.distinct()",
+"new": ".map { Conditions.of(it) + listOfNotNull(if (old == null) oneOf(it) else today) }.distinct().take(1)",
+"test": [
+"FlowConditionsTest"
+]
+},
+{
+"name": "7d repeats kept",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": ".map { Conditions.of(it) + listOfNotNull(if (old == null) oneOf(it) else today) }.distinct()",
+"new": ".map { Conditions.of(it) + listOfNotNull(if (old == null) oneOf(it) else today) }.distinct().let { l -> l + l.takeLast(1).map { it + Condition(\"again\") } }",
+"test": [
+"FlowConditionsTest"
+]
+},
+{
+"name": "7d several unsaid upwards",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "if (names.size < 2) null else",
+"new": "if (names.size < 200) null else",
+"test": [
+"FlowConditionsTest"
+]
+},
+{
+"name": "7d upwards lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "whenCalled.getOrPut(keyOn(ends.first, nameOf(self)) to ends.second) { LinkedHashSet() } +=",
+"new": "LinkedHashSet<List<Condition>>() +=",
+"test": [
+"FlowConditionsTest"
+]
+},
+{
+"name": "7d downwards lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "whenCalled.getOrPut(keyOn(caller.node.key, nameOf(self)) to key) { LinkedHashSet() } += conditions(",
+"new": "whenCalled.getOrPut(key to caller.node.key) { LinkedHashSet() } += conditions(",
+"test": [
+"FlowConditionsTest"
+]
+},
+{
+"name": "7d steps swapped",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/FlowBuilder.kt",
+"old": "(conditions[CallGraphBuilder.keyOn(method.key, on) to it.method.key] ?: conditions[ends])",
+"new": "(conditions[it.method.key to method.key])",
+"test": [
+"FlowConditionsTest"
+]
+},
+{
+"name": "7d sequence of its own code",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallSequence.kt",
+"old": "marks.remote, Conditions.of(site, within) + listOfNotNull(oneOf)",
+"new": "marks.remote, listOfNotNull(oneOf)",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7d todays condition for a commit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CodeAtCommit.kt",
+"old": "sameCode(caller, then)) return null",
+"new": "then.isValid) return null",
+"test": [
+"CommitInTodaysCodeTest"
+]
+},
+{
+"name": "7d way without",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "remote = call.remote, under = call.under",
+"new": "remote = call.remote",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7d two become one",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/MermaidGenerator.kt",
+"old": "val different = under.distinctBy(Conditions::full)",
+"new": "val different = under.take(1)",
+"test": [
+"MermaidGeneratorTest"
+]
+},
+{
+"name": "7d no limit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/MermaidGenerator.kt",
+"old": "const val APART = 3",
+"new": "const val APART = 30",
+"test": [
+"MermaidGeneratorTest"
+]
+},
+{
+"name": "7d id counts 1",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/MermaidGenerator.kt",
+"old": "if (before == 0) 0 else before + 1",
+"new": "before",
+"test": [
+"MermaidGeneratorTest"
+]
+},
+{
+"name": "7d grey ones miscounted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/MermaidGenerator.kt",
+"old": "val made = arrows.lines.size",
+"new": "val made = 1 + calls.size",
+"test": [
+"MermaidGeneratorTest"
+]
+},
+{
+"name": "7d amp not safe",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/MermaidGenerator.kt",
+"old": "joinToString(\"#amp;\")",
+"new": "joinToString(\"&\")",
+"test": [
+"MermaidGeneratorTest"
+]
+},
+{
+"name": "7d backslash not safe",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/MermaidGenerator.kt",
+"old": ".replace(\"\\\\\", \"#92;\")",
+"new": "",
+"test": [
+"MermaidGeneratorTest"
+]
+},
+{
+"name": "7d one long line",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/MermaidGenerator.kt",
+"old": "const val ROOM = 194.0",
+"new": "const val ROOM = 1940.0",
+"test": [
+"MermaidGeneratorTest"
+]
+},
+{
+"name": "7d hover text missing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/MermaidGenerator.kt",
+"old": "takeIf { it.isNotEmpty() }?.let { tips[id]",
+"new": "takeIf { it.size > 9 }?.let { tips[id]",
+"test": [
+"MermaidGeneratorTest"
+]
+},
+{
+"name": "7d switch ignored",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/MermaidGenerator.kt",
+"old": "if (conditions) Arrows.apart(under) else",
+"new": "if (conditions || calls.isNotEmpty()) Arrows.apart(under) else",
+"test": [
+"DiagramPanelBrowserTest"
+]
+},
+{
+"name": "7d switch ignored from here",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "if (conditions) event.under else emptyList()",
+"new": "event.under",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7d switch forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/BranchReviewModel.kt",
+"old": "setValue(SHOW_CONDITIONS, value, true)",
+"new": "setValue(SHOW_CONDITIONS, true, true)",
+"test": [
+"DiagramPanelBrowserTest"
+]
+},
+{
+"name": "7d other tab not told",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "if (current != null && drawnWithConditions != model.showConditions) render()",
+"new": "",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7d browser copy without",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/DiagramBridge.kt",
+"old": "if (tips.isEmpty()) \"\" else",
+"new": "if (true) \"\" else",
+"test": [
+"DiagramBridgeTest"
+]
+},
+{
+"name": "7d old hover texts stay",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/DiagramBridge.kt",
+"old": "if (!tip) return hide();",
+"new": "if (!tip) return;",
+"test": [
+"DiagramBridgeTest"
+]
+},
+{
+"name": "7d hover lost on reload",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensHost.kt",
+"old": "keepView = false, tips) }",
+"new": "keepView = false, emptyMap()) }",
+"test": [
+"FlowLensHostTest"
+]
+},
+{
+"name": "7f rows never wrap",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WrappingTreeRenderer.kt",
+"old": "room(tree, value, row), ruler::widthOf",
+"new": "Int.MAX_VALUE, ruler::widthOf",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f not remembered",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewPanel.kt",
+"old": "section.setOpen(project, open)\n",
+"new": "\n",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f copies plugin data",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewPanel.kt",
+"old": "override fun toString() = OverviewTree.text(userObject as OverviewNode)",
+"new": "override fun toString() = \"row\"",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f not measured again",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WrappingTreeRenderer.kt",
+"old": "if (viewport.width == width) return",
+"new": "if (width > 0) return",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f always expanded",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewSections.kt",
+"old": "add(if (isOpen) AccessibleState.EXPANDED else AccessibleState.COLLAPSED)",
+"new": "add(AccessibleState.EXPANDED)",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f message unseen when closed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewPanel.kt",
+"old": "summaryTitle.detail = title\n",
+"new": "\n",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f old heights kept",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WrappingTreeRenderer.kt",
+"old": "(tree.ui as? BasicTreeUI)?.let { it.leftChildIndent = it.leftChildIndent }",
+"new": "",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f rows not painted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WrappingTreeRenderer.kt",
+"old": "override fun validate() = doLayout()",
+"new": "override fun validate() = Unit",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f Left toggles",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewSections.kt",
+"old": "onKey(\"LEFT\") { isOpen = false }",
+"new": "onKey(\"LEFT\") { isOpen = !isOpen }",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f diff opens the editor",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewPanel.kt",
+"old": "go?.invoke(Go.DIFF,",
+"new": "go?.invoke(Go.OPEN,",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f long words go on",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WrappedText.kt",
+"old": "else -> letters(rest, ::fits)",
+"new": "else -> rest.length",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f open says it twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewSections.kt",
+"old": "grey.text = if (isOpen) \"\" else detail",
+"new": "grey.text = detail",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f told the wrong state",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewSections.kt",
+"old": "null, if (value) AccessibleState.EXPANDED else AccessibleState.COLLAPSED,",
+"new": "null, if (value) AccessibleState.COLLAPSED else AccessibleState.EXPANDED,",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f summary takes it all",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewSections.kt",
+"old": "if (filesTitle.isOpen) room / 2 else room",
+"new": "room",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f Enter does nothing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TreeTabs.kt",
+"old": "e.keyCode == KeyEvent.VK_ENTER",
+"new": "e.keyCode == KeyEvent.VK_TAB",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f closed line cut off",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewSections.kt",
+"old": "max(name.preferredSize.height, grey.preferredHeight(width - greyX() - insets.right))",
+"new": "name.preferredSize.height",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f old file count stays",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewPanel.kt",
+"old": "filesTitle.detail = \"\"\n",
+"new": "\n",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f reader hears the name only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WrappingTreeRenderer.kt",
+"old": "accessibleName = shown.text",
+"new": "accessibleName = shown.pieces.first().text",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f second line under the icon",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WrappingTreeRenderer.kt",
+"old": "line.setBounds(textX(), y,",
+"new": "line.setBounds(if (y == top()) textX() else 0, y,",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f a click does nothing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewSections.kt",
+"old": "if (SwingUtilities.isLeftMouseButton(e) && contains(e.point)) isOpen = !isOpen",
+"new": "",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f row too low",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WrappingTreeRenderer.kt",
+"old": " + sizes.drop(1).sumOf { it.height }",
+"new": "",
+"test": [
+"OverviewSectionsTest"
+]
+},
+{
+"name": "7f a part called the branch",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewSummary.kt",
+"old": "if (diff.scope == CompareScope.Branch) \"Branch\" else \"Shown\"",
+"new": "\"Branch\"",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "7f Mechanical unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewTree.kt",
+"old": "if (review.mechanical) \"Mechanical\" else review.file.status.label",
+"new": "review.file.status.label",
+"test": [
+"OverviewTreeTest"
+]
+},
+{
+"name": "7f reformatted miscounted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/changes/ChangeMap.kt",
+"old": "real.size, methods.size - real.size,",
+"new": "real.size, methods.size,",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "7f old path unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewTree.kt",
+"old": "review.file.oldPath?.let { \"was $it\" }.orEmpty()",
+"new": "\"\"",
+"test": [
+"OverviewTreeTest"
+]
+},
+{
+"name": "7f statements unsaid when closed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewSummary.kt",
+"old": ".takeIf { counted.statements > 0 },",
+"new": ".takeIf { counted.statements > 9 },",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "7f a folded file has no row",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewTree.kt",
+"old": "if (folds(review)) children += OverviewRow",
+"new": "if (review.isJava && !review.isJava) children += OverviewRow",
+"test": [
+"OverviewTreeTest"
+]
+},
+{
+"name": "7f import unsaid when closed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewSummary.kt",
+"old": "entryPoints == 0 && ready.importing ->",
+"new": "entryPoints == -1 ->",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "7f none as in the table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/changes/ChangeMap.kt",
+"old": "text == \"none\" -> \"no method changed\"",
+"new": "text == \"none\" -> text",
+"test": [
+"OverviewTreeTest"
+]
+},
+{
+"name": "7f classes counted twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/changes/ChangeMap.kt",
+"old": "real.map { it.first.classFqn }.distinct().size",
+"new": "real.map { it.first.classFqn }.size",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "7f same edits uncounted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewTree.kt",
+"old": "OverviewText.methodsInWords(review, groupOf.keys))",
+"new": "OverviewText.methodsInWords(review, emptySet()))",
+"test": [
+"OverviewTreeTest"
+]
+},
+{
+"name": "7f one commit as many",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewSummary.kt",
+"old": "Regex(\" commits?\")",
+"new": "Regex(\" commits\")",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "7f same names look alike",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewTree.kt",
+"old": "map.shortPaths[review.file.path] ?: ShortPath.of(review.file.path), OverviewText",
+"new": "ShortPath.of(review.file.path), OverviewText",
+"test": [
+"OverviewTreeTest"
+]
+},
+{
+"name": "7f main code and tests swapped",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/changes/ChangeMap.kt",
+"old": "\"${counted.changed - counted.inTests} in main code, ${counted.inTests} in tests\"",
+"new": "\"${counted.inTests} in main code, ${counted.changed - counted.inTests} in tests\"",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "7g sibling calls count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "val callers = graph.callers(code).let",
+"new": "val callers = graph.callers(code, viaImplementations = true).let",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g nearest entry not first",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "compareBy({ it.entry == null }, { it.length }",
+"new": "compareBy({ it.length }",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g circle walked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "at.callers.filterNot { step.has(it.caller.code.node.key, it.self) }",
+"new": "at.callers.filterNot { it.caller.code.node.key == at.code.node.key }",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g callers of an entry lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "at.end != null -> if",
+"new": "at.entries.isNotEmpty() -> Unit\n                    at.end != null -> if",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g eight calls only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "const val MAX_CALLS = 20",
+"new": "const val MAX_CALLS = 8",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g cut unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "step.calls >= maxCalls -> if (at.entries.isEmpty()) whole +=",
+"new": "step.calls >= maxCalls -> if (at.entries.isNotEmpty()) whole +=",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g one call too short",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "step.calls >= maxCalls ->",
+"new": "step.calls >= maxCalls - 1 ->",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g rest not counted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "more = sorted.size - kept.size",
+"new": "more = 0",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g stop unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "if (whole.size >= counted ||",
+"new": "if (whole.size >= counted) return true; if (",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g search cut unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "                    searchCut = true\n",
+"new": "",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g not looked up unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "!at.lookedUp -> if (step.down != null) whole += Whole(step, null, Stop.NOT_LOOKED_UP)",
+"new": "!at.lookedUp -> Unit",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g nearest first lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "step.calls + left(step)",
+"new": "step.calls",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g circle unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "on.isEmpty() -> if (at.state !in leading && step.down != null) whole += Whole(step, null, Stop.CIRCLE)",
+"new": "on.isEmpty() -> Unit",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g tests are ways",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "CallGraphBuilder(project, GraphLimits(), startsInTest,",
+"new": "CallGraphBuilder(project, GraphLimits(), true,",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g only tests unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "onlyTests(top) ->",
+"new": "top.calls < 0 ->",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g test start without tests",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "GraphLimits(), startsInTest,",
+"new": "GraphLimits(), false,",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g controller lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "val served = listOfNotNull(whole.served)",
+"new": "val served = listOfNotNull(whole.served).drop(1)",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g static start unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "if (code is CallGraphBuilder.InitCode && code.isStatic)",
+"new": "if (code is CallGraphBuilder.InitCode && code.isStatic && maxCalls < 0)",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g uncreated unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "walkOf(code, uncreated = listOf(top.cls))",
+"new": "walkOf(code)",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g labels of shown only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "val entries = found.values.flatMap { it.entries }",
+"new": "val entries = kept.mapNotNull { it.entry }",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g is no entry",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "isEntry = found.values.first().entries.any { it.second.node.key == start.node.key }",
+"new": "isEntry = false",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g same rows",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Ways.kt",
+"old": "if (row in twice) row(ways[i], ::withParameters) else row",
+"new": "row",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g call site lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "WayCall(CallSequenceBuilder.siteOf(written)",
+"new": "WayCall(CallSequenceBuilder.siteOf(written.parent)",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g other type counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": " && (types == null || typesFit(held, types, one, cast = cast))",
+"new": "",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g cast type lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": " || !exact && bracketsFit(held, substitutor, own, exact = false) && (cast || isKeptLoosely(cls, held))",
+"new": "",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g unsure type lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "if (a == null || b == null) return boundsFit(here, there, exact)",
+"new": "if (a == null || b == null) return false",
+"test": [
+"WayFinderTest"
+]
+},
+{
+"name": "7g arrow once",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "val to = id(event.method)\n",
+"new": "val to = id(event.method)\n                        if (arrows.lines.any { it.startsWith(\"  $from \") && it.endsWith(\" $to\") }) continue\n",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g blocks lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "is SeqBlock -> event.branches.forEach { emit(it.events, from) }",
+"new": "is SeqBlock -> emit(event.branches.first().events, from)",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g inner first",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "                        val to = id(event.method)\n",
+"new": "                        val to = id(event.method)\n                        emit(event.inner, to)\n",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g edge numbered 1",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/MermaidGenerator.kt",
+"old": "if (before == 0) 0 else before + 1",
+"new": "before",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g picked unmarked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "if (picked != null) lines += \"  style $picked stroke-width:4px\"",
+"new": "",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g another marked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": ".take(methods - 1).last()",
+"new": ".take(methods - 1).first()",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g client always",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "if (drawing.entryPoint != null) lines += \"  actor c as Client\"",
+"new": "lines += \"  actor c as Client\"",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g picked entry unmarked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "pickedFirst = way != null && picked == null",
+"new": "pickedFirst = false",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g size with the way",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "also { collect(own, it) }",
+"new": "also { collect(way?.let { w -> onto(w, own) } ?: own, it) }",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g ends merged",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "setOf(startClass, CallSequenceBuilder.classOf(start))",
+"new": "setOf(startClass)",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g no arrow limit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "if (arrows.lines.size == MAX_ARROWS)",
+"new": "if (arrows.lines.size < 0)",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g cut picture unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "if (cut) \" · the flowchart stops",
+"new": "if (false) \" · the flowchart stops",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g wrong box lit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/FlowFromHere.kt",
+"old": "id.split('_')[2]",
+"new": "id.split('_')[1]",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "7g only way not picked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "?: ways.ways.singleOrNull()?.takeIf { ways.rest() == null }",
+"new": "",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g first way always",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "ways.ways.singleOrNull()?.takeIf { ways.rest() == null }",
+"new": "ways.ways.firstOrNull()",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g one of many is picked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "?.takeIf { ways.rest() == null }",
+"new": "",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g none is not kept",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "if (row == 0) \"\" else",
+"new": "if (row == 0) null else",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g picked by place",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "ways.ways.firstOrNull { it.id == pickedId }",
+"new": "ways.ways.firstOrNull { it.id == pickedId || it.entryPoint?.label == \"POST /0\" && !pickedId.isNullOrEmpty() }",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g way kept for another",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "        ways = null\n        waysStamp = -1\n        pickedId = null\n",
+"new": "        waysStamp = -1\n",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g rest can be picked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "if (isRest(row)) {",
+"new": "if (row < -5) {",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g picture waits",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "if (first) waysWait.restart()",
+"new": "if (first) Unit",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g drawn twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "if (ways == null && (first || waysWait.isRunning))",
+"new": "if (false)",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g searched each time",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "if (ways != null && waysStamp == PsiModificationTracker.getInstance(project).modificationCount) return",
+"new": "",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g never searched again",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "if (ways != null && waysStamp == PsiModificationTracker.getInstance(project).modificationCount) return",
+"new": "if (ways != null) return",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g kind forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "if (value != kind) props.setValue(KIND, value.name, DiagramKind.SEQUENCE.name)",
+"new": "if (value != kind) props.setValue(KIND, \"\")",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g box lit again",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "?: (hit.node ?: hit.to)?.let { DiagramSelection.Box(it) }",
+"new": "",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g list without a name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "accessibleContext.accessibleName = WAYS",
+"new": "",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7g empty list shown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "val listed = ways != null && ways.ways.isNotEmpty()",
+"new": "val listed = ways != null",
+"test": [
+"FromHereWaysTest"
+]
+},
+{
+"name": "7h a way above start-up lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "if (!entryPoint.alsoCalled) {",
+"new": "if (true) {",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h module name with main",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectCode.kt",
+"old": "?.name?.removeSuffix(\".main\").orEmpty()",
+"new": "?.name.orEmpty()",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7h not sorted by path",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "it.label.substringAfter(' ') else \"\"",
+"new": "it.label else \"\"",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h beans open at first",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsPanel.kt",
+"old": "EntryPointsTree.ASIDE.toMutableSet()",
+"new": "HashSet<EntryPointKind>()",
+"test": [
+"EntryPointsPanelTest"
+]
+},
+{
+"name": "7h an entry point is an open end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "callers.isEmpty() && entryPoint != null -> Unit",
+"new": "callers.isEmpty() && entryPoint?.kind == EntryPointKind.METHOD -> Unit",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h modules of tests count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": "getSourceRoots(false)",
+"new": "getSourceRoots(true)",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7h parameter types searched",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "?.substringBefore('(').orEmpty()} ",
+"new": ".orEmpty()} ",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h looks before the tab opens",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsPanel.kt",
+"old": "        fill()\n    }\n\n    override fun dispose",
+"new": "        fill()\n        refresh()\n    }\n\n    override fun dispose",
+"test": [
+"EntryPointsPanelTest"
+]
+},
+{
+"name": "7h gRPC helper listed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "method.modifierList.findAnnotation(\"java.lang.Override\") == null && method.findSuperMethods().isEmpty()",
+"new": "false",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h team annotations not followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": "if (!carries) null else",
+"new": "if (carries) null else",
+"test": [
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "7h any word is enough",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "words.all { text",
+"new": "words.isEmpty() || words.any { text",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h filter leaves groups closed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsPanel.kt",
+"old": "filter.isNotBlank() || node.row.kind !in closed",
+"new": "node.row.kind !in closed",
+"test": [
+"EntryPointsPanelTest"
+]
+},
+{
+"name": "7h private method called",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "&& !method.hasModifierProperty(PsiModifier.PRIVATE)\n",
+"new": "\n",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h interface listed itself",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": "if (CallTargets.isAbstract(method)) EntryPointDetector.servedBy(method)",
+"new": "if (CallTargets.isAbstract(method)) emptyList()",
+"test": [
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "7h reformatted is marked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "member.kind == ChangeKind.MECHANICAL || ",
+"new": "",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h older list unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsPanel.kt",
+"old": "saidOlder = !searching && isOlder()",
+"new": "saidOlder = false",
+"test": [
+"EntryPointsPanelTest"
+]
+},
+{
+"name": "7h unresolved name trusted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "JavaMembers.importedNames(file)[name]?.let { return listOf(it) }\n        return",
+"new": "return",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h below a base class lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": "                    cls?.name\n",
+"new": "                    null as String?\n",
+"test": [
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "7h entry point counts itself",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "flow.root.changedKeys() - flow.root.method.key",
+"new": "flow.root.changedKeys()",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h closed groups open again",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsPanel.kt",
+"old": "moved(event) { closed += it }",
+"new": "moved(event) { }",
+"test": [
+"EntryPointsPanelTest"
+]
+},
+{
+"name": "7h parameters not counted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "?.filter { it.parameters == method.parameterList.parametersCount }",
+"new": "",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h found by class only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": ".filter { CallTargets.node(it).key == method.key }",
+"new": "",
+"test": [
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "7h beans counted as work",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "partition { it.key in ASIDE }",
+"new": "partition { it.key == EntryPointKind.LIBRARY }",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h import ignored",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsPanel.kt",
+"old": "{ if (showing(this)) refresh() }",
+"new": "{ }",
+"test": [
+"EntryPointsPanelTest"
+]
+},
+{
+"name": "7h functions always consumers",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "JavaPsiFacade.getInstance(method.project).findClass(STREAM_BRIDGE, method.resolveScope) != null",
+"new": "true",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h wrong module of two",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": "same.firstOrNull { it.containingFile?.virtualFile?.path == method.filePath } ?: same.firstOrNull()",
+"new": "same.minByOrNull { it.containingFile.virtualFile.path }",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7h module unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "modules > 1",
+"new": "modules > 9",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h import searches unseen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsPanel.kt",
+"old": "if (showing(this)) refresh() }.apply",
+"new": "refresh() }.apply",
+"test": [
+"EntryPointsPanelTest"
+]
+},
+{
+"name": "7h project type of the same name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "(written.resolve() as? PsiClass)?.let { return listOfNotNull(it.qualifiedName) }",
+"new": "if (written.resolve() is PsiClass) return interfaces.filter { simple(it.type) == written.referenceName }.map { it.type }",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h one class once",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": "\"${entry.method.filePath} ${entry.method.key}\"",
+"new": "entry.method.key",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7h reaching unmarked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "it.change != null || it.reaches > 0",
+"new": "it.change != null",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h always searches again",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsPanel.kt",
+"old": "list == null || projectNew || isOlder()",
+"new": "true",
+"test": [
+"EntryPointsPanelTest"
+]
+},
+{
+"name": "7h servlet path lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "strings(it, \"value\", \"urlPatterns\")",
+"new": "strings(it, \"urlPatterns\")",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h repository unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "found.method.filePath?.let(repositoryOf)",
+"new": "null as String?",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h old line opened",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsPanel.kt",
+"old": "{ it?.let(CallTargets::node) ?: method }",
+"new": "{ method }",
+"test": [
+"EntryPointsPanelTest"
+]
+},
+{
+"name": "7h SQS names lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "strings(listener, \"value\", \"queueNames\")",
+"new": "strings(listener, \"value\")",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h tests listed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (ProjectCode.isTest(method)) return null\n        return spring",
+"new": "return spring",
+"test": [
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "7h one marked said as many",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "if (mark.reaches == 1) \"method\" else \"methods\"",
+"new": "\"methods\"",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h marks need Refresh",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsPanel.kt",
+"old": "            marks = next\n            fill()",
+"new": "            marks = next",
+"test": [
+"EntryPointsPanelTest"
+]
+},
+{
+"name": "7h one main of several modules",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": "JavaMethodNameIndex.getInstance().getMethods(\"main\", project, main)",
+"new": "com.intellij.psi.search.PsiShortNamesCache.getInstance(project).getMethodsByName(\"main\", main).toList()",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7h both modules marked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "files.isEmpty() || files.any",
+"new": "files.isEmpty() || files.isNotEmpty() || files.any",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h libraries not followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": "if (list is PsiCompiledElement) cls?.qualifiedName?.takeIf {",
+"new": "if (list is PsiCompiledElement) null as String? else if (false) cls?.qualifiedName?.takeIf {",
+"test": [
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "7h mark at the end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "listOf(row.label, row.mark, row.detail)",
+"new": "listOf(row.label, row.detail, row.mark)",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "7h overload counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": " && method.findSuperMethods().isEmpty()) return null\n        return EntryPoint(through",
+"new": " && false) return null\n        return EntryPoint(through",
+"test": [
+"EntryPointKindsTest"
+]
+},
+{
+"name": "7h src main not seen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectCode.kt",
+"old": "if (main >= 0) file",
+"new": "if (main >= 9999) file",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7h a flow does not say where",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "flow.root.method.filePath?.let {",
+"new": "flow.root.method.filePath?.takeIf { false }?.let {",
+"test": [
+"EntryPointsTreeTest"
+]
+},
+{
+"name": "join1 7g stops at an entry point that is also called",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "current.callers = graph.reaching(",
+"new": "if (current.entries.any { it.first.alsoCalled }) return\n            current.callers = graph.reaching(",
+"test": [
+"EntryPointWaysTest"
+]
+},
+{
+"name": "join1 7g knows only the old kinds",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "EntryPointDetector.detect(code.method)?.let { it.on",
+"new": "EntryPointDetector.detect(code.method)?.takeIf { it.kind == EntryPointKind.HTTP || it.kind == EntryPointKind.KAFKA }?.let { it.on",
+"test": [
+"FlowFromHereWayTest"
+]
+},
+{
+"name": "join1 7d forgets the calls above start-up code",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "at.depth + 1, at, caller.all)",
+"new": "at.depth + 1, at, if ((at.code as? MethodCode)?.let { EntryPointDetector.detect(it.method) } != null) null else caller.all)",
+"test": [
+"FlowConditionsTest"
+]
+},
+{
+"name": "join1 a row draws nothing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsPanel.kt",
+"old": "{ found -> found?.takeIf(PsiMethod::isValid)?.let(draw) }",
+"new": "{ found -> found?.takeIf { false }?.let(draw) }",
+"test": [
+"EntryPointWaysTest"
+]
+},
+{
+"name": "join1 drawn without showing the tab",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowFromHereAction.kt",
+"old": "            contents.setSelectedContent(tab)\n",
+"new": "",
+"test": [
+"EntryPointWaysTest"
+]
+},
+{
+"name": "join1 no conditions on a way",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "Conditions.together(graph.conditions(caller, called, self))",
+"new": "emptyList()",
+"test": [
+"EntryPointWaysTest"
+]
+},
+{
+"name": "7i rectangles kept",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensBrowser.kt",
+"old": "-> args[2] = 0",
+"new": "-> args[2] = args[2]",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i one rectangle fewer",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensBrowser.kt",
+"old": "-> args[2] = 0",
+"new": "-> args[2] = 1",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i in-process rectangles kept",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensBrowser.kt",
+"old": "-> args[2] = arrayOf(Rectangle(0, 0, args[4] as Int, args[5] as Int))",
+"new": "-> Unit",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i width for height",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensBrowser.kt",
+"old": "args[4] as Int, args[5] as Int",
+"new": "args[5] as Int, args[4] as Int",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i error stays wrapped",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensBrowser.kt",
+"old": "throw e.targetException",
+"new": "throw e",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i equals passed on",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensBrowser.kt",
+"old": "proxy === args[0]",
+"new": "handler == args[0]",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i rest thrown away",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WheelSteps.kt",
+"old": "rest = total - now",
+"new": "rest = 0.0",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i turning keeps the rest",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WheelSteps.kt",
+"old": "if (rotation.sign != rest.sign) rest = 0.0",
+"new": "",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i step not consumed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WheelSteps.kt",
+"old": "                e.consume()\n",
+"new": "",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i wrong way",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WheelSteps.kt",
+"old": "now.toInt(), now,",
+"new": "now.toInt(), -now,",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i touch taken too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WheelSteps.kt",
+"old": "handingOn || e.scrollType != MouseWheelEvent.WHEEL_UNIT_SCROLL",
+"new": "handingOn",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i also in 2026.3",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WheelSteps.kt",
+"old": "baseline < 263",
+"new": "baseline <= 263",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7i keys forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WheelSteps.kt",
+"old": "e.modifiersEx",
+"new": "0",
+"test": [
+"WheelStepsTest",
+"WholeFramesTest"
+]
+},
+{
+"name": "7l every drawing handed on at once",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensHost.kt",
+"old": "if (!loaded || drawing || !showing()) return",
+"new": "if (!loaded || !showing()) return",
+"test": [
+"FlowLensHostTest"
+]
+},
+{
+"name": "7l the end of a drawing changes nothing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensHost.kt",
+"old": "        drawing = false\n        flush()\n    }\n\n    /** The browser came",
+"new": "    }\n\n    /** The browser came",
+"test": [
+"FlowLensHostTest"
+]
+},
+{
+"name": "7l a silent page keeps the old drawing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensHost.kt",
+"old": "if (mine == given && drawing) drawn()",
+"new": "",
+"test": [
+"FlowLensHostTest"
+]
+},
+{
+"name": "7l the time limit of an older drawing counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensHost.kt",
+"old": "mine == given && drawing",
+"new": "drawing",
+"test": [
+"FlowLensHostTest"
+]
+},
+{
+"name": "7l zoom kept from a drawing never shown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensHost.kt",
+"old": "keepView && pending?.keepView != false",
+"new": "keepView",
+"test": [
+"FlowLensHostTest"
+]
+},
+{
+"name": "7l a reloaded page waits for a drawing that is gone",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowLensHost.kt",
+"old": "        drawing = false\n        source?.let",
+"new": "        source?.let",
+"test": [
+"FlowLensHostTest"
+]
+},
+{
+"name": "7l each flow passed is drawn",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/DiagramPanel.kt",
+"old": "if (!filling) choiceSettle.restart()",
+"new": "if (!filling) redraw(newDiagram = true)",
+"test": [
+"DiagramPanelBrowserTest"
+]
+},
+{
+"name": "7l drawn twice after another wish",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/DiagramPanel.kt",
+"old": "        choiceSettle.stop()\n        val flow =",
+"new": "        val flow =",
+"test": [
+"DiagramPanelBrowserTest"
+]
+},
+{
+"name": "7l copies the flow before",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/DiagramPanel.kt",
+"old": "        drawChosen()\n        shown?.let { CopyPaste",
+"new": "        shown?.let { CopyPaste",
+"test": [
+"DiagramPanelBrowserTest"
+]
+},
+{
+"name": "7l part of the flow before kept",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/DiagramPanel.kt",
+"old": "newDiagram || choiceSettle.isRunning",
+"new": "newDiagram",
+"test": [
+"DiagramPanelTest"
+]
+},
+{
+"name": "7l comparing forgets the pick",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/DiagramPanel.kt",
+"old": "        drawChosen()\n        when (snapshot)",
+"new": "        when (snapshot)",
+"test": [
+"DiagramPanelBrowserTest"
+]
+},
+{
+"name": "7l the page never says it is done",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/diagram/DiagramBridge.kt",
+"old": ".then(window.reviewBuddyDrawn, window.reviewBuddyDrawn);\"",
+"new": ";\"",
+"test": [
+"DiagramBridgeTest"
+]
+},
+{
+"name": "7l senders past the limit unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "goOn(at, senders(current).map { Reaching(it, null, it) })",
+"new": "if (at.depth < limits.callerDepth) goOn(at, senders(current).map { Reaching(it, null, it) })",
+"test": [
+"MessageFlowsTest"
+]
+},
+{
+"name": "7l a private constructor may be created",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "-> Top.NeverCreated(name)",
+"new": "-> Top.Created(name)",
+"test": [
+"CallGraphBuilderTest",
+"WayFinderTest"
+]
+},
+{
+"name": "7l one screenful unfolded",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TreeTabs.kt",
+"old": "EXPAND_ALL_UP_TO = 300",
+"new": "EXPAND_ALL_UP_TO = 3",
+"test": [
+"EntryPointsPanelTest",
+"FlowsToolbarTest",
+"HintsPanelTest",
+"WhatToTestPanelTest"
+]
+},
+{
+"name": "7l a listener on the code stays",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FromHerePanel.kt",
+"old": "project.messageBus.connect(this).subscribe(PsiMod",
+"new": "project.messageBus.connect().subscribe(PsiMod",
+"test": [
+"NothingStaysBehindTest"
+]
+},
+{
+"name": "7l a tab closed still listens to the model",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/DiagramPanel.kt",
+"old": "model.addListener(this, ::show)",
+"new": "model.addListener(project, ::show)",
+"test": [
+"NothingStaysBehindTest"
+]
+}
+]
