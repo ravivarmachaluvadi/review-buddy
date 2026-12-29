@@ -5,6 +5,7 @@ import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.psi.PsiAnonymousClass
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiField
+import com.intellij.psi.PsiJavaCodeReferenceElement
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiModifier
@@ -33,20 +34,26 @@ internal class ParentClasses(private val project: Project) {
         return null
     }
 
-    private fun parentOf(cls: PsiClass): PsiClass? {
-        val reference = (cls as? PsiAnonymousClass)?.baseClassReference ?: cls.extendsList?.referenceElements?.firstOrNull() ?: return null
-        val written = reference.text.substringBefore('<').filterNot(Char::isWhitespace)
-        val file = cls.containingFile as? PsiJavaFile ?: return null
-        return candidates(written, file).firstNotNullOfOrNull(::find)
+    /**
+     * What the interface [cls] extends outside the project's source folders, also through its parents inside them: for each, the names it can have in full
+     * (phase 7p). gravitee's `UserRepository extends CrudRepository` means an interface of gravitee, not Spring Data's.
+     */
+    fun outside(cls: PsiClass): List<List<String>> {
+        val outside = ArrayList<List<String>>()
+        val inside = linkedSetOf(cls)
+        var next = 0
+        while (next < inside.size) {
+            for (reference in inside.elementAt(next++).extendsList?.referenceElements.orEmpty()) {
+                val names = names(reference)
+                names.firstNotNullOfOrNull(::find)?.let(inside::add) ?: outside.add(names)
+            }
+        }
+        return outside
     }
 
-    /** Where a class written as [written] in [file] can be: imported by name, else in the file's package or a `*` import. */
-    private fun candidates(written: String, file: PsiJavaFile): List<String> {
-        if ('.' in written) return listOf(written)
-        val imports = file.importList?.importStatements.orEmpty().map { it.isOnDemand to it.importReference?.text?.filterNot(Char::isWhitespace).orEmpty() }
-        imports.firstOrNull { (onDemand, name) -> !onDemand && name.substringAfterLast('.') == written }?.let { return listOf(it.second) }
-        val packages = listOf(file.packageName) + imports.filter { it.first }.map { it.second }
-        return packages.map { if (it.isEmpty()) written else "$it.$written" }
+    private fun parentOf(cls: PsiClass): PsiClass? {
+        val reference = (cls as? PsiAnonymousClass)?.baseClassReference ?: cls.extendsList?.referenceElements?.firstOrNull() ?: return null
+        return names(reference).firstNotNullOfOrNull(::find)
     }
 
     private fun find(qualifiedName: String): PsiClass? {
@@ -59,7 +66,18 @@ internal class ParentClasses(private val project: Project) {
         return cls
     }
 
-    private companion object {
-        const val MAX_DEPTH = 5
+    companion object {
+        private const val MAX_DEPTH = 5
+
+        /** The full names that the class or annotation at [reference] can have: imported by name, else in the file's package or a `*` import. */
+        fun names(reference: PsiJavaCodeReferenceElement): List<String> {
+            val written = reference.text.substringBefore('<').filterNot(Char::isWhitespace)
+            val file = reference.containingFile as? PsiJavaFile
+            if ('.' in written || file == null) return listOf(written)
+            val imports = file.importList?.importStatements.orEmpty().map { it.isOnDemand to it.importReference?.text?.filterNot(Char::isWhitespace).orEmpty() }
+            imports.firstOrNull { (onDemand, name) -> !onDemand && name.substringAfterLast('.') == written }?.let { return listOf(it.second) }
+            val packages = listOf(file.packageName) + imports.filter { it.first }.map { it.second }
+            return packages.map { if (it.isEmpty()) written else "$it.$written" }
+        }
     }
 }
