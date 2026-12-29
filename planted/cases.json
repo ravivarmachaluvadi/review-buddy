@@ -1,0 +1,72 @@
+[
+{
+"name": "kestra-14505",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7pTest.kt.txt",
+"heap": "3g"
+},
+{
+"name": "kestra-14505",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "windows-latest",
+"template": "Dump7pTest.kt.txt",
+"heap": "3g"
+},
+{
+"name": "broadleaf-3085",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7mTest.kt.txt",
+"heap": "4g"
+},
+{
+"name": "broadleaf-3085",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "windows-latest",
+"template": "Dump7mTest.kt.txt",
+"heap": "4g"
+},
+{
+"name": "hertzbeat-4668",
+"sections": "pics",
+"os": "ubuntu-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g"
+},
+{
+"name": "hertzbeat-4668",
+"sections": "pics",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g"
+},
+{
+"name": "hertzbeat-4668",
+"sections": "wide",
+"os": "ubuntu-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g"
+},
+{
+"name": "hertzbeat-4668",
+"sections": "wide",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g"
+},
+{
+"name": "kafka-24501",
+"sections": "flows,entries,seq,ways,tests",
+"os": "ubuntu-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g"
+},
+{
+"name": "kafka-24501",
+"sections": "flows,entries,seq,ways,tests",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g"
+}
+]
