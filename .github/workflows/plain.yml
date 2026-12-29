@@ -1,0 +1,33 @@
+# Puts deliberate bugs into code that needs no IntelliJ and sees whether its tests notice. Only on branches named try-*.
+name: Deliberate bugs in plain code
+
+on:
+  push:
+    branches: ['try-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plain-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plain:
+    name: part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Try the bugs
+        run: python3 planted/plain.py ${{ matrix.part }} 8

@@ -1,0 +1,966 @@
+{
+"sources": [
+"src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MigrationTables.kt",
+"src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperXml.kt",
+"src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt"
+],
+"tests": [
+"src/test/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNamesTest.kt",
+"src/test/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNamesDetailsTest.kt",
+"src/test/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TablesOfTest.kt",
+"src/test/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TablesOfDetailsTest.kt",
+"src/test/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTextTest.kt",
+"src/test/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperXmlTest.kt"
+],
+"classes": [
+"io.github.ravivarmachaluvadi.reviewbuddy.sql.TableNamesTest",
+"io.github.ravivarmachaluvadi.reviewbuddy.sql.TableNamesDetailsTest",
+"io.github.ravivarmachaluvadi.reviewbuddy.sql.TablesOfTest",
+"io.github.ravivarmachaluvadi.reviewbuddy.sql.TablesOfDetailsTest",
+"io.github.ravivarmachaluvadi.reviewbuddy.sql.SqlTextTest",
+"io.github.ravivarmachaluvadi.reviewbuddy.sql.MapperXmlTest"
+],
+"bugs": [
+{
+"name": "SqlTokens: -- is no comment",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "text.startsWith(\"--\", i) -> toLineEnd()",
+"new": "text.startsWith(\"--\", i) -> sign(2)"
+},
+{
+"name": "SqlTokens: # is no comment",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "c == '#' && (atLineStart()",
+"new": "c == '#' && false && (atLineStart()"
+},
+{
+"name": "SqlTokens: # is always a comment",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "c == '#' && (atLineStart() || i + 1 < text.length && text[i + 1].isWhitespace())",
+"new": "c == '#'"
+},
+{
+"name": "SqlTokens: /* is no comment",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "text.startsWith(\"/*\", i) -> pastComment()\n            c == '\\'' -> inQuotes(c)",
+"new": "text.startsWith(\"/*\", i) -> sign(2)\n            c == '\\'' -> inQuotes(c)"
+},
+{
+"name": "SqlTokens: a backslash always escapes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "if (java || !first.unclosed || \"\\\\'\" !in source) return first.out",
+"new": "return first.out"
+},
+{
+"name": "SqlTokens: a doubled quote ends the text",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "c == quote && k + 1 < text.length && text[k + 1] == quote -> { found.append(c); k += 2 }\n",
+"new": ""
+},
+{
+"name": "SqlTokens: no GO",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "it == \"/\" || it.equals(\"go\", ignoreCase = true)",
+"new": "it == \"/\""
+},
+{
+"name": "SqlTokens: no /",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "it == \"/\" || it.equals(\"go\", ignoreCase = true)",
+"new": "it.equals(\"go\", ignoreCase = true)"
+},
+{
+"name": "SqlTokens: no own delimiter",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "delimiter = line.groupValues[1]",
+"new": "delimiter = \";\""
+},
+{
+"name": "SqlTokens: no java in a body",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "java = '{' in inside && javaBody.containsMatchIn(inside)",
+"new": "java = false"
+},
+{
+"name": "SqlTokens: no text in double quotes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "if (c == '\"' && parts.isEmpty() && isStatement(part)) return add(SqlToken.Kind.TEXT, part)",
+"new": ""
+},
+{
+"name": "SqlTokens: no two dots",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "while (i < text.length && text[i] == '.' && text.getOrNull(i + 1) == '.') i++",
+"new": ""
+},
+{
+"name": "SqlTokens: no placeholder in quotes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "if (\"\\${\" in part) placeholder.replace(part, PLACEHOLDER.toString()) else part",
+"new": "part"
+},
+{
+"name": "SqlTokens: java comments count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "text.startsWith(\"//\", i) -> toLineEnd()",
+"new": "text.startsWith(\"//\", i) -> sign(2)"
+},
+{
+"name": "SqlTokens: java words are keywords",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "listOf(word), quoted = true)",
+"new": "listOf(word), quoted = false)"
+},
+{
+"name": "SqlTokens: statements of a body share one number",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "SqlToken(it.kind, it.text, it.parts, it.quoted, from + it.unit)",
+"new": "SqlToken(it.kind, it.text, it.parts, it.quoted, from)"
+},
+{
+"name": "SqlTokens: an open quote runs to the end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlTokens.kt",
+"old": "        unclosed = true\n        toLineEnd()",
+"new": "        unclosed = true\n        i = text.length"
+},
+{
+"name": "TableNames: on update is a write",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "word(i - 1) !in noWriteAfter && !isSign(i - 1, \",\")",
+"new": "!isSign(i - 1, \",\")"
+},
+{
+"name": "TableNames: text is always run",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "token.kind == Kind.TEXT -> if (named) i + 1 else text(i)",
+"new": "token.kind == Kind.TEXT -> text(i)"
+},
+{
+"name": "TableNames: text is never run",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "token.kind == Kind.TEXT -> if (named) i + 1 else text(i)",
+"new": "token.kind == Kind.TEXT -> i + 1"
+},
+{
+"name": "TableNames: a comment is read on",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "skipping = true // what is said",
+"new": "// what is said"
+},
+{
+"name": "TableNames: named for good",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "token.isEnd() -> { named = false; ",
+"new": "token.isEnd() -> { "
+},
+{
+"name": "TableNames: half a name is a name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (last.isBlank() || last.any { it == SqlTokens.VARIABLE || it == SqlTokens.PLACEHOLDER }) return null",
+"new": "if (last.isBlank()) return null"
+},
+{
+"name": "TableNames: no placeholder prefix",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": ".trimStart(SqlTokens.PLACEHOLDER)",
+"new": ""
+},
+{
+"name": "TableNames: no schema",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "return (before + last).joinToString(\".\")",
+"new": "return last"
+},
+{
+"name": "TableNames: temporary tables stay",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (isTemporary && !isGlobal) TableAction.TEMPORARY else TableAction.CREATE",
+"new": "TableAction.CREATE"
+},
+{
+"name": "TableNames: global temporary tables go",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (isTemporary && !isGlobal)",
+"new": "if (isTemporary)"
+},
+{
+"name": "TableNames: an index is nothing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "\"index\" -> onTable(k + 1, i)\n                // Its",
+"new": "\"index\" -> k\n                // Its"
+},
+{
+"name": "TableNames: a materialized view is a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "record(TableAction.TEMPORARY, it, at = i) } }",
+"new": "Unit } }"
+},
+{
+"name": "TableNames: a trigger is nothing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (what == \"trigger\") onTable(nameAt, i)\n",
+"new": ""
+},
+{
+"name": "TableNames: a routine always writes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "return if (isCalled) nameAt + 1 else end",
+"new": "return nameAt + 1"
+},
+{
+"name": "TableNames: a routine never writes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "return if (isCalled) nameAt + 1 else end",
+"new": "return end"
+},
+{
+"name": "TableNames: dropping a routine calls it",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "it !in routines && it != \"exists\" && it != \"replace\"",
+"new": "true"
+},
+{
+"name": "TableNames: end if ends the body",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (word(k + 1) !in setOf(\"if\", \"loop\", \"while\", \"repeat\", \"for\") && --depth == 0)",
+"new": "if (--depth == 0)"
+},
+{
+"name": "TableNames: case opens nothing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "\"case\" -> if (word(k - 1) != \"end\") depth++\n",
+"new": ""
+},
+{
+"name": "TableNames: oracle's body isn't found",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (begin == null && (from until end).any",
+"new": "if (false && (from until end).any"
+},
+{
+"name": "TableNames: any rename is of the table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (rename < 0 || rename != at + 1 && !isSign(rename - 1, \",\")) null",
+"new": "if (rename < 0) null"
+},
+{
+"name": "TableNames: rename column is of the table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "word(rename + 1) in setOf(\"column\", \"index\", \"key\", \"constraint\", \"partition\") || word(rename + 2) == \"to\" -> null\n",
+"new": ""
+},
+{
+"name": "TableNames: mysql's short rename is none",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "else -> table(rename + 1) // MySQL",
+"new": "else -> null // MySQL"
+},
+{
+"name": "TableNames: only the first of a list",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (!isSign(at + 1, \",\")) return at + 1\n                at += 2",
+"new": "return at + 1"
+},
+{
+"name": "TableNames: only the first rename",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (!isSign(at + 3, \",\")) return at + 3\n                at += 4",
+"new": "return at + 3"
+},
+{
+"name": "TableNames: a column's comment names the column",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "token.parts.dropLast(1) else emptyList()",
+"new": "token.parts else emptyList()"
+},
+{
+"name": "TableNames: insert without its words",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "past(i + 1, \"low_priority\", \"delayed\", \"high_priority\", \"ignore\", \"overwrite\", \"or\", \"replace\", \"abort\", \"fail\", \"rollback\")",
+"new": "i + 1"
+},
+{
+"name": "TableNames: update doesn't need set",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (set < 0) return i\n",
+"new": ""
+},
+{
+"name": "TableNames: update always its first table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (written.isEmpty()) written += resolve(table, from)",
+"new": "written.clear(); written += resolve(table, from)"
+},
+{
+"name": "TableNames: an alias is a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (table.name == null) null else (from[table.name.lowercase()] ?: table).name",
+"new": "table.name"
+},
+{
+"name": "TableNames: delete only with from",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "else if (!isStart(i) && find(at, \"from\") < 0) return i",
+"new": "else return i"
+},
+{
+"name": "TableNames: tables in brackets have aliases, too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (isSign(k, \"(\")) { k = pastBrackets(k, end); continue }\n",
+"new": ""
+},
+{
+"name": "TableNames: a with part is a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "return found + parts",
+"new": "return found"
+},
+{
+"name": "TableNames: a system rename is always a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (!isPart) record",
+"new": "if (true) record"
+},
+{
+"name": "TableNames: a system rename swallows the rest",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "            return k\n        }\n\n        /**\n         * SQL in a text",
+"new": "            return ends[i]\n        }\n\n        /**\n         * SQL in a text"
+},
+{
+"name": "TableNames: exec after an open statement",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "named = false // SQL Server's",
+"new": "// SQL Server's"
+},
+{
+"name": "TableNames: no concat",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "isSign(k, \",\") && call?.startsWith(\"concat\") == true",
+"new": "false"
+},
+{
+"name": "TableNames: no ||",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (isSign(k, \"|\") && isSign(k + 1, \"|\")) 2 else",
+"new": "if (false) 2 else"
+},
+{
+"name": "TableNames: format is a text",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (call == \"format\" || call == \"sprintf\")",
+"new": "if (false)"
+},
+{
+"name": "TableNames: a statement is followed for ever",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "private const val FAR = 1_000",
+"new": "private const val FAR = 1_000_000_000"
+},
+{
+"name": "TableChanges: no cut",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "names.take(SHOWN)",
+"new": "names"
+},
+{
+"name": "TableChanges: order of the kinds",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "DROPPED(\"drops\"), ANEW(\"drops and creates anew\"), RENAMED(\"renames\")",
+"new": "RENAMED(\"renames\"), ANEW(\"drops and creates anew\"), DROPPED(\"drops\")"
+},
+{
+"name": "TableChanges: not said that names are put together",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "PUT_TOGETHER.takeIf { unknown }",
+"new": "PUT_TOGETHER.takeIf { false }"
+},
+{
+"name": "TableChanges: the weaker word wins",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "same.minBy { it.kind }",
+"new": "same.maxBy { it.kind }"
+},
+{
+"name": "TableChanges: an edit is the whole file",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "!same[event.unit] && (",
+"new": "("
+},
+{
+"name": "TableChanges: only what is new",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "edited(old, new.units) + edited(new, old.units)",
+"new": "edited(new, old.units)"
+},
+{
+"name": "TableChanges: helpers in an edit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "lasting[key(event.table)].orEmpty().any { isSame(it, event.table) }",
+"new": "true"
+},
+{
+"name": "TableChanges: helpers stay",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "there.before == null -> tables.remove(there)\n",
+"new": ""
+},
+{
+"name": "TableChanges: dropped twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "if (!tables.isGone(name)) tables.add",
+"new": "tables.add"
+},
+{
+"name": "TableChanges: never anew",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "if (now == null) tables.now(before)?.takeIf(new::remove) else null",
+"new": "null"
+},
+{
+"name": "TableChanges: renames are changes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "!isSame(before, now) -> Found(Kind.RENAMED, before, now)\n",
+"new": ""
+},
+{
+"name": "TableChanges: schemas don't count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "return '.' !in a || '.' !in b || a.equals(b, ignoreCase = true)",
+"new": "return true"
+},
+{
+"name": "TableChanges: schemas always count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": "return '.' !in a || '.' !in b || a.equals(b, ignoreCase = true)",
+"new": "return a.equals(b, ignoreCase = true)"
+},
+{
+"name": "ChangeLogTables: a rollback counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": "private val changesNothing = setOf(\"rollback\", \"preconditions\", \"modifysql\")",
+"new": "private val changesNothing = setOf(\"preconditions\", \"modifysql\")"
+},
+{
+"name": "ChangeLogTables: a condition counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": "private val changesNothing = setOf(\"rollback\", \"preconditions\", \"modifysql\")",
+"new": "private val changesNothing = setOf(\"rollback\", \"modifysql\")"
+},
+{
+"name": "ChangeLogTables: rows are changes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": "in rowChanges -> add(TableAction.ROWS, name(\"tableName\"))\n",
+"new": ""
+},
+{
+"name": "ChangeLogTables: no base table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": "name(\"tableName\", \"baseTableName\")",
+"new": "name(\"tableName\")"
+},
+{
+"name": "ChangeLogTables: xml comments count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": "xmlComment.replace(text, \" \")",
+"new": "text"
+},
+{
+"name": "ChangeLogTables: no sql in xml",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": "if (name == \"sql\") {",
+"new": "if (false) {"
+},
+{
+"name": "ChangeLogTables: no cdata",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": ".replace(\"<![CDATA[\", \" \")",
+"new": ""
+},
+{
+"name": "ChangeLogTables: no sql in json",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": "texts[\"sql\"]?.let { log.says(it); log.sql(it) }\n",
+"new": ""
+},
+{
+"name": "ChangeLogTables: no sql under a yaml key",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": "if (value[0] == '|' || value[0] == '>') under(column) else",
+"new": "if (false) \"\" else"
+},
+{
+"name": "ChangeLogTables: no yaml in one line",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": "value.startsWith(\"{\") -> {",
+"new": "false -> {"
+},
+{
+"name": "ChangeLogTables: no placeholder",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": ".replace(placeholder, \"\")",
+"new": ""
+},
+{
+"name": "ChangeLogTables: yaml comments count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/ChangeLogTables.kt",
+"old": "value.substringBefore(\" #\").trim()",
+"new": "value"
+},
+{
+"name": "TableNames: reading: reserved words are tables",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (token.word in reserved && !isName) return null",
+"new": ""
+},
+{
+"name": "TableNames: reading: order is never a class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (token.word in reserved && !isName) return null",
+"new": "if (token.word in reserved) return null"
+},
+{
+"name": "TableNames: reading: order by is a class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "&& word(at + 1) != \"by\"",
+"new": ""
+},
+{
+"name": "TableNames: reading: group is no class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "(token.word == \"order\" || token.word == \"group\")",
+"new": "(token.word == \"order\")"
+},
+{
+"name": "TableNames: reading: a sign is no unknown name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (token.kind == Kind.SIGN && (token.text == \"?\" || token.text == \"%\")) return Place(null)",
+"new": ""
+},
+{
+"name": "TableNames: reading: reads are written",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "names { it != TableAction.READ && it != TableAction.TEMPORARY }",
+"new": "names { it != TableAction.TEMPORARY }"
+},
+{
+"name": "TableNames: reading: temporary tables are written",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "names { it != TableAction.READ && it != TableAction.TEMPORARY }",
+"new": "names { it != TableAction.READ }"
+},
+{
+"name": "TableNames: reading: writes are read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "names { it == TableAction.READ }",
+"new": "names { true }"
+},
+{
+"name": "TableNames: reading: unknown not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "events.any { it.table == null })",
+"new": "false)"
+},
+{
+"name": "TableNames: reading: the same name twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": ".distinctBy { it.lowercase() }\n        return TablesOf",
+"new": "\n        return TablesOf"
+},
+{
+"name": "TableNames: reading: extract has a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "\"extract substring",
+"new": "\"substring"
+},
+{
+"name": "TableNames: reading: trim has a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "substr trim overlay",
+"new": "substr overlay"
+},
+{
+"name": "TableNames: reading: convert has a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": " btrim convert\"",
+"new": " btrim\""
+},
+{
+"name": "TableNames: reading: overlay has a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "trim overlay position",
+"new": "trim position"
+},
+{
+"name": "TableNames: reading: with parts are tables",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "\"as\" -> { if (hasWith) withPart(i); i }",
+"new": "\"as\" -> i"
+},
+{
+"name": "TableNames: reading: every as is a part",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "\"as\" -> { if (hasWith) withPart(i); i }",
+"new": "\"as\" -> { withPart(i); i }"
+},
+{
+"name": "TableNames: reading: parts stay for the next statement",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "brackets.clear(); parts.clear();",
+"new": "brackets.clear();"
+},
+{
+"name": "TableNames: reading: with stays for the next statement",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "parts.clear(); hasWith = false;",
+"new": "parts.clear();"
+},
+{
+"name": "TableNames: reading: using stays for the next statement",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "hasWith = false; hasUsing = false;",
+"new": "hasWith = false;"
+},
+{
+"name": "TableNames: reading: brackets stay open",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "brackets.clear(); parts",
+"new": "parts"
+},
+{
+"name": "TableNames: reading: merge has no using",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "{ if (word == \"merge\") hasUsing = true; into(word, i) }",
+"new": "into(word, i)"
+},
+{
+"name": "TableNames: reading: delete has no using",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "{ hasUsing = true; delete(i) }",
+"new": "delete(i)"
+},
+{
+"name": "TableNames: reading: using always",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "|| word == \"using\" && !hasUsing) return",
+"new": ") return"
+},
+{
+"name": "TableNames: reading: is distinct from",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (word == \"from\" && word(i - 1) == \"distinct\" && word(i - 2) in setOf(\"is\", \"not\")) return\n",
+"new": ""
+},
+{
+"name": "TableNames: reading: not distinct from",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "in setOf(\"is\", \"not\")) return",
+"new": "in setOf(\"is\")) return"
+},
+{
+"name": "TableNames: reading: join fetch",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "past(i + 1, \"only\", \"lateral\", \"fetch\")",
+"new": "past(i + 1, \"only\", \"lateral\")"
+},
+{
+"name": "TableNames: reading: lateral",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "past(i + 1, \"only\", \"lateral\", \"fetch\")",
+"new": "past(i + 1, \"only\", \"fetch\")"
+},
+{
+"name": "TableNames: reading: only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "past(i + 1, \"only\", \"lateral\", \"fetch\")",
+"new": "past(i + 1, \"lateral\", \"fetch\")"
+},
+{
+"name": "TableNames: reading: a function is a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (isSign(at, \"(\")) at = pastBrackets(at) // a function's rows\n                    else if",
+"new": "if"
+},
+{
+"name": "TableNames: reading: no second table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (!isSign(at, \",\")) return\n                at = past(at + 1, \"only\", \"lateral\")",
+"new": "return"
+},
+{
+"name": "TableNames: reading: aliases are no fields",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "parts += \"${tokens[at].parts.last().lowercase()}.\"",
+"new": ""
+},
+{
+"name": "TableNames: reading: no list behind an alias",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (isSign(at, \"(\")) at = pastBrackets(at) // `as t (a, b)`\n",
+"new": ""
+},
+{
+"name": "TableNames: reading: a sign is a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "0 -> false // a sign",
+"new": "0 -> true // a sign"
+},
+{
+"name": "TableNames: reading: a part is a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "1 -> token.parts[0].lowercase() in parts",
+"new": "1 -> false"
+},
+{
+"name": "TableNames: reading: a field is a table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "else -> \"${token.parts[0].lowercase()}.\" in parts",
+"new": "else -> false"
+},
+{
+"name": "TableNames: reading: a part with columns",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (isSign(k, \")\")) {\n                while (k > 0 && !isSign(k, \"(\")) k--\n                k--\n            }",
+"new": ""
+},
+{
+"name": "TableNames: reading: not materialized",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (!isSign(past(i + 1, \"not\", \"materialized\"), \"(\")) return\n            var k",
+"new": "if (!isSign(i + 1, \"(\")) return\n            var k"
+},
+{
+"name": "TableNames: reading: any as",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "if (!isSign(past(i + 1, \"not\", \"materialized\"), \"(\")) return\n            var k",
+"new": "var k"
+},
+{
+"name": "TableNames: reading: the updated table is read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "filter { it != null && it !in written }",
+"new": "filter { it != null }"
+},
+{
+"name": "TableNames: reading: the joined ones of an update are not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "from.values.map { it.name }.distinct().filter { it != null && it !in written }.forEach",
+"new": "emptyList<String?>().forEach"
+},
+{
+"name": "TableNames: reading: skipped statements are read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableNames.kt",
+"old": "skipping -> i + 1\n",
+"new": ""
+},
+{
+"name": "MapperSql: reading: comments count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "include.replace(comment.replace(statement.text, \" \"))",
+"new": "include.replace(statement.text)"
+},
+{
+"name": "MapperSql: reading: no fragments",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "val put = if (fragment == null) SqlTokens.VARIABLE.toString() else",
+"new": "val put = if (true) SqlTokens.VARIABLE.toString() else"
+},
+{
+"name": "MapperSql: reading: a missing fragment is nothing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "SqlTokens.VARIABLE.toString() else withFragments",
+"new": "\"\" else withFragments"
+},
+{
+"name": "MapperSql: reading: a fragment for ever",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "&& it.name !in inside ",
+"new": ""
+},
+{
+"name": "MapperSql: reading: only by the short name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": ".removePrefix(\"${file.namespace}.\")",
+"new": ""
+},
+{
+"name": "MapperSql: reading: any statement is a fragment",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "it.tag == \"sql\" && it.id == id",
+"new": "it.id == id"
+},
+{
+"name": "MapperSql: reading: fragments of other databases",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": " && MapperStatement.runTogether(it.database, statement.database) }",
+"new": " }"
+},
+{
+"name": "MapperSql: reading: the first fragment",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "fragments.firstOrNull { it.database == statement.database } ?: ",
+"new": ""
+},
+{
+"name": "MapperSql: reading: no keys",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "return keys.fold(TableNames.uses(plain(selectKey.replace(whole, \" \")))) { all, key -> all + key }",
+"new": "return TableNames.uses(plain(selectKey.replace(whole, \" \")))"
+},
+{
+"name": "MapperSql: reading: the key in the middle",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "plain(selectKey.replace(whole, \" \"))",
+"new": "plain(whole)"
+},
+{
+"name": "MapperSql: reading: parameters are read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "parameter.replace(xml, \"?\")",
+"new": "xml"
+},
+{
+"name": "MapperSql: reading: no cdata",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": ".replace(\"<![CDATA[\", \" \")",
+"new": ""
+},
+{
+"name": "MapperSql: reading: no cdata end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": ".replace(\"]]>\", \" \")",
+"new": ""
+},
+{
+"name": "MapperSql: reading: no set",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "name == \"set\" || name == \"where\" -> \" $name \"",
+"new": "name == \"where\" -> \" $name \""
+},
+{
+"name": "MapperSql: reading: no where",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "name == \"set\" || name == \"where\" -> \" $name \"",
+"new": "name == \"set\" -> \" $name \""
+},
+{
+"name": "MapperSql: reading: no prefix",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "name == \"trim\" -> \" ${prefix.find(match.groupValues[2])?.groupValues?.get(1).orEmpty()} \"",
+"new": "name == \"trim\" -> \" \""
+},
+{
+"name": "MapperSql: reading: &lt; stays",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": ".replace(\"&lt;\", \"<\")",
+"new": ""
+},
+{
+"name": "MapperSql: reading: &quot; stays",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": ".replace(\"&quot;\", \"\\\"\")",
+"new": ""
+},
+{
+"name": "MapperSql: reading: include with an end tag",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperSql.kt",
+"old": "(?:/>|>.*?</include\\s*>)",
+"new": "/>"
+},
+{
+"name": "SqlText: reading: without 16: \"select\\\\b.*\\\\bfrom\\\\b\",",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "            \"select\\\\b.*\\\\bfrom\\\\b\",\n",
+"new": ""
+},
+{
+"name": "SqlText: reading: without 17: \"insert\\\\s+(?:ignore\\\\s+)?in",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "            \"insert\\\\s+(?:ignore\\\\s+)?into\\\\s\",\n",
+"new": ""
+},
+{
+"name": "SqlText: reading: without 18: \"replace\\\\s+into\\\\s\",",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "            \"replace\\\\s+into\\\\s\",\n",
+"new": ""
+},
+{
+"name": "SqlText: reading: without 19: \"update\\\\s+(?:only\\\\s+)?$NAM",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "            \"update\\\\s+(?:only\\\\s+)?$NAME$ALIAS(?:\\\\s+set\\\\s|\\\\s*,|\\\\s+(?:inner\\\\s+|left\\\\s+)?join\\\\s|\\\\s+$)\",\n",
+"new": ""
+},
+{
+"name": "SqlText: reading: without 20: \"delete\\\\s+(?:$NAME\\\\s+)?fro",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "            \"delete\\\\s+(?:$NAME\\\\s+)?from\\\\s\",\n",
+"new": ""
+},
+{
+"name": "SqlText: reading: without 21: \"merge\\\\s+into\\\\s\",",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "            \"merge\\\\s+into\\\\s\",\n",
+"new": ""
+},
+{
+"name": "SqlText: reading: without 22: \"with\\\\s+(?:recursive\\\\s+)?$",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "            \"with\\\\s+(?:recursive\\\\s+)?$NAME\\\\s*(?:\\\\([^()]*\\\\)\\\\s*)?as\\\\s*(?:(?:not\\\\s+)?materialized\\\\s*)?\\\\(\",\n",
+"new": ""
+},
+{
+"name": "SqlText: reading: without 23: \"truncate\\\\s+(?:table\\\\s+)?$",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "            \"truncate\\\\s+(?:table\\\\s+)?$NAME\\\\s*;?\\\\s*$\",\n",
+"new": ""
+},
+{
+"name": "SqlText: reading: without 24: \"(?:create|alter|drop)\\\\s+(?",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "            \"(?:create|alter|drop)\\\\s+(?:(?:or|replace|temporary|temp|global|local|external|unlogged|foreign)\\\\s+){0,3}table\\\\s\",\n",
+"new": ""
+},
+{
+"name": "SqlText: reading: without 26: \",?\\\\s*from\\\\s+$NAME$ALIAS\\\\",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "            \",?\\\\s*from\\\\s+$NAME$ALIAS\\\\s*(?:$|,|(?:where|join|left|right|inner|outer|cross|full|order|group)\\\\b)\",\n",
+"new": ""
+},
+{
+"name": "SqlText: reading: without 27: \",.*\\\\bfrom\\\\s+$NAME\",",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "            \",.*\\\\bfrom\\\\s+$NAME\",\n",
+"new": ""
+},
+{
+"name": "SqlText: reading: nothing inside",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": " || inside.containsMatchIn(text)",
+"new": ""
+},
+{
+"name": "SqlText: reading: no join inside",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "\"\\\\bjoin\\\\s+$NAME$ALIAS\\\\s+(?:on(?:\\\\s*$|\\\\s*\\\\(|\\\\s+$NAME\\\\s*[=<>]|\\\\s+\\\\w+\\\\.\\\\w)|using\\\\s*\\\\()|",
+"new": "\""
+},
+{
+"name": "SqlText: reading: capitals only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL",
+"new": "RegexOption.DOT_MATCHES_ALL"
+},
+{
+"name": "SqlText: reading: one line only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlText.kt",
+"old": "RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL",
+"new": "RegexOption.IGNORE_CASE"
+}
+]
+}
