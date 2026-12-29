@@ -400,4 +400,26 @@ class StatementFlowsTest : LightJavaCodeInsightFixtureTestCase() {
             ),
         )
     }
+
+    /** One mapper method runs the version for the database in use: a change in the one for Oracle is on its flow, also through a fragment. */
+    fun testTheVersionForOneDatabaseIsOnTheFlowOfItsMapperMethod() {
+        val before = """
+            <mapper namespace="shop.OrderMapper">
+                <sql id="page" databaseId="oracle">rownum = 1</sql>
+                <update id="markPaid" databaseId="mysql">update orders set status = 'PAID' where id = #{id}</update>
+                <update id="markPaid" databaseId="oracle">update orders set status = 'DONE' where id = #{id}</update>
+                <select id="findOpen" databaseId="oracle">select id from orders where <include refid="page"/></select>
+            </mapper>
+        """.trimIndent()
+        val flows = flows(map(Changed(xmlPath, before, before.replace("'DONE'", "'PAID'").replace("rownum = 1", "rownum = 2"))))
+        assertEquals(
+            listOf(
+                "GET /orders/open → OrderDao.open → OrderMapper.findOpen → OrderMapper: select findOpen (oracle) → OrderMapper: sql page (oracle)",
+                "POST /orders/{id}/pay → OrderDao.pay → OrderMapper.markPaid → OrderMapper: update markPaid (oracle)",
+            ),
+            flows.flows.flatMap(FlowText::paths).sorted(),
+        )
+        val unchanged = flows.flows.firstNotNullOf { find(it.root, "OrderMapper: select findOpen (oracle)") }
+        assertEquals("its text is found by its key", "shop.OrderMapper#sql:findOpen (oracle)", unchanged.method.key)
+    }
 }

@@ -1,0 +1,1061 @@
+[
+{
+"name": "8e TableUses: parts count as the entity",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (uses.any { it.how !in PART_TABLES }) entities += entity",
+"new": "entities += entity",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: files of the class not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "filesWith(wanted.name, false) } + ofEntities).distinct()",
+"new": "filesWith(wanted.name, false) }).distinct()",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: no likely ones first",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "file !in withSql && !DATA_ACCESS.containsMatchIn(file.nameWithoutExtension) -> 2",
+"new": "false -> 2",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: data access by name not likely",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "file !in withSql && !DATA_ACCESS.containsMatchIn(file.nameWithoutExtension) -> 2",
+"new": "file !in withSql -> 2",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: files of the class not first",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "else -> if (file in ofEntities) 0 else 1",
+"new": "else -> 1",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: no limit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "while (waiting.isNotEmpty() && read < mostFiles) {",
+"new": "while (waiting.isNotEmpty()) {",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: constants not followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "            add(more)\n",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: fields not followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (seen.add(field)) add(",
+"new": "if (false) add(",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: fields: every file",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": ".filter(withSql::contains))\n            read++",
+"new": ")\n            read++",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: names in capitals",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "its.last().equals(name, ignoreCase = true) &&",
+"new": "its.last() == name &&",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: schema not looked at",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "(its.size == 1 || parts.size == 1 || its[its.size - 2].equals(parts[parts.size - 2], ignoreCase = true))",
+"new": "true",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: schema must be there",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "(its.size == 1 || parts.size == 1 ||",
+"new": "(its.size == 1 && parts.size == 1 ||",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: quotes stay",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "it.trim('`', '\"', '[', ']', ' ')",
+"new": "it",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: at: statement not cut at the end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "        if (offset > end) return null\n",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: at: the word before the caret",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "file.findElementAt(offset)?.takeIf { it !is PsiWhiteSpace } ?: file.findElementAt((offset - 1).coerceAtLeast(0))",
+"new": "file.findElementAt(offset)",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: at: annotation",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "named(annotation)?.let { return it }\n        val cls",
+"new": "\n        val cls",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: at: class name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "(place == cls.nameIdentifier || annotation != null && annotation.parent == cls.modifierList)",
+"new": "(annotation != null && annotation.parent == cls.modifierList)",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: at: whole text",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "?: it.parent as? PsiParenthesizedExpression }.last()\n        val query",
+"new": "?: it.parent as? PsiParenthesizedExpression }.first()\n        val query",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: at: any text",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "        if (query == null && !SqlText.isSql(sql)) return null\n",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: at: native name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "        if (query != null && isNative(query)) return name\n",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: at: only the word itself",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "?: tables.distinctBy { it.lowercase() }.singleOrNull()",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: at: first of several",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "tables.distinctBy { it.lowercase() }.singleOrNull()",
+"new": "tables.firstOrNull()",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: migrations are read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": " && !MigrationRule.reads(file.path)",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: private constants of others",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "constants.filterNot { it.hasModifierProperty(PsiModifier.PRIVATE) }",
+"new": "constants",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: constants: any case",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "StringUtil.containsIgnoreCase(it, wanted.name)",
+"new": "wanted.name in it",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: BaseMapper entity",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "return (annotated + mapped).distinct()",
+"new": "return annotated.distinct()",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: test entities",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "        if (ProjectCode.isTest(code)) return emptyList()\n        return JavaMembers.classes(code).mapNotNull",
+"new": "        return JavaMembers.classes(code).mapNotNull",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: part tables of methods",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "(listOf(cls) + cls.fields + cls.methods).flatMap { member ->",
+"new": "(listOf(cls) + cls.fields).flatMap { member ->",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: part tables of the class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "(listOf(cls) + cls.fields + cls.methods).flatMap { member ->",
+"new": "(cls.fields.toList<com.intellij.psi.PsiMember>() + cls.methods).flatMap { member ->",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: inner annotations",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "listOf(annotation) + PsiTreeUtil.findChildrenOfType(annotation, PsiAnnotation::class.java)",
+"new": "listOf(annotation)",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: table of the parent",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "depth < MOST_ABOVE) return tablesOf(above.first(), depth + 1)",
+"new": "depth < 0) return tablesOf(above.first(), depth + 1)",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: JOINED is a table of its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "\"JOINED\" !in strategy && ",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: TABLE_PER_CLASS too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": " && \"TABLE_PER_CLASS\" !in strategy",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: underscores",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "linkedSetOf(name.replace(WORD_START, \"_\").lowercase(), name.lowercase())",
+"new": "linkedSetOf(name.lowercase())",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: plain name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "linkedSetOf(name.replace(WORD_START, \"_\").lowercase(), name.lowercase())",
+"new": "linkedSetOf(name.replace(WORD_START, \"_\").lowercase())",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: entity's own name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "?.takeIf(String::isNotBlank) ?: cls.name.orEmpty()",
+"new": "?.takeIf { false } ?: cls.name.orEmpty()",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: schema of the annotation",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "listOfNotNull(value(\"schema\"), name).joinToString(\".\")",
+"new": "name",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: value of the annotation",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "value(\"name\") ?: value(\"value\") ?: return null",
+"new": "value(\"name\") ?: return null",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: embeddables",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "setOf(\"Entity\", \"MappedSuperclass\", \"Embeddable\")",
+"new": "setOf(\"Entity\")",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: lists of entities",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "(type.parameters.lastOrNull() as? PsiClassType ?: type).resolve()",
+"new": "type.resolve()",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: maps: the key",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "type.parameters.lastOrNull()",
+"new": "type.parameters.firstOrNull()",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: full class name of a path",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "('.' !in name || cls.qualifiedName == name) && ",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: test code read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "        if (ProjectCode.isTest(code)) return emptyList()\n        return if (code is PsiJavaFile)",
+"new": "        return if (code is PsiJavaFile)",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: fragments listed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "mapper.statements.filter { it.tag != \"sql\" }.flatMap",
+"new": "mapper.statements.flatMap",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: reads left out when it writes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": ".map { TableUseKind.WRITES to it } + reads.filter(isMeant).take(1).map { TableUseKind.READS to it }",
+"new": ".map { TableUseKind.WRITES to it }.ifEmpty { reads.filter(isMeant).take(1).map { TableUseKind.READS to it } }",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: class in full in a query",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "entities.flatMap { listOf(it.name, it.cls) }.toSet()",
+"new": "entities.map { it.name }.toSet()",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: pieces not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (text(expression)) unread(expression).forEach { it.accept(Texts()) } else",
+"new": "if (text(expression)) Unit else",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: pieces: neighbours too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "unread(expression).forEach { it.accept(Texts()) }",
+"new": "unread(expression).forEach { it.accept(this) }",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: format not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (!text(expression)) super.visitMethodCallExpression(expression)",
+"new": "super.visitMethodCallExpression(expression)",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: JPQL in strings",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "TableNames.uses(sql).meant { wanted.isMeant(it) || it in byName }",
+"new": "TableNames.uses(sql).meant { wanted.isMeant(it) }",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: paths in strings",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "|| it in byName }.withPaths(sql), \"SQL in a string\"",
+"new": "|| it in byName }, \"SQL in a string\"",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: entityName",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "ENTITY_NAME.replace(value) { entityOf(annotation)?.name ?: \"?\" }",
+"new": "value",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: tags in a query",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "?: \"?\" }.replace(TAGS, \" \")",
+"new": "?: \"?\" }",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: native ones by table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (isNative) wanted.isMeant(it) else it in byName",
+"new": "it in byName",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: JPQL by table",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (isNative) wanted.isMeant(it) else it in byName",
+"new": "wanted.isMeant(it) || it in byName",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: native paths",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "add(if (isNative) named else named.withPaths(sql),",
+"new": "add(named.withPaths(sql),",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: JPQL paths",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "add(if (isNative) named else named.withPaths(sql),",
+"new": "add(named,",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: paths though already read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": " || any { it.first == TableUseKind.READS }) return this",
+"new": ") return this",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: key of a path is no read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "val isRead = if (i == path.fields.lastIndex) path.isRead else ",
+"new": "val isRead = i == path.fields.lastIndex || ",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: last field always read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (i == path.fields.lastIndex) path.isRead else",
+"new": "if (i == path.fields.lastIndex) true else",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: EmbeddedId",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "setOf(\"Id\", \"EmbeddedId\")",
+"new": "setOf(\"Id\")",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: repository by name only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (!isSpringData && !DATA_ACCESS.containsMatchIn(name)) continue",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: second bracket of a repository",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (isSpringData && (above.typeParameters.firstOrNull() as? PsiClassType)?.resolve() != type) continue",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: place: constant's name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (field == null) cls else \"$cls.${field.name}\"",
+"new": "cls",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: query attribute",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "(annotation.findDeclaredAttributeValue(\"query\") ?: annotation.findDeclaredAttributeValue(\"value\"))",
+"new": "annotation.findDeclaredAttributeValue(\"value\")",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: nativeQuery",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "(annotation.findDeclaredAttributeValue(\"nativeQuery\") as? PsiExpression)?.let { names.constant(it) } == true ||",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: jdbc queries",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "annotation.qualifiedName.orEmpty().let { \".jdbc.\" in it || \".r2dbc.\" in it }",
+"new": "false",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: r2dbc queries",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "\".jdbc.\" in it || \".r2dbc.\" in it",
+"new": "\".jdbc.\" in it",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: pieces of an annotation",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "mapNotNull(::written).joinToString(\" \")",
+"new": "mapNotNull(::written).joinToString(\"\")",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: minus is no plus",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (expression.operationTokenType != JavaTokenType.PLUS) null\n            else",
+"new": "if (false) null\n            else",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: clause after the name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (CLAUSE.containsMatchIn(piece.text)) \" ${SqlTokens.VARIABLE} \" else SqlTokens.VARIABLE.toString()",
+"new": "SqlTokens.VARIABLE.toString()",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: every piece apart",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (CLAUSE.containsMatchIn(piece.text)) \" ${SqlTokens.VARIABLE} \" else SqlTokens.VARIABLE.toString()",
+"new": "\" ${SqlTokens.VARIABLE} \"",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: formatted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (name != \"format\" && name != \"formatted\") return null",
+"new": "if (name != \"format\") return null",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableUses: percent sign",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "if (it.value == \"%%\") \"%\" else ",
+"new": "",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8e JpaPaths: texts are read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/JpaPaths.kt",
+"old": "val plain = text.replace(query, \"''\")",
+"new": "val plain = query",
+"test": [
+"JpaPathsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "8e JpaPaths: older join",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/JpaPaths.kt",
+"old": "called.findAll(plain) + listed.findAll(plain)",
+"new": "called.findAll(plain)",
+"test": [
+"JpaPathsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "8e JpaPaths: word as a name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/JpaPaths.kt",
+"old": "if (!isWord(name) && !isWord(what)) names",
+"new": "if (!isWord(what)) names",
+"test": [
+"JpaPathsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "8e JpaPaths: word as an entity",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/JpaPaths.kt",
+"old": "if (!isWord(name) && !isWord(what)) names",
+"new": "if (!isWord(name)) names",
+"test": [
+"JpaPathsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "8e JpaPaths: Order is a word",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/JpaPaths.kt",
+"old": "&& (name == it || name == name.uppercase()) }",
+"new": "}",
+"test": [
+"JpaPathsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "8e JpaPaths: joined is read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/JpaPaths.kt",
+"old": "isJoined || match.range.first < selected",
+"new": "match.range.first < selected",
+"test": [
+"JpaPathsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "8e JpaPaths: selected is read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/JpaPaths.kt",
+"old": "isJoined || match.range.first < selected",
+"new": "isJoined",
+"test": [
+"JpaPathsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "8e JpaPaths: circle of names",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/JpaPaths.kt",
+"old": "        if (!seen.add(name)) return null\n",
+"new": "        if (!seen.add(name) && seen.size > 1_000_000) return null\n",
+"test": [
+"JpaPathsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "8e JpaPaths: fields on the way",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/JpaPaths.kt",
+"old": "entity to fields + what.substringAfter('.').split('.')",
+"new": "entity to what.substringAfter('.').split('.')",
+"test": [
+"JpaPathsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "8e JpaPaths: methods are paths",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/JpaPaths.kt",
+"old": "(?![\\\\w$]|\\\\s*\\\\()\")",
+"new": "\")",
+"test": [
+"JpaPathsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "8e TableTree: mechanical changes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": ".filter { it.kind != ChangeKind.MECHANICAL }",
+"new": "",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: deleted ones marked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": ".filter { it.kind != ChangeKind.DELETED }",
+"new": "",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: class not marked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": "return changed.associate { it.classFqn to ChangeKind.MODIFIED } + own",
+"new": "return own",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: class over its own mark",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": "return changed.associate { it.classFqn to ChangeKind.MODIFIED } + own",
+"new": "return own + changed.associate { it.classFqn to ChangeKind.MODIFIED }",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: long groups",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": "if (rows.size < BY_CLASS_FROM) rows else byClass(rows)",
+"new": "if (rows.size <= BY_CLASS_FROM) rows else byClass(rows)",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: never by class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": "if (rows.size < BY_CLASS_FROM) rows else byClass(rows)",
+"new": "rows",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: changed not counted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": ".let { if (it > 0) \", $it changed in this branch\" else \"\" }",
+"new": ".let { \"\" }",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: two classes of one name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": " to it.use?.key?.substringBefore('#') }",
+"new": " to null }",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: mapper statements by class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": "it.label.substringBefore(':').substringBefore('.')",
+"new": "it.label.substringBefore('.')",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: order of classes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": ".sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })",
+"new": "",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: other schema shown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": "use.table.takeIf { !it.equals(asked, ignoreCase = true) && '.' in it }",
+"new": "null",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: same place counted twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": ".distinctBy { it.label to it.filePath }",
+"new": "",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: one place",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": "if (it == 1) one else many",
+"new": "many",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableTree: no use",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableTree.kt",
+"old": "        if (list.uses.isEmpty()) return \"${list.table}: no use found in the code\"\n",
+"new": "",
+"test": [
+"TableTreeTest",
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: old list stays",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "        if (wanted != asked) list = null // another table's places aren't an answer to this question\n",
+"new": "",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: blank name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "            question.textEditor.requestFocusInWindow()\n            return\n",
+"new": "            question.textEditor.requestFocusInWindow()\n",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: spaces",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "val wanted = table.trim()",
+"new": "val wanted = table",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: box not filled",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "        if (question.text != wanted) question.text = wanted\n",
+"new": "",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: older search wins",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "                if (mine != number) return\n                list = found",
+"new": "                list = found",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: enter in the box",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "if (e.keyCode == KeyEvent.VK_ENTER) find(question.text)",
+"new": "",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: marks not renewed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "            marks = next\n            fill()\n",
+"new": "            marks = next\n",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: changed code not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "if (!saidOlder && isOlder()) describe()",
+"new": "",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: limit not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "list?.takeIf { it.read < it.files }",
+"new": "list?.takeIf { false }",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: groups closed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "if (tree.getPathForRow(i).pathCount == 2) tree.expandRow(i)",
+"new": "",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: classes open too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "if (tree.getPathForRow(i).pathCount == 2) tree.expandRow(i)",
+"new": "tree.expandRow(i)",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: copy without header",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "title, detail, \"\") + TableTree",
+"new": "\"\") + TableTree",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TablePanel: flow of a place without a method",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TablePanel.kt",
+"old": "val method = row.use?.method ?: return",
+"new": "val method = row.use?.method ?: error(\"no method\")",
+"test": [
+"TablePanelTest"
+]
+},
+{
+"name": "8e TableAction: always in the menu",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableAction.kt",
+"old": "(!ActionPlaces.isPopupPlace(e.place) || target(e) != null)",
+"new": "true",
+"test": [
+"TableActionTest"
+]
+},
+{
+"name": "8e TableAction: never from Find Action",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableAction.kt",
+"old": "(!ActionPlaces.isPopupPlace(e.place) || target(e) != null)",
+"new": "target(e) != null",
+"test": [
+"TableActionTest"
+]
+},
+{
+"name": "8e TableAction: table not asked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableAction.kt",
+"old": "?.find(table)",
+"new": "",
+"test": [
+"TableActionTest"
+]
+},
+{
+"name": "8e TableAction: a new tab each time",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/TableAction.kt",
+"old": "contents.findContent(ReviewBuddyToolWindowFactory.TABLE_TAB) ?: ",
+"new": "",
+"test": [
+"TableActionTest"
+]
+}
+]
