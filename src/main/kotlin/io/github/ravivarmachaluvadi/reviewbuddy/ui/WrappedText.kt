@@ -18,32 +18,30 @@ internal data class TextPiece(val text: String, val style: SimpleTextAttributes 
 internal object TextWrap {
 
     /**
-     * [pieces] in lines at most [room] wide. A piece that doesn't fit on the rest of a line starts the next one; one wider
-     * than a whole line is divided between words, and a word wider than that between letters. Nothing is left out but the
-     * spaces at the start of a line.
+     * [pieces] in lines at most [room] wide, by the [width] of a line's pieces together. A piece that doesn't fit on the
+     * rest of a line starts the next one; one wider than a whole line is divided between words, and a word wider than that
+     * between letters. Nothing is left out but the spaces at the start of a line.
      */
-    fun lines(pieces: List<TextPiece>, room: Int, width: (TextPiece) -> Int): List<List<TextPiece>> {
+    fun lines(pieces: List<TextPiece>, room: Int, width: (List<TextPiece>) -> Int): List<List<TextPiece>> {
         val lines = arrayListOf(ArrayList<TextPiece>())
-        var used = 0
         fun add(piece: TextPiece) {
             lines.last() += piece
-            used += width(piece)
         }
         fun next() {
             lines += ArrayList<TextPiece>()
-            used = 0
         }
+        fun fits(piece: TextPiece) = width(lines.last() + piece) <= room
         for (piece in pieces) {
             val start = piece.copy(text = piece.text.trimStart())
-            if (used + width(piece) <= room) add(piece)
-            else if (lines.last().isNotEmpty() && width(start) <= room) {
+            if (fits(piece)) add(piece)
+            else if (lines.last().isNotEmpty() && width(listOf(start)) <= room) {
                 next()
                 add(start)
             } else {
                 var rest = piece.text
                 while (rest.isNotBlank()) {
                     if (lines.last().isEmpty()) rest = rest.trimStart()
-                    fun fits(length: Int) = used + width(piece.copy(text = rest.substring(0, length))) <= room
+                    fun fits(length: Int) = fits(piece.copy(text = rest.substring(0, length)))
                     val words = WORD.findAll(rest).map { it.range.last + 1 }.takeWhile(::fits).lastOrNull() ?: 0
                     val length = when {
                         words > 0 -> words
@@ -83,7 +81,7 @@ internal class WrappedText(text: String = "", private val bold: Boolean = false,
     private fun lines(width: Int): List<String> {
         val metrics = getFontMetrics(font)
         return text.lines().flatMap { line ->
-            TextWrap.lines(listOf(TextPiece(line)), max(width, 1)) { metrics.stringWidth(it.text) }.map { pieces -> pieces.joinToString("") { it.text } }
+            TextWrap.lines(listOf(TextPiece(line)), max(width, 1)) { it.sumOf { piece -> metrics.stringWidth(piece.text) } }.map { pieces -> pieces.joinToString("") { it.text } }
         }
     }
 
