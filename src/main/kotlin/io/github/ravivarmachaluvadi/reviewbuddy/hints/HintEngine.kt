@@ -45,26 +45,7 @@ class HintEngine(private val project: Project) {
 
     /** Reads the texts the rules need from git in one call, then [find]. Not on the UI thread. */
     fun build(root: Path, map: ChangeMap): List<Hint> {
-        val files = map.files.filter { !it.file.binary && !ImportanceGroups.isTestPath(it.file.path) }
-        val requests = files
-            .filter { review -> rules.any { it.reads(review.file.path) || it.reads(review.file.basePath) } }
-            .flatMap { review ->
-                listOfNotNull(
-                    (map.diff.mergeBase to review.file.basePath).takeIf { review.file.status != FileChangeStatus.ADDED },
-                    (map.diff.head to review.file.path).takeIf { review.file.status != FileChangeStatus.DELETED },
-                )
-            }
-        val texts = requests.zip(project.service<BranchDiffService>().fileTexts(root, requests)).toMap()
-        val inputs = files.map { review ->
-            HintInput(
-                path = review.file.path,
-                basePath = review.file.basePath,
-                status = review.file.status,
-                baseText = texts[map.diff.mergeBase to review.file.basePath],
-                branchText = texts[map.diff.head to review.file.path],
-                members = review.members,
-            )
-        }
+        val inputs = inputs(project, root, map) { path -> rules.any { it.reads(path) } }
         return (find(inputs) + changedVersions(root, map)).sortedWith(order)
     }
 
@@ -115,5 +96,34 @@ class HintEngine(private val project: Project) {
         return found
             .map { if (it.kind == HintKind.PUBLIC_SIGNATURE && it.member != null) it.copy(callers = counter.count(it.member)) else it }
             .sortedWith(order)
+    }
+
+    companion object {
+        /**
+         * The changed main-code files of [map], with both texts, as committed, of those whose path [reads] accepts: all in one
+         * call to git.
+         */
+        fun inputs(project: Project, root: Path, map: ChangeMap, reads: (String) -> Boolean): List<HintInput> {
+            val files = map.files.filter { !it.file.binary && !ImportanceGroups.isTestPath(it.file.path) }
+            val requests = files
+                .filter { review -> reads(review.file.path) || reads(review.file.basePath) }
+                .flatMap { review ->
+                    listOfNotNull(
+                        (map.diff.mergeBase to review.file.basePath).takeIf { review.file.status != FileChangeStatus.ADDED },
+                        (map.diff.head to review.file.path).takeIf { review.file.status != FileChangeStatus.DELETED },
+                    )
+                }
+            val texts = requests.zip(project.service<BranchDiffService>().fileTexts(root, requests)).toMap()
+            return files.map { review ->
+                HintInput(
+                    path = review.file.path,
+                    basePath = review.file.basePath,
+                    status = review.file.status,
+                    baseText = texts[map.diff.mergeBase to review.file.basePath],
+                    branchText = texts[map.diff.head to review.file.path],
+                    members = review.members,
+                )
+            }
+        }
     }
 }

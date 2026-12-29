@@ -6,11 +6,9 @@ import com.intellij.ide.BrowserUtil
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.DefaultActionGroup
-import com.intellij.openapi.actionSystem.ToggleAction
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.Editor
@@ -18,17 +16,13 @@ import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.event.CaretEvent
 import com.intellij.openapi.editor.event.CaretListener
 import com.intellij.openapi.ide.CopyPasteManager
-import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.psi.PsiDocumentManager
-import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.components.JBLabel
-import com.intellij.ui.components.JBTextArea
 import com.intellij.util.concurrency.AppExecutorUtil
-import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.Diagram
@@ -51,8 +45,6 @@ import java.awt.Color
 import java.awt.Component
 import java.awt.Graphics
 import java.awt.Graphics2D
-import java.awt.CardLayout
-import java.awt.Font
 import java.awt.datatransfer.StringSelection
 import java.nio.file.Path
 import java.util.concurrent.Callable
@@ -86,17 +78,10 @@ class DiagramPanel internal constructor(
 
     private val navigator = CodeNavigator(project)
     private val flowBox = ComboBox<Choice>().apply { toolTipText = "The flow to draw, by its entry point" }
-    private val kindBox = ComboBox(arrayOf("Flowchart", "Sequence diagram"))
-    private val partBox = ComboBox<Choice>().apply { toolTipText = "A sequence diagram wider than 5 participants comes in parts" }
-    private val statusLabel = JBLabel("", SwingConstants.CENTER)
-    private val fallbackText = JBTextArea().apply {
-        isEditable = false
-        font = JBFont.create(Font(Font.MONOSPACED, Font.PLAIN, 12))
-        border = JBUI.Borders.empty(6, 8)
-    }
-    private val cards = CardLayout()
-    private val center = JPanel(cards)
+    private val kindBox = ComboBox(DiagramPages.KINDS)
+    private val partBox = ComboBox<Choice>().apply { toolTipText = "A sequence diagram wider than ${MermaidGenerator.MAX_PARTICIPANTS} participants comes in parts" }
     private val browser: DiagramView? = if (jcefSupported) createView(this, ::hit) else null
+    private val cards = DiagramCards(browser)
 
     val fallbackNote = DiagramPages.FALLBACK_NOTE
 
@@ -105,7 +90,7 @@ class DiagramPanel internal constructor(
     private var diagrams: List<Diagram> = emptyList()
     private var shown: Diagram? = null
 
-    /** What the browser was last handed: a refresh that gives the same text doesn't redraw it. */
+    /** What [cards] was last handed: a refresh that gives the same text doesn't redraw it. */
     private var drawn: Diagram? = null
 
     /** The method whose box the diagram already shows as picked: the caret moving inside it changes nothing. */
@@ -113,6 +98,9 @@ class DiagramPanel internal constructor(
 
     /** While the pickers are filled in code, their change events are ignored. */
     private var filling = false
+
+    /** Runs while the choice of a flow may still move on. */
+    private val choiceSettle = Timer(CHOICE_DELAY_MS) { redraw(newDiagram = true) }.apply { isRepeats = false }
 
     private var caretEditor: Editor? = null
     private var caretOffset = 0
@@ -125,6 +113,14 @@ class DiagramPanel internal constructor(
     /** What the box colours mean, from the styles the diagram itself uses, so the two can't drift apart. */
     val legend: List<LegendEntry> = MermaidGenerator.LEGEND
 
+    /** What the limit of the walks down leaves out of the flow drawn (phase 7j). */
+    private val notShown = JBLabel().apply {
+        font = JBUI.Fonts.smallFont()
+        foreground = UIUtil.getContextHelpForeground()
+        isVisible = false
+    }
+    internal val notShownText: String get() = if (notShown.isVisible) notShown.text else ""
+
     /** One line under the pickers (it wraps in a narrow window), shown while a diagram is. */
     private val legendRow = JPanel(WrappingRowLayout(JBUI.scale(8), 0) { toolbarWidth() }).apply {
         border = JBUI.Borders.empty(0, 6, 4, 6)
@@ -134,6 +130,7 @@ class DiagramPanel internal constructor(
                 foreground = UIUtil.getContextHelpForeground()
             })
         }
+        add(notShown)
         isVisible = false
     }
 
@@ -145,6 +142,7 @@ class DiagramPanel internal constructor(
         get() = flowBox.selectedIndex
         set(value) {
             flowBox.selectedIndex = value
+            drawChosen()
         }
     var kind: DiagramKind
         get() = if (kindBox.selectedIndex == 1) DiagramKind.SEQUENCE else DiagramKind.FLOWCHART
@@ -186,13 +184,7 @@ class DiagramPanel internal constructor(
         private set
 
     init {
-        center.add(statusLabel, STATUS)
-        center.add(JPanel(BorderLayout()).apply {
-            add(JBLabel("<html>$fallbackNote</html>").apply { border = JBUI.Borders.empty(6, 8) }, BorderLayout.NORTH)
-            add(ScrollPaneFactory.createScrollPane(fallbackText), BorderLayout.CENTER)
-        }, FALLBACK)
-        browser?.let { center.add(it.component, BROWSER) }
-        setContent(center)
+        setContent(cards)
         // The pickers wrap onto more rows in a narrow tab, beside the toolbar's buttons; the legend under them uses the
         // whole width. Each row works out its height from the tab's width now (see WrappingRowLayout).
         toolbar = JPanel(BorderLayout()).apply {
@@ -206,7 +198,8 @@ class DiagramPanel internal constructor(
         }
         partBox.isVisible = false
 
-        flowBox.addActionListener { if (!filling) redraw(newDiagram = true) }
+        // Holding an arrow key passes many flows; only the one the choice rests on is drawn
+        flowBox.addActionListener { if (!filling) choiceSettle.restart() }
         kindBox.addActionListener { if (!filling) redraw(newDiagram = true) }
         partBox.addActionListener { if (!filling) diagrams.getOrNull(partBox.selectedIndex)?.let(::display) }
 
@@ -229,11 +222,13 @@ class DiagramPanel internal constructor(
     private fun toolbarWidth(): Int = width - insets.left - insets.right - (toolbar?.insets?.let { it.left + it.right } ?: 0)
 
     override fun dispose() {
+        choiceSettle.stop()
         caretSettle.stop()
         caretEditor = null
     }
 
     internal fun show(snapshot: ReviewSnapshot) {
+        drawChosen()
         when (snapshot) {
             is ReviewSnapshot.Comparing -> showStatus("Comparing with the base branch…")
             is ReviewSnapshot.Message -> {
@@ -251,7 +246,13 @@ class DiagramPanel internal constructor(
                     }
                     found.flows.isEmpty() -> {
                         setFlows(emptyList())
-                        showStatus(if (snapshot.importing) FlowText.NOT_FOUND_YET else "No changed method on this branch is reached from an entry point")
+                        showStatus(
+                            when {
+                                snapshot.importing -> FlowText.NOT_FOUND_YET
+                                snapshot.map.diff.since.isNotEmpty() -> "No changed method of this commit is reached from an entry point in today's code"
+                                else -> FlowText.notSure(found) ?: "No changed method on this branch is reached from an entry point"
+                            },
+                        )
                     }
                     else -> {
                         setFlows(found.flows)
@@ -276,20 +277,29 @@ class DiagramPanel internal constructor(
         }
     }
 
-    /** The Flows tab picked a flow, or "Show simple calls" changed. */
+    /** The Flows tab picked a flow, or "Show simple calls" or "Show conditions" changed. */
     private fun followFlowsTab() {
         val wanted = model.selectedFlow?.let { picked -> flows.indexOfFirst { sameFlow(it, picked) } } ?: -1
         if (wanted >= 0 && wanted != flowBox.selectedIndex) flowBox.selectedIndex = wanted else redraw(newDiagram = false)
     }
 
-    /** Makes the diagrams of the picked flow and kind; [newDiagram] starts at part 1, otherwise the part is kept. */
+    /** Draws the flow just picked now, if it still waits for the choice to rest. */
+    private fun drawChosen() {
+        if (choiceSettle.isRunning) redraw(newDiagram = true)
+    }
+
+    /** Makes the diagrams of the picked flow and kind; [newDiagram], or a flow just picked, starts at part 1, otherwise the part is kept. */
     private fun redraw(newDiagram: Boolean) {
+        val fromPart1 = newDiagram || choiceSettle.isRunning
+        choiceSettle.stop()
         val flow = flows.getOrNull(flowBox.selectedIndex) ?: return
         diagrams = when (kind) {
-            DiagramKind.FLOWCHART -> listOf(MermaidGenerator.flowchart(flow, model.showSimpleCalls, changedPathsOnly))
+            DiagramKind.FLOWCHART -> listOf(MermaidGenerator.flowchart(flow, model.showSimpleCalls, changedPathsOnly, model.showConditions))
             DiagramKind.SEQUENCE -> MermaidGenerator.sequence(flow, model.showSimpleCalls, changedPathsOnly = changedPathsOnly)
         }
-        val keepPart = if (newDiagram) 0 else partBox.selectedIndex.coerceIn(0, diagrams.size - 1)
+        notShown.text = FlowText.deeper(listOf(flow)).orEmpty()
+        notShown.isVisible = !changedPathsOnly && notShown.text.isNotEmpty()
+        val keepPart = if (fromPart1) 0 else partBox.selectedIndex.coerceIn(0, diagrams.size - 1)
         filling = true
         try {
             partBox.model = DefaultComboBoxModel(diagrams.indices.map { i -> Choice(i, "Part ${i + 1} of ${diagrams.size}") }.toTypedArray())
@@ -307,18 +317,12 @@ class DiagramPanel internal constructor(
         status = ""
         litKey = null
         legendRow.isVisible = true
-        if (browser == null) {
-            fallbackText.text = diagram.source
-            fallbackText.caretPosition = 0
-            cards.show(center, FALLBACK)
-            return
-        }
         if (diagram.source != drawn?.source) {
             // The same diagram drawn again (an edit, a refresh) keeps its zoom and position
-            browser.load(diagram.source, keepView = DiagramBridge.keepsView(drawn, diagram))
+            cards.load(diagram, keepView = DiagramBridge.keepsView(drawn, diagram))
             drawn = diagram
         }
-        cards.show(center, BROWSER)
+        cards.showDiagram()
     }
 
     private fun showStatus(text: String) {
@@ -326,10 +330,9 @@ class DiagramPanel internal constructor(
         ActivityTracker.getInstance().inc()
         diagrams = emptyList()
         status = text
-        statusLabel.text = text
         partBox.isVisible = false
         legendRow.isVisible = false
-        cards.show(center, STATUS)
+        cards.showStatus(text)
     }
 
     // ---- diagram → editor ----
@@ -345,7 +348,7 @@ class DiagramPanel internal constructor(
     /** A changed member is found by its signature in the file as it is now; any other method at the line it was found on. */
     private fun open(method: MethodNode, requestFocus: Boolean) {
         val ready = ready
-        val item = ready?.flows?.readingOrder?.firstOrNull { it.member.key == method.key }
+        val item = ready?.flows?.itemByKey?.get(method.key)
         val review = item?.let { found -> ready.map.files.firstOrNull { it.file.path == found.path } }
         if (item != null && review != null) navigator.open(ready, review, item.member, requestFocus) else navigator.open(method, requestFocus)
     }
@@ -372,11 +375,13 @@ class DiagramPanel internal constructor(
     // ---- copy and open in browser ----
 
     fun copyMermaid() {
+        drawChosen()
         shown?.let { CopyPasteManager.getInstance().setContents(StringSelection(it.source)) }
     }
 
     /** Writes Flow Lens with the shown diagram in (`<system folder>/review-buddy/diagrams/`) and opens it. */
     fun openInBrowser() {
+        drawChosen()
         shown?.let { browse(DiagramPages.writeBrowserPage(it)) }
     }
 
@@ -393,27 +398,10 @@ class DiagramPanel internal constructor(
         object : DumbAwareAction("Refresh", "Compare the branch with its base again", AllIcons.Actions.Refresh) {
             override fun actionPerformed(e: AnActionEvent) = model.refresh()
         },
-        object : DumbAwareAction("Copy as Mermaid", "Copy the diagram shown as Mermaid text", AllIcons.Actions.Copy) {
-            override fun getActionUpdateThread() = ActionUpdateThread.EDT
-            override fun update(e: AnActionEvent) {
-                e.presentation.isEnabled = shown != null
-            }
-            override fun actionPerformed(e: AnActionEvent) = copyMermaid()
-        },
-        object : DumbAwareAction("Open in Browser", "Open the diagram shown in Flow Lens in your web browser", AllIcons.General.Web) {
-            override fun getActionUpdateThread() = ActionUpdateThread.EDT
-            override fun update(e: AnActionEvent) {
-                e.presentation.isEnabled = shown != null
-            }
-            override fun actionPerformed(e: AnActionEvent) = openInBrowser()
-        },
-        object : ToggleAction("Changed Paths Only", "Draw only the paths that end in a change, and the calls no longer made", AllIcons.General.Filter), DumbAware {
-            override fun getActionUpdateThread() = ActionUpdateThread.EDT
-            override fun isSelected(e: AnActionEvent) = changedPathsOnly
-            override fun setSelected(e: AnActionEvent, state: Boolean) {
-                changedPathsOnly = state
-            }
-        },
+        DiagramActions.button("Copy as Mermaid", "Copy the diagram shown as Mermaid text", AllIcons.Actions.Copy, { shown != null }, ::copyMermaid),
+        DiagramActions.button("Open in Browser", "Open the diagram shown in Flow Lens in your web browser", AllIcons.General.Web, { shown != null }, ::openInBrowser),
+        DiagramActions.toggle("Changed Paths Only", "Draw only the paths that end in a change, and the calls no longer made", AllIcons.General.Filter, { changedPathsOnly }, { changedPathsOnly = it }),
+        DiagramActions.conditions(model),
         // Other plugins' actions for the flow shown; empty without one
         ActionManager.getInstance().getAction(SelectedFlow.ACTIONS),
     )
@@ -466,13 +454,12 @@ class DiagramPanel internal constructor(
         override fun toString() = label
     }
 
-    private companion object {
-        const val STATUS = "status"
-        const val FALLBACK = "fallback"
-        const val BROWSER = "browser"
-
+    internal companion object {
         /** "Changed paths only", for the project (phase 4i-3). */
         const val CHANGED_PATHS_ONLY = "reviewbuddy.diagram.changedPathsOnly"
+
+        /** How long the choice of a flow rests before it is drawn: longer than the pause between two repeats of a held key. */
+        const val CHOICE_DELAY_MS = 200
 
         /** How long the caret rests before its box lights: moving through the code doesn't make the diagram flicker. */
         const val CARET_DELAY_MS = 250

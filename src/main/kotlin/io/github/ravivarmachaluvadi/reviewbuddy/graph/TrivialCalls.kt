@@ -139,6 +139,3 @@ fun FlowStep.withoutSimpleCalls(): FlowStep = copy(
 )
 
 private fun FlowStep.keep(): Boolean = !method.trivial || hasChange()
-
-/** The branch changed this step or one below it. */
-internal fun FlowStep.hasChange(): Boolean = change != null || children.any { it.hasChange() }

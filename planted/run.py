@@ -1,0 +1,89 @@
+"""Puts one deliberate bug after another into the code and runs the test class that has to notice it: run.py <part> <parts>
+A catch is a named test that failed on an assertion, or twice with the same other error. Code that doesn't compile, a class that isn't
+found or a broken index of the test IDE is no catch. Each test class has to be green without a bug, before the bugs and after them."""
+import json, os, pathlib, re, shutil, subprocess, sys, time, xml.etree.ElementTree as ET
+sys.stdout.reconfigure(encoding='utf-8', line_buffering=True)
+root = pathlib.Path(__file__).resolve().parent.parent
+base = pathlib.Path(os.environ['LOCALAPPDATA']) / 'ReviewBuddy/build' if os.environ.get('LOCALAPPDATA') else root / 'build'
+results = base / 'test-results/test'
+ASSERTED = ('AssertionError', 'AssertionFailedError', 'ComparisonFailure', 'FileComparisonFailedError')
+MISSING = ('NoClassDefFoundError', 'ClassNotFoundException', 'initializationError', 'ExceptionInInitializerError', 'NoSuchMethodError')
+INDEX = ('ServiceNotReadyException', 'REQUIRES_REBUILD', 'CorruptedException', 'StorageException')
+gradle = ['cmd', '/c', str(root / 'gradlew.bat')] if os.name == 'nt' else ['bash', str(root / 'gradlew')]
+
+
+def fresh():
+    """Throws the test IDE's index away: a killed test process can damage it, and then searches find less than there is."""
+    for d in [*base.parent.rglob('system-test'), *root.glob('.intellijPlatform/**/system-test')]:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def once(test, stop):
+    """('OK', tests, failures) | ('NO COMPILE' | 'NO END' | 'NO RESULT', 0, [])"""
+    shutil.rmtree(results, ignore_errors=True)
+    command = [*gradle, ':test', '--tests', '*.' + test, '--console=plain', '--no-build-cache', *(['--fail-fast'] if stop else [])]
+    try:
+        p = subprocess.run(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf8', errors='replace', timeout=1200)
+    except subprocess.TimeoutExpired:
+        subprocess.run([*gradle, '--stop'], cwd=root); fresh()
+        return 'NO END', 0, []
+    files = list(results.glob('TEST-*.xml'))
+    if not files:
+        print('   ', *[l[:300] for l in p.stdout.splitlines() if re.search(r'^e: |FAILED|went wrong|No tests found|error:', l)][:4], sep='\n    ')
+        return 'NO COMPILE' if re.search(r'compile\w*Kotlin FAILED|compile\w*Java FAILED', p.stdout) else 'NO RESULT', 0, []
+    ran, failed = 0, []
+    for f in files:
+        for c in ET.parse(f).getroot().iter('testcase'):
+            if c.find('skipped') is not None: continue
+            ran += 1
+            for e in [*c.findall('failure'), *c.findall('error')]:
+                failed.append((c.get('name'), (e.get('type') or '').split('.')[-1], (e.get('message') or '')[:200], (e.text or '')[:4000]))
+    return 'OK', ran, failed
+
+
+def judged(test, stop):
+    """(result, tests, failing test, error)"""
+    before = None
+    for _ in range(4):
+        what, ran, failed = once(test, stop)
+        if what != 'OK': return what, 0, '', ''
+        if not failed: return ('MISSED' if ran else 'NO RESULT'), ran, '', ''
+        name, kind, message, text = failed[0]
+        if any(x in name or x in kind for x in MISSING): return 'BROKEN', ran, name, kind
+        if any(x in kind or x in text for x in INDEX): fresh(); before = None; continue
+        if kind in ASSERTED or before == (name, kind): return 'CAUGHT', ran, name, kind
+        before = (name, kind)
+    return ('NOT SURE', 0, *(before or ('', '')))
+
+
+def main():
+    part, parts = int(sys.argv[1]), int(sys.argv[2])
+    bugs = sorted(json.loads((root / 'planted/bugs.json').read_text('utf8')), key=lambda b: (b['test'], b['name']))
+    weights = json.loads((root / 'planted/seconds.json').read_text('utf8')) if (root / 'planted/seconds.json').exists() else {}
+    weigh = lambda b: weights.get(b['test'].split('.')[0], 60)
+    total, at, mine = sum(map(weigh, bugs)), 0, []
+    for b in bugs:   # neighbours stay together, so that a part has few test classes to try without a bug
+        if int(at * parts / total) == part: mine.append(b)
+        at += weigh(b)
+    out = root / f'planted/result-{part}.jsonl'; began = time.time(); classes = list(dict.fromkeys(b['test'].split('.')[0] for b in mine))
+    print(f'part {part} of {parts}: {len(mine)} bugs, classes {classes}')
+    def note(**row):
+        with open(out, 'a', encoding='utf8') as h: h.write(json.dumps(row, ensure_ascii=False) + '\n')
+        print(f"{time.time() - began:6.0f} s  {row['result']:<10} {row['name']}  | {row['tests']} tests, {row['seconds']} s | {row['failed']} | {row['error']}")
+    def control(when):
+        for c in classes:
+            s = time.time(); r = judged(c, False)
+            note(name=f'no bug, {when}: {c}', test=c, result='GREEN' if r[0] == 'MISSED' else 'RED ' + r[0], tests=r[1], failed=r[2], error=r[3], seconds=round(time.time() - s))
+    control('before')
+    for b in mine:
+        f = root / b['file']; text = f.read_bytes(); s = time.time(); t = text.decode('utf8')
+        if t.count(b['old']) != 1: r = (f'TEXT {t.count(b["old"])}x', 0, '', '')
+        else:
+            f.write_bytes(t.replace(b['old'], b['new']).encode('utf8'))
+            try: r = judged(b['test'], True)
+            finally: f.write_bytes(text)
+        note(name=b['name'], test=b['test'], result=r[0], tests=r[1], failed=r[2], error=r[3], seconds=round(time.time() - s))
+    control('after')
+
+
+main()

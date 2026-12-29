@@ -26,8 +26,15 @@ internal object ProjectCode {
         val file = element.containingFile?.virtualFile ?: return false
         val project = element.project
         if (TestSourcesFilter.isTestSources(file, project)) return true
-        val root = ProjectFileIndex.getInstance(project).getContentRootForFile(file)
-        val path = root?.let { VfsUtilCore.getRelativePath(file, it) } ?: file.path
-        return ImportanceGroups.isTestPath(path)
+        val root = ProjectFileIndex.getInstance(project).getContentRootForFile(file) ?: return ImportanceGroups.isTestPath(file.path)
+        // Gradle's import makes app/src/main a folder of its own; the rule needs to see that part of the path
+        val main = "${root.path}/".lastIndexOf(MAIN)
+        return ImportanceGroups.isTestPath(if (main >= 0) file.path.substring(main) else VfsUtilCore.getRelativePath(file, root) ?: file.path)
     }
+
+    /** The module [element]'s file is in, or "". Gradle's import names the main code's module "app.main". */
+    fun moduleOf(element: PsiElement): String =
+        element.containingFile?.virtualFile?.let { ProjectFileIndex.getInstance(element.project).getModuleForFile(it) }?.name?.removeSuffix(".main").orEmpty()
+
+    private const val MAIN = "/src/main/"
 }

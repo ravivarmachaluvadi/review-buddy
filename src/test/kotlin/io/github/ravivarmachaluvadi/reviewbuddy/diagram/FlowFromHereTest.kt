@@ -7,12 +7,12 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
-import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallGraphBuilder
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallSequenceBuilder
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.DemoShop
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowStep
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.RpcShop
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SpringStubs
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.WayFinder
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 
 /**
@@ -403,6 +403,15 @@ class FlowFromHereTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("p1->>p1: ping · recursive, not expanded"), messages(draw("shop.Echo.ping").diagram.source))
     }
 
+    /** Phase 7k: past the chosen level nothing is drawn, and the line says how many methods that is; not for one with only simple calls. */
+    fun testTheChosenLevelSaysWhatIsLeftOutBelowIt() {
+        add("shop/Deep.java", "package shop; public class Deep { int n; void a() { b(); b(); c(); d(); e(1); } void b() { e(2); } void c() { d(); } void d() { getN(); } int getN() { return n; } void e(int i) { if (i > 0) e(i - 1); } }")
+        assertEquals("5 calls across 1 class · 2 methods call more below level 1", draw("shop.Deep.a", FromHereOptions(depth = 1)).size)
+        assertEquals("9 calls across 1 class", draw("shop.Deep.a", FromHereOptions(depth = 2)).size)
+        add("shop/One.java", "package shop; public class One { void a() { b(); } void b() { c(); } void c() { int x = 1; } }")
+        assertEquals("1 call across 1 class · 1 method calls more below level 1", draw("shop.One.a", FromHereOptions(depth = 1)).size)
+    }
+
     fun testAWalkThatHitTheCallLimitSaysSo() {
         val names = (0 until 8)
         val body = StringBuilder("package shop;\npublic class Fan {\n")
@@ -660,7 +669,7 @@ class FlowFromHereTest : LightJavaCodeInsightFixtureTestCase() {
 
     // ---- the line above the diagram ----
 
-    private fun reachedFrom(name: String, isTest: Boolean = false) = FlowFromHere.reachedFrom(CallGraphBuilder(project).callersUp(method(name)), isTest)
+    private fun reachedFrom(name: String, isTest: Boolean = false) = FlowFromHere.reachedFrom(WayFinder(project).find(method(name)), isTest)
 
     fun testTheLineAboveSaysWhereTheMethodIsReachedFrom() {
         demoChanges()

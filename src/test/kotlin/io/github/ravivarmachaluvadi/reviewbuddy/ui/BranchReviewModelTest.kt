@@ -1,5 +1,7 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.ui
 
+import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.util.Disposer
@@ -14,6 +16,7 @@ import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import com.intellij.testFramework.runInEdtAndWait
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiff
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.JavaMembers
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.readPsiInSmartMode
 import io.github.ravivarmachaluvadi.reviewbuddy.settings.CompareSettings
@@ -380,6 +383,86 @@ class BranchReviewModelTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("tools", RepositoryChoice.name(Path.of("D:/elsewhere/tools"), null))
     }
 
+    // ---- only a part of the branch (phase 7b) ----
+
+    private fun scopes() = steps.scopes.toList()
+
+    fun testPickingAPartComparesAgainAndABranchShowsTheWholeAgain() {
+        val repo = repo()
+        start(repo)
+        val sha = head(repo)
+        model.show(repo.toPath(), CompareScope.Commit(sha))
+        waitUntil("the commit", 5_000) { steps.finished.size == 2 }
+        model.compareWith(repo.toPath(), null)
+        waitUntil("the whole branch", 5_000) { steps.finished.size == 3 }
+        assertEquals(listOf(CompareScope.Branch, CompareScope.Commit(sha), CompareScope.Branch), scopes())
+    }
+
+    /** A commit made while one commit is shown keeps showing that one; another branch checked out starts with its whole. */
+    fun testAnotherBranchIsShownWhole() {
+        val repo = repo()
+        start(repo)
+        val scope = CompareScope.Commit(head(repo))
+        model.show(repo.toPath(), scope)
+        waitUntil("the commit", 5_000) { steps.finished.size == 2 }
+        commit(repo, "More.java")
+        waitUntil("the new commit", 5_000) { steps.finished.size == 3 }
+        git(repo, "checkout", "-q", "-b", "feature/y", "master")
+        waitUntil("the other branch", 5_000) { steps.finished.size == 4 }
+        assertEquals(listOf(CompareScope.Branch, scope, scope, CompareScope.Branch), scopes())
+    }
+
+    /** What isn't committed is what is on disk: unsaved edits are saved first, as IntelliJ does before its own git commands. */
+    fun testUnsavedEditsAreSavedBeforeUncommittedWorkIsCompared() {
+        val repo = codeRepo()
+        start(repo)
+        val file = LocalFileSystem.getInstance().findFileByIoFile(File(repo, PRICES))!!
+        runInEdtAndWait {
+            WriteCommandAction.runWriteCommandAction(project) { FileDocumentManager.getInstance().getDocument(file)!!.insertString(0, "// typed\n") }
+        }
+        assertFalse("not saved yet", File(repo, PRICES).readText().startsWith("// typed"))
+        steps.read = { File(repo, PRICES).readText().lines().first() }
+        model.show(repo.toPath(), CompareScope.Uncommitted)
+        waitUntil("the comparison", 5_000) { steps.finished.size == 2 }
+        assertEquals(listOf("// typed"), steps.reads.toList())
+    }
+
+    /** A file changed outside the IDE is read again, so the flows aren't those of the old text. */
+    fun testAFileEditedOutsideTheIdeIsReadAgainForUncommittedWork() {
+        val repo = codeRepo()
+        start(repo)
+        assertTrue(code(), "price" in code())
+        write(repo, PRICES, "package shop;\npublic class Prices {\n    long edited() { return 1; }\n    long more = 100;\n}\n")
+        steps.read = { code() }
+        model.show(repo.toPath(), CompareScope.Uncommitted)
+        waitUntil("the comparison", 10_000) { steps.finished.size == 2 }
+        assertTrue("${steps.reads}", steps.reads.single().startsWith("Prices: edited"))
+    }
+
+    /** An edit after the comparison: the tabs say that they are behind; Refresh takes the line away. */
+    fun testAnEditSinceTheComparisonIsNotedForUncommittedWorkOnly() {
+        val repo = codeRepo()
+        val file = File(repo, PRICES)
+        fun edit(text: String) {
+            file.appendText("// $text\n")
+            LocalFileSystem.getInstance().findFileByIoFile(file)!!.refresh(false, false)
+        }
+        fun noted() = (model.snapshot as? ReviewSnapshot.Ready)?.editedSince
+        steps.ready = ReviewSnapshot.Ready(repo.toPath(), ChangeMap(BranchDiff("feature/x", "master", "1a2b3c4d", emptyList()), emptyList()), flows = null)
+        start(repo)
+        waitUntil("the branch", 5_000) { noted() == false }
+        edit("one")
+        Thread.sleep(500)
+        assertEquals("the whole branch is about commits", false, noted())
+
+        model.show(repo.toPath(), CompareScope.Uncommitted)
+        waitUntil("uncommitted work", 5_000) { steps.finished.size == 2 && noted() == false }
+        edit("two")
+        waitUntil("the note", 5_000) { noted() == true }
+        model.refresh()
+        waitUntil("no note after Refresh", 5_000) { steps.finished.size == 3 && noted() == false }
+    }
+
     // ---- helpers ----
 
     /** The stand-in comparison: records HEAD, the branch, the root and its setting as it sees them; waits at [gate] if set. */
@@ -389,6 +472,7 @@ class BranchReviewModelTest : LightJavaCodeInsightFixtureTestCase() {
         val branches = CopyOnWriteArrayList<String>()
         val roots = CopyOnWriteArrayList<Path>()
         val compareWith = CopyOnWriteArrayList<String?>()
+        val scopes = CopyOnWriteArrayList<CompareScope>()
 
         /** What each comparison read through IntelliJ, when [read] is set. */
         val reads = CopyOnWriteArrayList<String>()
@@ -409,6 +493,7 @@ class BranchReviewModelTest : LightJavaCodeInsightFixtureTestCase() {
             val branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD").trim()
             roots.add(root)
             compareWith += CompareSettings.getInstance(project).compareWith(root)
+            scopes += CompareSettings.getInstance(project).scope(root)
             started += head
             gate?.let { while (!it.await(20, TimeUnit.MILLISECONDS)) indicator.checkCanceled() }
             indicator.checkCanceled()

@@ -89,8 +89,5 @@ internal object TransactionalRule : HintRule {
     }
 
     /** The base version's callee, matched to this side by name and parameter types. */
-    private fun sameIn(cls: PsiClass, method: PsiMethod): PsiMethod? {
-        val signature = JavaMembers.methodSignature(method)
-        return JavaMembers.methods(cls).firstOrNull { JavaMembers.methodSignature(it) == signature }
-    }
+    private fun sameIn(cls: PsiClass, method: PsiMethod): PsiMethod? = JavaMembers.find(method, JavaMembers.methods(cls))
 }

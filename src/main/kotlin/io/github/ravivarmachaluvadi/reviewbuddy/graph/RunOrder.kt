@@ -26,9 +26,9 @@ import com.intellij.psi.PsiStatement
  *
  * Call inside a read action, in smart mode.
  */
-internal class RunOrder(project: Project) {
+internal class RunOrder(project: Project, messages: MessageLinks? = null) {
 
-    private val builder = CallSequenceBuilder(project, depth = 1, javaWrittenConstructors = true)
+    private val builder = CallSequenceBuilder(project, depth = 1, javaWrittenConstructors = true, messages)
 
     /** A method's or a written constructor's run order. */
     fun of(method: PsiMethod): List<String> {
@@ -66,6 +66,7 @@ internal class RunOrder(project: Project) {
             when (event) {
                 is SeqCall -> into += event.method.key
                 is SeqBlock -> event.branches.forEach { flatten(it.events, into) }
+                is SeqSend -> Unit
             }
         }
     }
