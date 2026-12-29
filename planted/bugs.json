@@ -1,0 +1,16 @@
+[
+{
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WrappingTreeRenderer.kt",
+"name": "7q Overview: the lines keep the panel's own font",
+"old": "        font = tree.font // the lines take theirs from this panel, which has the look and feel's own: not always the tree's\n",
+"new": "",
+"test": "OverviewSectionsTest"
+},
+{
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WrappingTreeRenderer.kt",
+"name": "7q Overview: rows start where their indents say",
+"old": "return asked ?: (",
+"new": "return (",
+"test": "OverviewSectionsTest"
+}
+]

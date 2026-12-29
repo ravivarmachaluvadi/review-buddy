@@ -1,11 +1,11 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.sql
 
 import com.intellij.openapi.project.Project
-import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.search.GlobalSearchScope
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.MethodNode
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.ProjectCode
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberLocator
 
 /**
  * What ties a mapper XML statement to the Java code (phase 4f-2): MyBatis runs statement `id` of the mapper whose
@@ -22,7 +22,7 @@ object MapperLinks {
      * this project's main code. Empty when the class or the method isn't there. Call inside a read action.
      */
     fun methods(project: Project, namespace: String, id: String): List<PsiMethod> {
-        val cls = JavaPsiFacade.getInstance(project).findClass(namespace, GlobalSearchScope.projectScope(project)) ?: return emptyList()
+        val cls = MemberLocator.classes(project, namespace, GlobalSearchScope.projectScope(project)).firstOrNull() ?: return emptyList()
         return cls.findMethodsByName(id, false).filter { ProjectCode.isSource(it) && !ProjectCode.isTest(it) }
     }
 
