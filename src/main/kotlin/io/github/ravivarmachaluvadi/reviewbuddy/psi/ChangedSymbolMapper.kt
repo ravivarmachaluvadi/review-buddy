@@ -5,12 +5,18 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiComment
+import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiField
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiImportList
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.PsiWhiteSpace
+import com.intellij.psi.javadoc.PsiDocComment
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.PsiUtil
 
 enum class ChangeKind(val label: String) {
@@ -56,12 +62,20 @@ data class ChangedMember(
 }
 
 /**
+ * By the key of each one's member. A class moved to another module is deleted in one file and added in another under the
+ * same key: the member that is there now wins, whichever comes first. Of two that are both there, the last.
+ */
+fun <T> List<T>.byKey(member: (T) -> ChangedMember): Map<String, T> =
+    sortedBy { member(it).kind != ChangeKind.DELETED }.associateBy { member(it).key }
+
+/**
  * @param mechanical the file's texts differ, but only in whitespace and imports (and no import now points to a
  *   different class with the same name)
  * @param classAnnotations annotation names on the file's top-level classes (branch side, or base for a deleted file)
  * @param edits each Modified method's or constructor's edit, by member key, for finding the same edit in many places
  * @param calls the calls each Modified or Signature-changed method or constructor no longer makes and its new ones, by
  *   member key (on the branch); only methods whose calls changed are listed
+ * @param syntaxErrors the branch's text has some (a file in the middle of an edit, a merge's conflict marks), so members may be missing
  */
 data class FileMapping(
     val members: List<ChangedMember>,
@@ -69,6 +83,7 @@ data class FileMapping(
     val classAnnotations: Set<String>,
     val edits: Map<String, MemberEdit> = emptyMap(),
     val calls: Map<String, CallChange> = emptyMap(),
+    val syntaxErrors: Boolean = false,
 )
 
 /**
@@ -94,7 +109,9 @@ class ChangedSymbolMapper(private val project: Project) {
                 before == null -> members += everything(after!!, ChangeKind.ADDED)
                 after == null -> members += everything(before, ChangeKind.DELETED)
                 else -> {
-                    if (JavaMembers.ownTokens(before) != JavaMembers.ownTokens(after)) members += classMember(after, before, ChangeKind.MODIFIED)
+                    found.standing = standing(before, after)
+                    val comments = found.standing + standing(around(before), around(after))
+                    if (JavaMembers.ownTokens(before, comments) != JavaMembers.ownTokens(after, comments)) members += classMember(after, before, ChangeKind.MODIFIED)
                     members += compareMembers(fqn, JavaMembers.methods(before), JavaMembers.methods(after), MemberKind.METHOD, found)
                     members += compareMembers(fqn, JavaMembers.fields(before), JavaMembers.fields(after), MemberKind.FIELD, found)
                 }
@@ -108,11 +125,15 @@ class ChangedSymbolMapper(private val project: Project) {
             classAnnotations = (branch ?: base)?.let(JavaMembers::classAnnotations).orEmpty(),
             edits = found.edits,
             calls = found.calls,
+            syntaxErrors = branch != null && PsiTreeUtil.findChildOfType(branch, PsiErrorElement::class.java) != null,
         )
     }
 
     /** What comparing a changed method's two versions finds besides its kind, by member key (on the branch). */
     private class Found {
+        /** Of the class being compared: [ChangedSymbolMapper.standing]. */
+        var standing: Set<String> = emptySet()
+
         val edits = LinkedHashMap<String, MemberEdit>()
         val calls = LinkedHashMap<String, CallChange>()
 
@@ -124,6 +145,21 @@ class ChangedSymbolMapper(private val project: Project) {
     }
 
     private fun parse(fileName: String, text: String): PsiJavaFile = parse(project, fileName, text)
+
+    /** The class or the file [cls] is written in. */
+    private fun around(cls: PsiClass): PsiElement = cls.containingClass ?: cls.containingFile
+
+    /**
+     * The comments of a class or a file that both versions have as often, but above another member (or none): `// Services` stays where it is
+     * when the field below it goes, and nobody has changed the next one (phase 7p).
+     */
+    private fun standing(before: PsiElement, after: PsiElement): Set<String> {
+        fun above(cls: PsiElement) = PsiTreeUtil.getChildrenOfAnyType(cls, PsiMethod::class.java, PsiField::class.java, PsiClass::class.java)
+            .flatMap { member -> JavaMembers.commentsAbove(member).map { it.text to member.name } }
+        fun loose(cls: PsiElement) = PsiTreeUtil.getChildrenOfTypeAsList(cls, PsiComment::class.java).filter { it !is PsiDocComment }.map { it.text to null }
+        val (old, new) = listOf(before, after).map { cls -> (above(cls) + loose(cls)).groupBy({ it.first }, { it.second }) }
+        return old.filter { (text, places) -> new[text]?.let { it.size == places.size && it.toSet() != places.toSet() } == true }.keys
+    }
 
     companion object {
         /**
@@ -176,8 +212,9 @@ class ChangedSymbolMapper(private val project: Project) {
         found: Found,
     ): List<ChangedMember> {
         val result = ArrayList<ChangedMember>()
-        val baseByKey = before.groupBy { kind.key(fqn, it) }
-        val branchByKey = after.groupBy { kind.key(fqn, it) }
+        val pairedBy = kind.pairedBy(before, after)
+        val baseByKey = before.groupBy(pairedBy)
+        val branchByKey = after.groupBy(pairedBy)
         val baseOnly = ArrayList<T>()
         val branchOnly = ArrayList<T>()
 
@@ -202,15 +239,22 @@ class ChangedSymbolMapper(private val project: Project) {
                 result += describe(fqn, member, kind, ChangeKind.ADDED, lineOf(member), null)
             }
         }
-        baseOnly.forEach { result += describe(fqn, it, kind, ChangeKind.DELETED, null, lineOf(it)) }
+        // `of(Order)` and `of(stock.Order)` were two, and the one that is left is called `of(Order)` now
+        val taken = if (baseOnly.isEmpty()) emptySet() else after.mapTo(HashSet()) { kind.key(fqn, it) }
+        for (member in baseOnly) {
+            val deleted = describe(fqn, member, kind, ChangeKind.DELETED, null, lineOf(member))
+            result += if (deleted.key in taken) deleted.copy(key = "${deleted.key} (deleted)") else deleted
+        }
         return result
     }
 
     private fun <T : PsiMember> compareMatched(fqn: String, old: T, new: T, kind: MemberKind, found: Found): ChangedMember? {
-        if (old.text == new.text) return null
+        if (sameText(old, new)) return null
+        val standing = (JavaMembers.commentsAbove(old) + JavaMembers.commentsAbove(new)).filterTo(HashSet<PsiElement>()) { it.text in found.standing }
+        if (standing.isNotEmpty() && ownText(old, standing) == ownText(new, standing)) return null
         val change = when {
             kind.header(old) != kind.header(new) -> ChangeKind.SIGNATURE_CHANGED
-            JavaMembers.tokens(old) == JavaMembers.tokens(new) -> ChangeKind.MECHANICAL
+            tokens(old, standing) == tokens(new, standing) -> ChangeKind.MECHANICAL
             else -> ChangeKind.MODIFIED
         }
         // Only a Modified method's edit can be another's: added, deleted and signature-changed ones carry their own name
@@ -218,6 +262,15 @@ class ChangedSymbolMapper(private val project: Project) {
         if (kind == MemberKind.METHOD && change != ChangeKind.MECHANICAL) found.calls(kind.key(fqn, new), old as PsiMethod, new as PsiMethod)
         return describe(fqn, new, kind, change, lineOf(new), lineOf(old))
     }
+
+    private fun sameText(old: PsiMember, new: PsiMember): Boolean =
+        if (old is PsiField && new is PsiField) JavaMembers.fieldCode(old).map { it.text } == JavaMembers.fieldCode(new).map { it.text } else old.text == new.text
+
+    private fun tokens(member: PsiMember, without: Set<PsiElement>): List<String> =
+        if (member is PsiField) JavaMembers.fieldCode(member).flatMap { JavaMembers.tokens(it, without::contains) } else JavaMembers.tokens(member, without::contains)
+
+    private fun ownText(member: PsiMember, without: Set<PsiElement>): String =
+        member.children.dropWhile { it is PsiWhiteSpace || it in without }.filterNot(without::contains).joinToString("") { it.text }
 
     private fun describe(fqn: String, member: PsiMember, kind: MemberKind, change: ChangeKind, line: Int?, baseLine: Int?): ChangedMember {
         val type = when {
@@ -233,16 +286,23 @@ class ChangedSymbolMapper(private val project: Project) {
     /** Methods and fields are compared the same way; only how they are named and what counts as their signature differs. */
     private enum class MemberKind {
         METHOD {
+            override fun pairedBy(before: List<PsiMember>, after: List<PsiMember>): (PsiMember) -> Any {
+                val key = JavaMembers.pairingKeys(before.map { it as PsiMethod }, after.map { it as PsiMethod })
+                return { key(it as PsiMethod) }
+            }
             override fun key(fqn: String, member: PsiMember) = JavaMembers.methodKey(fqn, member as PsiMethod)
             override fun signature(member: PsiMember) = JavaMembers.methodSignature(member as PsiMethod)
             override fun header(member: PsiMember) = JavaMembers.methodHeader(member as PsiMethod)
         },
         FIELD {
+            override fun pairedBy(before: List<PsiMember>, after: List<PsiMember>): (PsiMember) -> Any = { it.name.orEmpty() }
             override fun key(fqn: String, member: PsiMember) = JavaMembers.fieldKey(fqn, member as PsiField)
             override fun signature(member: PsiMember) = member.name.orEmpty()
             override fun header(member: PsiMember) = JavaMembers.fieldHeader(member as PsiField)
         };
 
+        /** What a member and its other version have in common. */
+        abstract fun pairedBy(before: List<PsiMember>, after: List<PsiMember>): (PsiMember) -> Any
         abstract fun key(fqn: String, member: PsiMember): String
         abstract fun signature(member: PsiMember): String
         abstract fun header(member: PsiMember): String

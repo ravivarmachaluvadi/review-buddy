@@ -13,6 +13,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.graph.ReadingSection
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.ReadingStep
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.ReadingSteps
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.RemovedCall
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.UnlinkedSend
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.withoutSimpleCalls
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
@@ -33,6 +34,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
  * @param removed set on a "no longer calls" row: the call the changed member above it no longer makes (its [method] is
  *   the method called)
  * @param file set on a row that only holds a file's changes in "Not on any flow" or "Tests": its path. No tick box
+ * @param send a message to no listener that is known (phase 7c)
  * @param changes on the row of "Not on any flow" or "Tests", how many changes are under it
  */
 data class FlowsRow(
@@ -48,6 +50,7 @@ data class FlowsRow(
     val removed: RemovedCall? = null,
     val file: String? = null,
     val changes: Int = 0,
+    val send: UnlinkedSend? = null,
 ) {
     /** The members a tick box on this row ticks: its own, a group's members, or none (no tick box). */
     val tickKeys: List<String>
@@ -78,6 +81,9 @@ data class FlowsRow(
  * In "Not on any flow" and "Tests" the changes of one file are under a row with its name (phase 6a); a file's only change
  * there stands by itself, and a same-edit group, which can be in several files, comes after the file it is first met in.
  *
+ * A step reached by a message says so (phase 7c), and a message sent to no listener that is known has a row of its own under
+ * the step that sends it.
+ *
  * An SQL step (phase 4f-2: a mapper XML statement, or a method written with `@Select`) says "SQL", and the panel draws
  * it with the statement icon ([isSql]).
  */
@@ -87,7 +93,6 @@ object FlowsTree {
     const val OTHER_NAMES = "other names or values"
 
     fun build(map: FlowMap, showSimpleCalls: Boolean = false, groups: List<EditGroup> = emptyList()): List<FlowsRow> {
-        val byKey = map.readingOrder.associateBy { it.member.key }
         val steps = ReadingSteps.of(map, groups)
         val order = ReadingSteps.numbers(steps)
         val stepOf = steps.filter { it.group != null }.flatMap { step -> step.keys.map { it to step } }.toMap()
@@ -105,15 +110,16 @@ object FlowsTree {
             }
 
         fun step(step: FlowStep): FlowsRow {
-            val children = step.children.map(::step)
-            val item = step.change?.let { byKey[step.method.key] }
+            val children = step.sends.map { FlowsRow(it.message.sends(), it.why, send = it) } + step.children.map(::step)
+            val message = step.byMessage?.by()
+            val item = step.change?.let { map.itemByKey[step.method.key] }
             val newCall = NEW_CALL.takeIf { step.newCall }
             val sql = SQL.takeIf { step.method.sql }
             return if (item != null) {
-                val detail = listOfNotNull(item.member.kind.label, newCall, sql).joinToString(" · ")
+                val detail = listOfNotNull(item.member.kind.label, message, newCall, sql).joinToString(" · ")
                 FlowsRow(FlowText.describe(item.member), detail, item, order[item.member.key], step.method, children = removedRows(step.removed) + children)
             } else {
-                val detail = listOfNotNull(newCall, "outside this project".takeIf { step.method.outsideProject }, sql).joinToString(" · ")
+                val detail = listOfNotNull(message, newCall, "outside this project".takeIf { step.method.outsideProject }, sql).joinToString(" · ")
                 FlowsRow(step.method.display, detail, method = step.method, children = children)
             }
         }
@@ -235,15 +241,14 @@ object FlowsTree {
      * score's working, a blank line, then the tree, with "changed since you ticked it" where a tick no longer holds.
      */
     fun text(
-        branch: String,
-        base: String,
+        what: String,
         effort: EffortScore,
         progress: String,
         rows: List<FlowsRow>,
         ticked: (String) -> Boolean,
         outdated: (String) -> Boolean,
     ): String {
-        val header = listOf("Review Buddy: $branch compared with $base", "Effort ${effort.score} of 5 · $progress", effort.breakdown, "")
+        val header = listOf("Review Buddy: $what", "Effort ${effort.score} of 5 · $progress", effort.breakdown, "")
         return (header + lines(rows, outdated, ticked)).joinToString("\n")
     }
 

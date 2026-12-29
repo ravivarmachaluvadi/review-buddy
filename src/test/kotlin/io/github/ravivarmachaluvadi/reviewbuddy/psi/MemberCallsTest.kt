@@ -98,6 +98,15 @@ class MemberCallsTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("BaseController.toString", "Audit.record"), added(branch, ACTIVATE))
     }
 
+    /** An array makes none of its objects, so neither `new Audit[2]` nor `Audit[]::new` is a call that is gone or new (phase 7p). */
+    fun testAnArrayIsNoCall() {
+        val rows = "        Object rows = new Audit[2];\n        java.util.function.IntFunction<Object> later = Audit[]::new;\n"
+        val with = BASE.edit("        local.activate(userName);\n", rows)
+        assertEquals(emptyList<String>(), added(with, ACTIVATE))
+        val made = BASE.edit("        local.activate(userName);\n", "        Object made = new Audit();\n")
+        assertEquals(listOf("new Audit"), added(made, ACTIVATE))
+    }
+
     companion object {
         const val LIST = "shop.api.UserController#list(String,int)"
         const val NAMES = "shop.api.UserController#names(List)"

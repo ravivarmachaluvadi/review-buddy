@@ -1,0 +1,699 @@
+[
+{
+"name": "8b Spring's own is followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "listOf(\"org.springframework.\", \"io.awspring.\", ",
+"new": "listOf(\"io.awspring.\", ",
+"test": [
+"MoreEntryPointsTest",
+"EntryPointDetectorTest",
+"EventLinksTest"
+]
+},
+{
+"name": "8b awspring's own is followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "\"org.springframework.\", \"io.awspring.\", ",
+"new": "\"org.springframework.\", ",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b two deep only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "private const val MAX_CARRIED = 3",
+"new": "private const val MAX_CARRIED = 1",
+"test": [
+"MoreEntryPointsTest",
+"EntryPointDetectorTest",
+"EventLinksTest"
+]
+},
+{
+"name": "8b kafka: only the method's own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "way(method, KAFKA_LISTENER)?.let { return",
+"new": "annotation(method, KAFKA_LISTENER)?.let(::listOf)?.let { return",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b kafka handler: only its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (way(method, KAFKA_HANDLER) == null) return null",
+"new": "if (annotation(method, KAFKA_HANDLER) == null) return null",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b kafka class: only its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "above(cls) { way(it, KAFKA_LISTENER) }",
+"new": "above(cls) { annotation(it, KAFKA_LISTENER)?.let(::listOf) }",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b kafka: no pattern",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "told(listener, \"topics\").ifEmpty { told(listener, \"topicPattern\") }.ifEmpty { listOf(\"listener\") }",
+"new": "told(listener, \"topics\").ifEmpty { listOf(\"listener\") }",
+"test": [
+"MoreEntryPointsTest",
+"EntryPointDetectorTest",
+"EventLinksTest"
+]
+},
+{
+"name": "8b jms: its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "way(method, JMS_LISTENER) ?: return null",
+"new": "annotation(method, JMS_LISTENER)?.let(::listOf) ?: return null",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b rabbit: one of its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "way(one, RABBIT + \"RabbitListener\")?.let { listOf(it) }",
+"new": "one.takeIf { isAnnotation(it, RABBIT + \"RabbitListener\") }?.let { listOf(listOf(it)) }",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b rabbit: several of its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "way(one, RABBIT + \"RabbitListeners\")?.let",
+"new": "one.takeIf { isAnnotation(it, RABBIT + \"RabbitListeners\") }?.let(::listOf)?.let",
+"test": [
+"MoreEntryPointsTest",
+"EntryPointDetectorTest",
+"EventLinksTest"
+]
+},
+{
+"name": "8b scheduled: its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "way(method, SCHEDULED) ?: return null",
+"new": "annotation(method, SCHEDULED)?.let(::listOf) ?: return null",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b scheduled: rate as a text",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "(told(scheduled, \"fixedRate\") + told(scheduled, \"fixedRateString\"))",
+"new": "told(scheduled, \"fixedRate\")",
+"test": [
+"MoreEntryPointsTest",
+"EntryPointDetectorTest",
+"EventLinksTest"
+]
+},
+{
+"name": "8b scheduled: delay as a text",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "(told(scheduled, \"fixedDelay\") + told(scheduled, \"fixedDelayString\"))",
+"new": "told(scheduled, \"fixedDelay\")",
+"test": [
+"MoreEntryPointsTest",
+"EntryPointDetectorTest",
+"EventLinksTest"
+]
+},
+{
+"name": "8b exception handler: its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "way(method, EXCEPTION_HANDLER) ?: return null",
+"new": "annotation(method, EXCEPTION_HANDLER)?.let(::listOf) ?: return null",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b bean: its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "way(method, BEAN) ?: return null",
+"new": "annotation(method, BEAN)?.let(::listOf) ?: return null",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b graphql: its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "val mapping = way(method, GRAPHQL + name) ?: continue",
+"new": "val mapping = annotation(method, GRAPHQL + name)?.let(::listOf) ?: continue",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b message: its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "val mapping = way(method, MESSAGE_MAPPING)\n",
+"new": "val mapping = annotation(method, MESSAGE_MAPPING)?.let(::listOf)\n",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b message: only the class's own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "above(it) { type -> way(type, MESSAGE_MAPPING) }",
+"new": "above(it) { type -> annotation(type, MESSAGE_MAPPING)?.let(::listOf) }",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b sqs: its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "way(method, *sqsListeners.toTypedArray()) ?: return null",
+"new": "sqsListeners.firstNotNullOfOrNull { annotation(method, it) }?.let(::listOf) ?: return null",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b any annotation's alias",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (on != null && !isOrCarries(inner, on)) return@filter false\n",
+"new": "",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b alias only of the next one",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (on != null && !isOrCarries(inner, on))",
+"new": "if (on != null && inner.nameReferenceElement?.referenceName != on)",
+"test": [
+"MoreEntryPointsTest",
+"EntryPointDetectorTest",
+"EventLinksTest"
+]
+},
+{
+"name": "8b isOrCarries: not there is none",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "val type = typeOf(annotation) ?: return true\n",
+"new": "val type = typeOf(annotation) ?: return false\n",
+"test": [
+"MoreEntryPointsTest",
+"EntryPointDetectorTest",
+"EventLinksTest"
+]
+},
+{
+"name": "8b isOrCarries: no end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "return depth <= MAX_CARRIED && type.modifierList",
+"new": "return type.modifierList",
+"test": [
+"MoreEntryPointsTest",
+"EntryPointDetectorTest",
+"EventLinksTest"
+]
+},
+{
+"name": "8b tool: any of the name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "way(method, annotation, isSure = true)?.let { EntryPoint(EntryPointKind.AI_TOOL",
+"new": "way(method, annotation)?.let { EntryPoint(EntryPointKind.AI_TOOL",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b aspect: any of the name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "way(method, ASPECTJ + name, isSure = true)",
+"new": "way(method, ASPECTJ + name)",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b guava: any of the name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "way(method, GUAVA_SUBSCRIBE, isSure = true)",
+"new": "way(method, GUAVA_SUBSCRIBE)",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b sure: only what is there",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "it.referenceName == simple(fqn) && fqn in typeNames(it)",
+"new": "(it.resolve() as? PsiClass)?.qualifiedName == fqn",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b tool: name not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "told(it, \"name\").firstOrNull(String::isNotEmpty) ?: method.name}\", alsoCalled",
+"new": "method.name}\", alsoCalled",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b tool: empty name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "told(it, \"name\").firstOrNull(String::isNotEmpty) ?: method.name}\", alsoCalled",
+"new": "told(it, \"name\").firstOrNull() ?: method.name}\", alsoCalled",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b tool: not called too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "?: method.name}\", alsoCalled = true) }",
+"new": "?: method.name}\") }",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b actuator: any verb is GET",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "\"WriteOperation\" to \"POST\"",
+"new": "\"WriteOperation\" to \"GET\"",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b actuator: no rest",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "text?.endsWith(\"ALL_REMAINING\") == true",
+"new": "text == \"ALL_REMAINING\"",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b actuator: every parameter",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "annotation(parameter, SELECTOR)?.let { if (it.",
+"new": "parameter.let { _ -> annotation(parameter, SELECTOR) ?: parameter.annotations.firstOrNull() ?: return@mapNotNull \"/{${parameter.name}}\" }.let { if (it.",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b actuator: no web endpoint",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "listOf(ACTUATOR + \"annotation.Endpoint\", ACTUATOR + \"web.annotation.WebEndpoint\")",
+"new": "listOf(ACTUATOR + \"annotation.Endpoint\")",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b actuator: no extension",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "(id(cls) ?: ((extended?.operand?.type as? PsiClassType)?.resolve())?.let(::id))",
+"new": "id(cls)",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b actuator: jmx too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "ACTUATOR + \"web.annotation.WebEndpoint\")",
+"new": "ACTUATOR + \"web.annotation.WebEndpoint\", ACTUATOR + \"jmx.annotation.JmxEndpoint\")",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b xxl: name not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "told(job, \"value\").firstOrNull(String::isNotEmpty) ?: on.name",
+"new": "on.name",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b xxl: no start and end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (method.parameterList.parametersCount > 0) return null\n        for (other in",
+"new": "if (method.parameterList.parametersCount >= 0) return null\n        for (other in",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b xxl: start with parameters",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (method.parameterList.parametersCount > 0) return null\n        for (other in",
+"new": "for (other in",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b xxl: no end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "listOf(\"init\", \"destroy\").firstOrNull",
+"new": "listOf(\"init\").firstOrNull",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b xxl: no class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "CalledThrough(XXL_HANDLER, \"execute\", 0, EntryPointKind.SCHEDULED) { cls, _ -> \"XXL-Job $cls\" },\n",
+"new": "",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b rocket: overloads too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "if (isOverload(method, cls, through.first)) return null\n        return entered(",
+"new": "return entered(",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b rocket: no answers",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "        \"org.apache.rocketmq.spring.core.RocketMQReplyListener\" to \"onMessage\",\n",
+"new": "",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b rocket: no version 5",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "        \"org.apache.rocketmq.client.core.RocketMQListener\" to \"consume\",\n",
+"new": "",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b rocket: topic of version 5",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": ", \"org.apache.rocketmq.client.annotation.RocketMQMessageListener\")",
+"new": ")",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b rocket: no topic, none",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "?: EntryPoint(EntryPointKind.ROCKETMQ, \"RocketMQ listener (${cls.name})\", alsoCalled = true)",
+"new": "?: null",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b guava: no type",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "method.parameterList.parameters.firstOrNull()?.type?.presentableText ?: \"listener\"}\", alsoCalled",
+"new": "\"listener\"}\", alsoCalled",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b aspect: pointcut not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "(told(advice, \"pointcut\") + told(advice, \"value\"))",
+"new": "told(advice, \"value\")",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b aspect: value not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "(told(advice, \"pointcut\") + told(advice, \"value\"))",
+"new": "told(advice, \"pointcut\")",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b aspect: no after returning",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": ", \"AfterReturning\" to \"After returning from\"",
+"new": "",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b pointcut: one deep",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Pointcuts.kt",
+"old": "repeat(MAX_DEPTH) {",
+"new": "repeat(1) {",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b pointcut: bean is a name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Pointcuts.kt",
+"old": "setOf(\"args\", \"bean\", ",
+"new": "setOf(\"args\", ",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b pointcut: of another class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Pointcuts.kt",
+"old": "takeIf { '.' !in name }",
+"new": "takeIf { true }",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b pointcut: parameter is no type",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Pointcuts.kt",
+"old": "\"@${(type ?: name).substringAfterLast('.')}\"",
+"new": "\"@${name.substringAfterLast('.')}\"",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b pointcut: packages stay",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Pointcuts.kt",
+"old": ".replace(PACKAGE, \"\")",
+"new": "",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b pointcut: spaces stay",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Pointcuts.kt",
+"old": ".replace(SPACE, \" \")",
+"new": "",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b pointcut: as long as it is",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Pointcuts.kt",
+"old": "if (said.length > LONGEST) said.take(LONGEST).trimEnd() + \"…\" else said",
+"new": "said",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b list: only mappings and events",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": "((annotation.owner as? PsiModifierList)?.parent as? PsiClass)?.takeIf { it.isAnnotationType }?.name",
+"new": "((annotation.owner as? PsiModifierList)?.parent as? PsiClass)?.takeIf { it.isAnnotationType && name in EntryPointDetector.carriedAnnotations }?.name",
+"test": [
+"MoreEntryPointsTest",
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "8b list: no libraries",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ProjectEntryPoints.kt",
+"old": "if (!first || name in EntryPointDetector.carriedAnnotations) everywhere else main",
+"new": "main",
+"test": [
+"MoreEntryPointsTest",
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "8b list: no tools",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": " + postConstructs + aiTools.map { it.first })",
+"new": " + postConstructs)",
+"test": [
+"MoreEntryPointsTest",
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "8b list: no aspects",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "        advices.map { it.first } + (listOf",
+"new": "        (listOf",
+"test": [
+"MoreEntryPointsTest",
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "8b list: no operations",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": " + actuatorVerbs.map { it.first } +\n",
+"new": " +\n",
+"test": [
+"MoreEntryPointsTest",
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "8b list: no guava",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "BEAN, GUAVA_SUBSCRIBE, XXL_JOB)",
+"new": "BEAN, XXL_JOB)",
+"test": [
+"MoreEntryPointsTest",
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "8b list: no xxl",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "BEAN, GUAVA_SUBSCRIBE, XXL_JOB)",
+"new": "BEAN, GUAVA_SUBSCRIBE)",
+"test": [
+"MoreEntryPointsTest",
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "8b list: no rocket",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": " + rocketMq.map { it.first }\n",
+"new": "\n",
+"test": [
+"MoreEntryPointsTest",
+"ProjectEntryPointsTest"
+]
+},
+{
+"name": "8b aspects are work",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/EntryPointsTree.kt",
+"old": "EntryPointKind.BEAN, EntryPointKind.ASPECT)",
+"new": "EntryPointKind.BEAN)",
+"test": [
+"EntryPointsTreeTest",
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b messages: broker's own only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "EntryPointDetector.way(annotation, broker.listener)",
+"new": "annotation.takeIf { EntryPointDetector.isAnnotation(it, broker.listener) }?.let(::listOf)",
+"test": [
+"MoreEntryPointsTest",
+"MessageLinksTest"
+]
+},
+{
+"name": "8b messages: what it is told isn't read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "EntryPointDetector.said(on, *attributes)",
+"new": "EntryPointDetector.said(on.takeLast(1), *attributes)",
+"test": [
+"MoreEntryPointsTest",
+"MessageLinksTest"
+]
+},
+{
+"name": "8b messages: handler of its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "EntryPointDetector.way(it, broker.handler) != null",
+"new": "EntryPointDetector.annotation(it, broker.handler) != null",
+"test": [
+"MoreEntryPointsTest",
+"MessageLinksTest"
+]
+},
+{
+"name": "8b messages: tests too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "if (ProjectCode.isTest(annotation)) null else EntryPointDetector.way",
+"new": "if (false) null else EntryPointDetector.way",
+"test": [
+"MoreEntryPointsTest",
+"MessageLinksTest"
+]
+},
+{
+"name": "8b mark: none in the walk",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "if (paths.isEmpty()) marks(tops) else emptyMap())",
+"new": "emptyMap())",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b mark: none in the ways",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "marks = graph.marks(dynamic)",
+"new": "marks = emptyMap()",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b mark: libraries' too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": ".filter { typeOf(it)?.let(ProjectCode::isSource) == true }.mapNotNull { it.nameReferenceElement",
+"new": ".mapNotNull { it.nameReferenceElement",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "8b mark: not above",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EntryPointDetector.kt",
+"old": "(sequenceOf(method) + overridden(method)).flatMap { it.modifierList.annotations",
+"new": "sequenceOf(method).flatMap { it.modifierList.annotations",
+"test": [
+"MoreEntryPointsTest"
+]
+}
+]
