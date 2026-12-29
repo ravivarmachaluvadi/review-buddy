@@ -37,6 +37,7 @@ class CallSequenceTest : LightJavaCodeInsightFixtureTestCase() {
                 indent + event.method.display + (if (event.recursive) " (recursive)" else "") + (if (event.method.outsideProject) " [outside]" else "") +
                     (if (event.setup) " (setup)" else "") + (if (event.remote) " (RPC)" else ""),
             ) + text(event.inner, "$indent  ")
+            is SeqSend -> listOf(indent + "sends to ${event.send.message.text}")
             is SeqBlock -> event.branches.flatMapIndexed { i, branch ->
                 val head = if (i == 0) "${event.kind.name.lowercase()} ${branch.label}" else "else ${branch.label}"
                 listOf(indent + head.trimEnd()) + text(branch.events, "$indent  ")
@@ -45,6 +46,30 @@ class CallSequenceTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     private fun lines(name: String, depth: Int = CallSequenceBuilder.DEFAULT_DEPTH) = text(walk(name, depth).events)
+
+    /** What is held as `Listener<Master>` runs no `Listener<Worker>` (phase 7e): drawn as the one call it is. */
+    fun testACallRunsOnlyTheImplementationsOfItsType() {
+        add("shop/Master.java", "package shop; public class Master {}")
+        add("shop/Worker.java", "package shop; public class Worker {}")
+        add("shop/Listener.java", "package shop; public interface Listener<S> { void added(S s); }")
+        add("shop/Masters.java", "package shop; public class Masters implements Listener<Master> { public void added(Master m) {} }")
+        add("shop/Workers.java", "package shop; public class Workers implements Listener<Worker> { public void added(Worker w) {} }")
+        add(
+            "shop/Registry.java",
+            """
+            package shop;
+            import java.util.List;
+            public class Registry {
+                private List<Listener<Master>> masters;
+                private Listener<?> any;
+                public void changed(Master m) { masters.forEach(it -> it.added(m)); }
+                public void all() { any.added(null); }
+            }
+            """,
+        )
+        assertEquals(listOf("Masters.added"), lines("Registry.changed"))
+        assertEquals(listOf("alt one of these runs: Masters", "  Masters.added", "else Workers", "  Workers.added", "end"), lines("Registry.all"))
+    }
 
     /** Arguments run before the call that takes them, and a qualifier before both: `format(load(id).total(), header())`. */
     fun testCallsAreListedInTheOrderTheyRun() {
