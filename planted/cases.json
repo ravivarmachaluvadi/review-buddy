@@ -1,0 +1,66 @@
+[
+{
+"name": "hertzbeat-4668",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-a"
+},
+{
+"name": "streampark-4475",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-a"
+},
+{
+"name": "hawkbit-2833",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-a"
+},
+{
+"name": "halo-7822",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-a"
+},
+{
+"name": "kafka-24501",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-a"
+},
+{
+"name": "metersphere-35724",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-a"
+},
+{
+"name": "broadleaf-3085",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-a"
+},
+{
+"name": "jeecg-6036",
+"sections": "flows,entries,seq,ways,tests,counts,wide",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "join-a"
+}
+]
