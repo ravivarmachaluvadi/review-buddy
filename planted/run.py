@@ -29,7 +29,8 @@ def once(test, stop):
         return 'NO END', 0, []
     files = list(results.glob('TEST-*.xml'))
     if not files:
-        print('   ', *[l[:300] for l in p.stdout.splitlines() if re.search(r'^e: |FAILED|went wrong|No tests found|error:', l)][:4], sep='\n    ')
+        lines = p.stdout.splitlines(); at = next((i for i, l in enumerate(lines) if 'went wrong' in l), len(lines))
+        print('   ', *[l[:300] for l in [*(l for l in lines if re.search(r'^e: |FAILED', l)), *lines[at:at + 8]]][:14], sep='\n    ')
         return 'NO COMPILE' if re.search(r'compile\w*Kotlin FAILED|compile\w*Java FAILED', p.stdout) else 'NO RESULT', 0, []
     ran, failed = 0, []
     for f in files:
@@ -71,10 +72,12 @@ def main():
         with open(out, 'a', encoding='utf8') as h: h.write(json.dumps(row, ensure_ascii=False) + '\n')
         print(f"{time.time() - began:6.0f} s  {row['result']:<10} {row['name']}  | {row['tests']} tests, {row['seconds']} s | {row['failed']} | {row['error']}")
     def control(when):
+        green = True
         for c in classes:
             s = time.time(); r = judged(c, False)
-            note(name=f'no bug, {when}: {c}', test=c, result='GREEN' if r[0] == 'MISSED' else 'RED ' + r[0], tests=r[1], failed=r[2], error=r[3], seconds=round(time.time() - s))
-    control('before')
+            note(name=f'no bug, {when}: {c}', test=c, result='GREEN' if r[0] == 'MISSED' else 'RED ' + r[0], tests=r[1], failed=r[2], error=r[3], seconds=round(time.time() - s)); green &= r[0] == 'MISSED'
+        return green
+    if not control('before'): sys.exit('Not every test class is green without a bug: nothing tried')
     for b in mine:
         f = root / b['file']; text = f.read_bytes(); s = time.time(); t = text.decode('utf8')
         if t.count(b['old']) != 1: r = (f'TEXT {t.count(b["old"])}x', 0, '', '')
@@ -83,7 +86,7 @@ def main():
             try: r = judged(b['test'], True)
             finally: f.write_bytes(text)
         note(name=b['name'], test=b['test'], result=r[0], tests=r[1], failed=r[2], error=r[3], seconds=round(time.time() - s))
-    control('after')
+    if not control('after'): sys.exit('Not every test class was green again after the bugs')
 
 
 main()
