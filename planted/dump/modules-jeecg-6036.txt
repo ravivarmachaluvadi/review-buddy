@@ -1,0 +1,19 @@
+jeecg-boot-base-core	jeecg-boot-base-core	
+jeecg-module-demo	jeecg-module-demo	jeecg-boot-base-core:C
+jeecg-module-system/jeecg-system-api/jeecg-system-cloud-api	jeecg-system-cloud-api	jeecg-boot-base-core:C
+jeecg-module-system/jeecg-system-api/jeecg-system-local-api	jeecg-system-local-api	jeecg-boot-base-core:C
+jeecg-module-system/jeecg-system-biz	jeecg-system-biz	jeecg-module-system/jeecg-system-api/jeecg-system-local-api:C,jeecg-boot-base-core:C
+jeecg-module-system/jeecg-system-start	jeecg-system-start	jeecg-module-system/jeecg-system-biz:C,jeecg-module-demo:C,jeecg-module-system/jeecg-system-api/jeecg-system-local-api:C,jeecg-boot-base-core:C
+jeecg-server-cloud/jeecg-cloud-gateway	jeecg-cloud-gateway	
+jeecg-server-cloud/jeecg-cloud-nacos	jeecg-cloud-nacos	
+jeecg-server-cloud/jeecg-demo-cloud-start	jeecg-demo-cloud-start	jeecg-module-system/jeecg-system-api/jeecg-system-cloud-api:C,jeecg-module-demo:C,jeecg-boot-base-core:C
+jeecg-server-cloud/jeecg-system-cloud-start	jeecg-system-cloud-start	jeecg-module-system/jeecg-system-biz:C,jeecg-module-system/jeecg-system-api/jeecg-system-local-api:C,jeecg-boot-base-core:C
+jeecg-server-cloud/jeecg-visual/jeecg-cloud-monitor	jeecg-cloud-monitor	
+jeecg-server-cloud/jeecg-visual/jeecg-cloud-sentinel	jeecg-cloud-sentinel	
+jeecg-server-cloud/jeecg-visual/jeecg-cloud-test/jeecg-cloud-test-more	jeecg-cloud-test-more	jeecg-boot-base-core:C
+jeecg-server-cloud/jeecg-visual/jeecg-cloud-test/jeecg-cloud-test-rabbitmq	jeecg-cloud-test-rabbitmq	jeecg-boot-base-core:C
+jeecg-server-cloud/jeecg-visual/jeecg-cloud-test/jeecg-cloud-test-seata/jeecg-cloud-test-seata-account	jeecg-cloud-test-seata-account	jeecg-boot-base-core:C
+jeecg-server-cloud/jeecg-visual/jeecg-cloud-test/jeecg-cloud-test-seata/jeecg-cloud-test-seata-order	jeecg-cloud-test-seata-order	jeecg-boot-base-core:C
+jeecg-server-cloud/jeecg-visual/jeecg-cloud-test/jeecg-cloud-test-seata/jeecg-cloud-test-seata-product	jeecg-cloud-test-seata-product	jeecg-boot-base-core:C
+jeecg-server-cloud/jeecg-visual/jeecg-cloud-test/jeecg-cloud-test-shardingsphere	jeecg-cloud-test-shardingsphere	jeecg-boot-base-core:C
+jeecg-server-cloud/jeecg-visual/jeecg-cloud-xxljob	jeecg-cloud-xxljob	

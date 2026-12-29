@@ -1,0 +1,18 @@
+[
+{
+"name": "syncope-1360",
+"sections": "flows,entries,tests,seq,wide",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "final10"
+},
+{
+"name": "syncope-1360",
+"sections": "ways",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "final10"
+}
+]
