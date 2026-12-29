@@ -1,0 +1,66 @@
+[
+ {
+  "name": "broadleaf-3085",
+  "sections": "entries",
+  "os": "ubuntu-latest",
+  "template": "Tx12.kt.txt",
+  "heap": "3g",
+  "folder": "tx-12"
+ },
+ {
+  "name": "hawkbit-2833",
+  "sections": "entries",
+  "os": "ubuntu-latest",
+  "template": "Tx12.kt.txt",
+  "heap": "3g",
+  "folder": "tx-12"
+ },
+ {
+  "name": "hertzbeat-4668",
+  "sections": "entries",
+  "os": "ubuntu-latest",
+  "template": "Tx12.kt.txt",
+  "heap": "3g",
+  "folder": "tx-12"
+ },
+ {
+  "name": "jeecg-6036",
+  "sections": "entries",
+  "os": "ubuntu-latest",
+  "template": "Tx12.kt.txt",
+  "heap": "3g",
+  "folder": "tx-12"
+ },
+ {
+  "name": "metersphere-35724",
+  "sections": "entries",
+  "os": "ubuntu-latest",
+  "template": "Tx12.kt.txt",
+  "heap": "3g",
+  "folder": "tx-12"
+ },
+ {
+  "name": "streampark-4475",
+  "sections": "entries",
+  "os": "ubuntu-latest",
+  "template": "Tx12.kt.txt",
+  "heap": "3g",
+  "folder": "tx-12"
+ },
+ {
+  "name": "syncope-1360",
+  "sections": "entries",
+  "os": "ubuntu-latest",
+  "template": "Tx12.kt.txt",
+  "heap": "4g",
+  "folder": "tx-12"
+ },
+ {
+  "name": "fineract-7227",
+  "sections": "entries",
+  "os": "ubuntu-latest",
+  "template": "Tx12.kt.txt",
+  "heap": "4g",
+  "folder": "tx-12"
+ }
+]
