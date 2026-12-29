@@ -89,6 +89,15 @@ class EntryPointDetectorTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf(null), labels("shop/OtherController.java", otherImport, "create"))
     }
 
+    /** The library isn't there, and its interface stands on a parent class in another file, which IntelliJ hasn't opened (phase 7q). */
+    fun testALibrarysInterfaceOnAParentThatIsNotOpen() {
+        for ((name, import) in listOf("Named" to "import org.springframework.kafka.listener.MessageListener;", "Whole" to "import org.springframework.kafka.listener.*;")) {
+            myFixture.addFileToProject("shop/$name.java", "package shop;\n$import\npublic abstract class $name implements MessageListener<String, String> { }")
+            val code = "package shop;\npublic class ${name}Orders extends $name {\n    public void onMessage(Object message) { }\n}"
+            assertEquals(listOf("Kafka listener (${name}Orders)"), labels("shop/${name}Orders.java", code, "onMessage"))
+        }
+    }
+
     fun testASameNamedAnnotationFromAnotherPackageIsNotAnEntryPoint() {
         myFixture.addFileToProject("com/acme/Scheduled.java", "package com.acme; public @interface Scheduled { String cron() default \"\"; }")
         myFixture.addFileToProject("com/acme/PostMapping.java", "package com.acme; public @interface PostMapping { String[] value() default {}; }")
@@ -474,10 +483,16 @@ class EntryPointDetectorTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("PURGE /cache"), labels("shop/CacheResource.java", code, "purge"))
     }
 
+    /** Syncope's `@Path("{key}") void setKey(String key)` of a plain class: without a verb it has to return what answers, and it returns nothing (phase 7o). */
+    fun testAPathWithoutAVerbOnAMethodThatReturnsNothing() {
+        val code = "package shop; import jakarta.ws.rs.*; public class RoleTO { @Path(\"{key}\") public void setKey(String key) {} @DELETE @Path(\"{key}\") public void delete() {} @Path(\"notes\") public RoleTO notes() { return this; } }"
+        assertEquals(listOf(null, "DELETE /{key}", "ANY /notes"), labels("shop/RoleTO.java", code, "setKey", "delete", "notes"))
+    }
+
     /** Such a verb would be drawn as HTML in the Diagram tab's list of flows; no HTTP verb has these signs. */
     fun testAJaxRsVerbThatIsNoVerbIsLeftOut() {
         myFixture.addFileToProject("shop/ODD.java", "package shop; @jakarta.ws.rs.HttpMethod(\"<html><img src='http://evil.example/x'>\") public @interface ODD {}")
-        val code = "package shop; import jakarta.ws.rs.Path; @Path(\"/cache\") public class CacheResource { @ODD public void purge() {} }"
+        val code = "package shop; import jakarta.ws.rs.Path; @Path(\"/cache\") public class CacheResource { @ODD public Object purge() { return null; } }"
         assertEquals(listOf("ANY /cache"), labels("shop/CacheResource.java", code.replace("@ODD", "@ODD @Path(\"\")"), "purge"))
     }
 
