@@ -37,19 +37,34 @@ internal class WrappingTreeRenderer(private val describe: (Any?) -> TreeRowText?
         override fun customizeCellRenderer(tree: JTree, value: Any?, selected: Boolean, expanded: Boolean, leaf: Boolean, row: Int, hasFocus: Boolean) {
             pieces.forEach { append(it.text, it.style) }
         }
+
+        /** As tall as its text: IntelliJ's least height is for a whole row, and would set the lines of a small font apart. */
+        override fun getMinHeight(): Int = 0
+
+        /** The width this line needs to show [pieces]: its own answer, as it can differ from what the font says of each piece. */
+        fun widthOf(pieces: List<TextPiece>): Int {
+            clear()
+            pieces.forEach { append(it.text, it.style) }
+            return preferredSize.width
+        }
     }
 
     private val lines = ArrayList<Line>()
+
+    /** Never shown: [TextWrap] tries out on it what fits in a line. */
+    private val ruler = Line().also { it.isVisible = false }
     private var icon: Icon? = null
 
     init {
         isOpaque = false
+        add(ruler)
     }
 
     override fun getTreeCellRendererComponent(tree: JTree, value: Any?, selected: Boolean, expanded: Boolean, leaf: Boolean, row: Int, hasFocus: Boolean): Component {
         val shown = describe(value) ?: TreeRowText(null, listOf(TextPiece("")))
         icon = shown.icon
-        val wrapped = TextWrap.lines(shown.pieces, room(tree, value)) { tree.getFontMetrics(tree.font.deriveFont(it.style.fontStyle)).stringWidth(it.text) }
+        font = tree.font // the lines take theirs from this panel, which has the look and feel's own: not always the tree's
+        val wrapped = TextWrap.lines(shown.pieces, room(tree, value, row), ruler::widthOf)
         while (lines.size < wrapped.size) lines += Line().also(::add)
         lines.forEachIndexed { i, line ->
             line.isVisible = i < wrapped.size
@@ -63,12 +78,18 @@ internal class WrappingTreeRenderer(private val describe: (Any?) -> TreeRowText?
     }
 
     /** The width the text of [value]'s row has, between its icon and the right edge; no limit before the tree has a width. */
-    private fun room(tree: JTree, value: Any?): Int {
+    private fun room(tree: JTree, value: Any?, row: Int): Int {
         val width = (tree.parent as? JViewport)?.width ?: tree.width
         if (width <= 0) return Int.MAX_VALUE
-        val ui = tree.ui as? BasicTreeUI
-        val indent = ((value as? DefaultMutableTreeNode)?.level ?: 1) * ((ui?.leftChildIndent ?: 0) + (ui?.rightChildIndent ?: 0))
-        return max(width - tree.insets.left - tree.insets.right - indent - textX() - JBUI.scale(END), JBUI.scale(LEAST))
+        return max(width - tree.insets.left - tree.insets.right - indent(tree, value, row) - textX() - JBUI.scale(END), JBUI.scale(LEAST))
+    }
+
+    /** Where the tree starts [value]'s row: asked of the tree, as a wide expand arrow moves the rows further in than its indents say. */
+    private fun indent(tree: JTree, value: Any?, row: Int): Int {
+        val ui = tree.ui as? BasicTreeUI ?: return 0
+        val level = (value as? DefaultMutableTreeNode)?.level ?: 1
+        val asked = if (tree.getPathForRow(row)?.lastPathComponent === value) runCatching { ROW_X?.invoke(ui, row, level) as? Int }.getOrNull() else null
+        return asked ?: (level * (ui.leftChildIndent + ui.rightChildIndent))
     }
 
     private fun textX(): Int = JBUI.scale(PAD) + (icon?.let { it.iconWidth + JBUI.scale(GAP) } ?: 0)
@@ -111,6 +132,9 @@ internal class WrappingTreeRenderer(private val describe: (Any?) -> TreeRowText?
 
         /** Narrower than this the text goes on to the right instead: a letter a line helps nobody. */
         private const val LEAST = 60
+
+        /** Swing's own question for a row's x, which IntelliJ's tree answers its own way. TreeUtil.getNodeRowX asks it too, but is experimental. */
+        private val ROW_X = runCatching { BasicTreeUI::class.java.getDeclaredMethod("getRowX", Int::class.java, Int::class.java).apply { isAccessible = true } }.getOrNull()
 
         /** Lets [tree] draw its rows with [describe], each as tall as it needs, measured again whenever its width changes. */
         fun install(tree: JTree, viewport: JViewport, describe: (Any?) -> TreeRowText?) {
