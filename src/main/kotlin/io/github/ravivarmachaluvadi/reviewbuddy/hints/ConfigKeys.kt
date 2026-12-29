@@ -1,8 +1,12 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.hints
 
+import java.io.StringReader
+import java.util.Properties
+
 /**
  * The keys a Spring config file sets, each with the 0-based line it first appears on, e.g. `discount.max-percent` → 6.
- * Only keys matter here, not values, so this is a small line reader rather than a full YAML parser (no new library):
+ * Mostly the keys matter, so this is a small line reader rather than a full YAML parser (no new library). The values are
+ * read only to find the names of topics and queues (phase 7c), and never leave the project:
  *
  * - YAML: nested keys joined with dots; a key holding a list or a block of text (`|`, `>`) is one key, and whatever is
  *   inside it is skipped; several documents (`---`) give the keys of all of them. Since phase 4h-3, as Spring (SnakeYAML)
@@ -14,10 +18,33 @@ package io.github.ravivarmachaluvadi.reviewbuddy.hints
  */
 object ConfigKeys {
 
-    /** `key:` or `key: value`; the key may be quoted. A `:` inside a value (`url: jdbc:x`) is part of the value. */
-    internal val yamlKey = Regex("""("[^"]*"|'[^']*'|[^\s#'"][^:#]*?)\s*:(?:\s+(.*))?""")
+    /** `key:` or `key: value`; the key may be quoted, else spaces can follow it. A `:` inside a value (`url: jdbc:x`) is part of the value. */
+    internal val yamlKey = Regex("""("[^"]*"|'[^']*'|[^\s#'"][^:#]*+)\s*:(?:\s+(.*))?""")
 
     fun yaml(text: String): Map<String, Int> = YamlKeys(text.lines()).read()
+
+    /**
+     * Every value each key has, over all documents of the file; null for one that isn't a single value on one line (a list, a
+     * block of text, nothing).
+     */
+    fun yamlValues(text: String): Map<String, Set<String?>> = YamlKeys(text.lines()).also { it.read() }.values
+
+    /** The same for a properties file, read as Java reads it. */
+    fun propertyValues(text: String): Map<String, Set<String?>> {
+        val found = LinkedHashMap<String, LinkedHashSet<String?>>()
+        val reader = object : Properties() {
+            override fun put(key: Any?, value: Any?): Any? {
+                found.getOrPut(key.toString()) { LinkedHashSet() } += value?.toString()
+                return null
+            }
+        }
+        try {
+            reader.load(StringReader(text))
+        } catch (_: IllegalArgumentException) {
+            // A broken \uXXXX: what was read before it counts
+        }
+        return found
+    }
 
     fun properties(text: String): Map<String, Int> {
         val keys = LinkedHashMap<String, Int>()
