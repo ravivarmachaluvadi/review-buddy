@@ -1,4 +1,0 @@
-<!-- Loaded when the JCEF plugin is there (2026.2 and later): nothing to register, the dependency only lets Review Buddy
-     see JCEF's classes. See plugin.xml. -->
-<idea-plugin>
-</idea-plugin>

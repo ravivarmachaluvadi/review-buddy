@@ -1,0 +1,3104 @@
+<!doctype html>
+<!-- data-rcv-mounted="true": a Chrome extension on the laptop ("Raw Code Highlight") shows any page opened from
+     disk as plain text unless this is set; the page is opened from disk for offline use. Harmless everywhere else. -->
+<html lang="en" data-rcv-mounted="true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flow Lens</title>
+<meta name="description" content="Paste a Mermaid flowchart or sequence diagram: every arrow numbered, fitted to the screen. Click a box to trace its paths, or walk a sequence message by message.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#E9ECF1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14171C" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2215%22 fill=%22#E0562B%22/%3E%3Cpath d=%22M40 40l12.5 12.5%22 stroke=%22#FFFFFF%22 stroke-width=%228.5%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%2218.5%22 fill=%22#FFFFFF%22/%3E%3Cpath d=%22M28 24.5L21.5 33%22 stroke=%22#1C2129%22 stroke-width=%223.2%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M28 24.5L34.5 33%22 stroke=%22#E0562B%22 stroke-width=%223.2%22 stroke-linecap=%22round%22/%3E%3Crect x=%2223%22 y=%2216.5%22 width=%2210%22 height=%228%22 rx=%222.2%22 fill=%22#1C2129%22/%3E%3Ccircle cx=%2221%22 cy=%2235.5%22 r=%224%22 fill=%22#1C2129%22/%3E%3Ccircle cx=%2235%22 cy=%2235.5%22 r=%224%22 fill=%22#E0562B%22/%3E%3C/svg%3E">
+<script>/* the light/dark choice for this page on this device, applied before first paint. Inside Review Buddy (an IntelliJ
+   plugin, ?embed=1) the IDE's theme comes in the address instead (&theme=dark) and nothing of this device's is used */
+try{if(/[?&]embed=1(?:&|$)/.test(location.search)){document.documentElement.setAttribute('data-embed','');var ideTheme=/[?&]theme=(light|dark)(?:&|$)/.exec(location.search);if(ideTheme)document.documentElement.setAttribute('data-theme',ideTheme[1]);}else{var pageTheme=JSON.parse(localStorage.getItem('flowlens.theme'));if(pageTheme==='light'||pageTheme==='dark')document.documentElement.setAttribute('data-theme',pageTheme);}}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#E9ECF1;--surface:#FFFFFF;--surface-2:#F2F4F7;--line:#D4D9E1;--text:#1C2129;--muted:#5D6875;--accent:#E0562B;--stage:#F6F7F9;--dot:#D5DAE2;--danger:#B4352A;--start:#1E9E5A;--decision:#D18A00;--end:#D14343;--up:#2A78D6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171C;--surface:#1C2027;--surface-2:#242932;--line:#323945;--text:#E8EAEE;--muted:#9AA4B1;--accent:#FF7A4D;--stage:#16191F;--dot:#2A303A;--danger:#FF7B6E;--start:#3CC07A;--decision:#F0A800;--end:#F06A6A;--up:#5EA4F2;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171C;--surface:#1C2027;--surface-2:#242932;--line:#323945;--text:#E8EAEE;--muted:#9AA4B1;--accent:#FF7A4D;--stage:#16191F;--dot:#2A303A;--danger:#FF7B6E;--start:#3CC07A;--decision:#F0A800;--end:#F06A6A;--up:#5EA4F2;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{height:100%}
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button,select,input,textarea{font:inherit;color:inherit}
+#app{flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* top bar */
+.bar{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;margin-right:4px;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:19px;letter-spacing:-.02em;white-space:nowrap}
+.brand svg{width:28px;height:28px;flex:none;border-radius:7px}
+.btn,.sel{height:32px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:13px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
+.sel{padding:0 6px}
+.btn:hover,.sel:hover{border-color:var(--accent)}
+.btn svg{width:16px;height:16px;flex:none}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.icon{width:32px;padding:0;justify-content:center}
+#sampleSel{max-width:150px}
+.grow{flex:1}
+.menu{flex:none}
+.menu>summary{list-style:none}
+.menu>summary::-webkit-details-marker{display:none}
+.menu>summary .caret{width:14px;height:14px;margin-left:-2px;transition:transform .15s}
+.menu[open]>summary{border-color:var(--accent)}
+.menu[open]>summary .caret{transform:rotate(180deg)}
+.pop{position:fixed;z-index:30;display:flex;flex-direction:column;gap:9px;width:270px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.16)}
+.pop .row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
+.pop .row .sel{width:170px}
+.pop hr{width:100%;border:0;border-top:1px solid var(--line);margin:2px 0}
+#liveLookBtn{width:100%;justify-content:center}
+#curveNote{margin:-4px 0 0;font-size:11.5px;line-height:1.4;color:var(--muted)}
+.chk{display:flex;align-items:center;gap:9px;font-size:13px;cursor:pointer;user-select:none}
+.chk input{width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}
+
+/* body: text on the left, the drawing in the middle, the paths on the right */
+.main{flex:1;min-height:0;display:flex;position:relative}
+#editor{flex:0 0 clamp(260px,30vw,480px);display:flex;flex-direction:column;min-height:0;background:var(--surface);border-right:1px solid var(--line)}
+.main[data-editor="off"] #editor{display:none}
+.edhead{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);min-height:38px}
+.edhead b{color:var(--text);font-weight:600}
+.edhead .sel{height:28px;max-width:100%;min-width:0;flex:1}
+/* the list of diagrams from a folder, several files, or one file with several */
+#lib{flex:0 1 auto;max-height:46%;min-height:0;display:flex;flex-direction:column;border-bottom:1px solid var(--line);background:var(--surface-2)}
+.libhead{display:flex;align-items:center;gap:2px;padding:6px 6px 6px 12px}
+#libTitle{flex:1;min-width:0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.libhead .btn{width:28px;height:28px;padding:0;justify-content:center;border-color:transparent;background:transparent}
+.libhead .btn:hover:not(:disabled){border-color:var(--line);background:var(--surface)}
+.libhead .btn:disabled{opacity:.3;cursor:default}
+#libSearch{flex:none;margin:0 8px 6px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;min-width:0}
+#libList{list-style:none;margin:0;padding:0 6px 8px;overflow:auto;min-height:0}
+.lf-name{padding:7px 6px 2px;font:600 11px/1.4 "IBM Plex Mono",ui-monospace,monospace;color:var(--muted);overflow-wrap:anywhere}
+.ld{width:100%;display:block;text-align:left;padding:5px 8px;border:1px solid transparent;border-radius:8px;background:transparent;cursor:pointer;line-height:1.35}
+.ld:hover{border-color:var(--line);background:var(--surface)}
+.ld[aria-current="true"]{border-color:var(--accent);background:var(--surface);box-shadow:inset 3px 0 0 var(--accent)}
+.ld .ln{display:block;font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.ld .lx{display:block;font:11px/1.5 "IBM Plex Mono",ui-monospace,monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#libNone{margin:2px 14px 10px;font-size:12px;color:var(--muted)}
+#libAt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Live: the diagram shown comes from a file that is being watched */
+#live{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);font-size:11px;font-weight:600;color:var(--muted);cursor:default}
+#live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--start)}
+#live[data-state="on"]::before{animation:fl-beat 2s ease-in-out infinite}
+#live[data-state="held"]{border-color:var(--decision);color:var(--text);cursor:pointer}
+#live[data-state="held"]::before{background:var(--decision)}
+#live[data-state="gone"]::before{background:var(--end)}
+@keyframes fl-beat{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){#live[data-state="on"]::before{animation:none}}
+#reopenName{display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+/* Find: a box by its text, or an arrow by its number */
+#find{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:5;width:min(380px,calc(100% - 24px));padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.18);cursor:default}
+#findInput{width:100%;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:14px}
+#findList{list-style:none;margin:6px 0 0;padding:0;max-height:min(320px,50vh);overflow:auto}
+#findList:empty{display:none}
+.fo{display:flex;align-items:baseline;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:13px}
+.fo[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.fo .fk{flex:none;min-width:48px;font-size:11px;font-weight:600;color:var(--muted)}
+.fo .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fo .fi{flex:none;max-width:35%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px "IBM Plex Mono",ui-monospace,monospace;color:var(--muted)}
+#findNone{margin:8px 4px 2px;font-size:13px;color:var(--muted)}
+#src{flex:1;min-height:0;width:100%;resize:none;border:0;outline:0;padding:12px 14px;background:transparent;font:13px/1.6 "IBM Plex Mono",ui-monospace,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}
+#src:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
+#err{margin:0;padding:10px 14px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--danger) 9%,var(--surface));color:var(--danger);font:12px/1.5 "IBM Plex Mono",ui-monospace,monospace;white-space:pre-wrap;max-height:32%;overflow:auto}
+.edfoot{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;padding:7px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--surface-2)}
+
+#viewer{flex:1;min-width:0;display:flex;position:relative;background:var(--stage)}
+#stage{flex:1;min-width:0;position:relative;overflow:hidden;touch-action:none;cursor:grab;outline-offset:-3px;background-color:var(--stage);background-image:radial-gradient(var(--dot) 1.1px,transparent 1.3px);background-size:22px 22px}
+#stage.panning{cursor:grabbing}
+#stage{-webkit-user-select:none;user-select:none}   /* Shift+click picks an arrow: it must not select label text */
+#find{-webkit-user-select:text;user-select:text}
+#stage>svg{position:absolute;inset:0;display:block;width:100%;height:100%}
+.fl-staging{position:absolute;inset:0;visibility:hidden;pointer-events:none;overflow:hidden}
+#empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted);pointer-events:none}
+#empty b{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
+#note{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.08);pointer-events:none}
+#note.bad{border-color:var(--danger);color:var(--danger)}
+.zoombar{position:absolute;right:12px;bottom:12px;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.1)}
+.zoombar .btn{height:30px;border-color:transparent;background:transparent}
+.zoombar .btn:hover{border-color:var(--line)}
+.zoombar .btn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:transparent;color:var(--accent)}
+#zoomLbl{width:48px;height:26px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;text-align:center;font:12px "IBM Plex Mono",ui-monospace,monospace;color:var(--muted)}
+#zoomLbl:hover{border-color:var(--line)}
+#zoomLbl:focus{border-color:var(--accent);background:var(--surface-2);color:var(--text)}
+#viewer:fullscreen{background:var(--stage)}
+/* top middle of the drawing: showing only part of it, and walking a path */
+#stageTop{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 24px);pointer-events:none}
+#stageTop>*{pointer-events:auto}
+/* a sequence scrolled down: its participants' names stay at the top, each over its own line */
+#heads{position:absolute;left:0;right:0;top:0;height:26px;z-index:2;overflow:hidden;border-bottom:1px solid var(--line);background:var(--surface);pointer-events:none}
+#heads span{position:absolute;top:0;left:0;padding:0 2px;font-size:12px;font-weight:600;line-height:25px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage.heads #stageTop,#stage.heads #find{top:34px}
+.sbar{display:flex;align-items:center;gap:8px;max-width:100%;padding:4px 5px 4px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.12);font-size:13px;cursor:default}
+.sbar .k{flex:none;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
+#focusText,#walkText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#focusBar .btn{flex:none}
+#walkBar{padding-left:5px}
+#walkStep{flex:none;font-weight:600}
+#walkBar .btn{flex:none;width:28px;height:28px;padding:0;justify-content:center;border-color:transparent;background:transparent}
+#walkBar .btn:hover:not(:disabled){border-color:var(--line)}
+#walkBar .btn:disabled{opacity:.35;cursor:default}
+#walkBar svg{width:15px;height:15px}
+/* a map of the whole drawing, bottom left, while part of it is off screen */
+#minimap{position:absolute;left:12px;bottom:12px;z-index:3;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.1);cursor:crosshair;touch-action:none;line-height:0}
+#mmSvg{display:block;overflow:hidden}
+#mmSvg .mm-g{fill:none;stroke:var(--muted);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.5}
+#mmSvg .mm-e{fill:none;stroke:var(--muted);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.55}
+#mmSvg .mm-n{fill:var(--muted);opacity:.6}
+#mmSvg.dim .mm-n:not(.lit),#mmSvg.dim .mm-e:not(.lit){opacity:.16}
+#mmSvg .mm-n.lit{fill:var(--accent);opacity:1}
+#mmSvg .mm-e.lit{stroke:var(--accent);stroke-width:1.5;opacity:1}
+#mmSvg .mm-e.lit.up{stroke:var(--up)}
+#mmView{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke}
+
+/* the strip a folded pane leaves at the edge: click it to bring the pane back */
+.rail{flex:0 0 30px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0;border:0;background:var(--surface);color:var(--muted);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
+#edRail{border-right:1px solid var(--line)}
+#panelRail{border-left:1px solid var(--line)}
+.rail:hover{background:var(--surface-2);color:var(--text)}
+.rail:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.rail svg{width:16px;height:16px;flex:none}
+.rail span{writing-mode:vertical-rl;letter-spacing:.03em}
+.rail .rc{min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--accent);color:#FFFFFF;font-size:11px;line-height:20px;text-align:center}
+#editorHide{margin-left:auto;flex:none}
+#live:not([hidden])+#editorHide{margin-left:6px}
+
+/* the side panel */
+#panel{flex:0 0 340px;display:flex;flex-direction:column;min-height:0;background:var(--surface);border-left:1px solid var(--line)}
+.phead{display:flex;align-items:flex-start;gap:8px;padding:12px 14px 8px;border-bottom:1px solid var(--line)}
+.phead>div{flex:1;min-width:0}
+.kicker{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#selTitle{margin:2px 0 0;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere}
+#selSub{margin:2px 0 0;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.pbody{flex:1;min-height:0;overflow:auto;padding:10px 14px 16px}
+.stats{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 6px}
+.prow b{font-size:13px}
+.btn.small{height:26px;font-size:12px;padding:0 9px;border-radius:7px}
+.paths,.arrows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.paths>li:not(.ph){display:flex;gap:4px;align-items:stretch}
+.paths .fl-path{flex:1;min-width:0}
+.fl-copy,.fl-walk,.fl-drop{flex:none;width:30px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.fl-copy:hover:not(:disabled),.fl-walk:hover:not(:disabled),.fl-drop:hover{border-color:var(--accent);color:var(--text)}
+.fl-walk:disabled{opacity:.35;cursor:default}
+.fl-copy svg,.fl-walk svg,.fl-drop svg{width:15px;height:15px}
+.fl-copy.done,#copyPaths.done{border-color:var(--start);color:var(--start)}
+.pbtns{display:flex;gap:6px}
+#focusBtn{width:100%;justify-content:center;margin:0 0 10px}
+.fl-path{width:100%;text-align:left;display:block;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);cursor:pointer;font-size:13px;line-height:1.75}
+.fl-path:hover{border-color:var(--accent)}
+.fl-path[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.pn{display:block;font-size:11px;font-weight:600;color:var(--muted);line-height:1.4}
+.st{font-weight:600}
+.ar{margin:0 4px;color:var(--muted)}
+.an{display:inline-block;min-width:20px;height:18px;margin:0 4px;padding:0 5px;border-radius:9px;background:var(--text);color:var(--surface);font-size:11px;font-weight:700;line-height:18px;text-align:center;vertical-align:1px}
+.an::before{content:"→ "}
+.lp{color:var(--accent);font-weight:600;white-space:nowrap}
+#pathMore{margin:8px 0 0;font-size:12px;color:var(--muted)}
+.arrows button{width:100%;display:flex;align-items:baseline;gap:8px;text-align:left;padding:5px 8px;border:1px solid transparent;border-radius:8px;background:transparent;cursor:pointer;font-size:13px}
+.arrows button[aria-current="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.arrows small{display:block;color:var(--muted);font-size:11px}
+#seqBtns{display:flex;gap:6px;margin:0 0 12px}
+.arrows button:hover{border-color:var(--line);background:var(--surface-2)}
+.arrows .num.none{background:transparent;color:var(--muted)}
+.arrows .num{flex:none;min-width:24px;height:18px;padding:0 5px;border-radius:9px;background:var(--text);color:var(--surface);font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.arrows em{color:var(--muted);font-style:normal}
+.hint{margin:0 0 12px;font-size:13px;color:var(--muted)}
+/* Before / After / Both: which way to trace from the picked box or arrow */
+.seg{display:flex;gap:2px;margin:0 0 10px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.seg button{flex:1 1 auto;height:28px;padding:0 6px;border:0;border-radius:7px;background:transparent;font-size:13px;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.seg button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--accent)}
+#dirBefore::before{background:var(--up)}
+#dirBoth::before{background:linear-gradient(90deg,var(--up) 50%,var(--accent) 50%)}
+#dirJust::before{background:transparent;border:2px solid var(--accent)}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.ph{margin:10px 0 0;font-size:12px;font-weight:600;color:var(--muted)}
+.ph:first-child{margin-top:0}
+.fl-path.up:hover{border-color:var(--up)}
+.fl-path.up[aria-pressed="true"]{border-color:var(--up);box-shadow:inset 3px 0 0 var(--up);background:color-mix(in srgb,var(--up) 8%,var(--surface))}
+.fl-path.up .lp{color:var(--up)}
+.legend{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:4px;border:2px solid;display:inline-block}
+.legend .k-start{border-color:var(--start);background:color-mix(in srgb,var(--start) 22%,transparent)}
+.legend .k-decision{border-color:var(--decision);background:color-mix(in srgb,var(--decision) 22%,transparent);transform:rotate(45deg) scale(.8)}
+.legend .k-end{border-color:var(--end);background:color-mix(in srgb,var(--end) 22%,transparent);border-radius:50%}
+.legend .k-lit,.legend .k-up{border:0;height:3px;border-radius:2px;background:var(--accent)}
+.legend .k-up{background:var(--up)}
+
+#drop{position:fixed;inset:10px;z-index:50;display:grid;place-items:center;border:3px dashed var(--accent);border-radius:18px;background:color-mix(in srgb,var(--surface) 88%,transparent);font-size:18px;font-weight:600;pointer-events:none}
+
+@media (max-width:900px){
+  .bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  .bar .lbl{display:none}
+  .bar .btn:has(.lbl){width:32px;padding:0;justify-content:center}
+  .menu>summary.btn{width:auto;padding:0 8px}
+  #sampleSel{max-width:118px}
+  .bar #reopenName{display:none}
+  #editor{position:absolute;left:0;right:0;top:0;height:55%;z-index:6;border-right:0;border-bottom:1px solid var(--line);box-shadow:0 12px 28px rgba(0,0,0,.2)}
+  #viewer{flex-direction:column}
+  #panel{flex:0 0 auto;max-height:44%;border-left:0;border-top:1px solid var(--line)}
+  .zoombar{right:8px;bottom:8px}
+  .rail,#editorHide{display:none}   /* a phone has the Text and Steps buttons for this */
+}
+@media (max-width:600px){
+  #minimap{left:8px;bottom:56px}   /* above the zoom bar, which takes the bottom row */
+}
+/* inside Review Buddy: the diagram comes from the plugin, so no text, files, samples or page theme (the site's strip
+   leaves itself out when <html> has data-embed) */
+html[data-embed] #editor,html[data-embed] #edRail,html[data-embed] #editorBtn,html[data-embed] #sampleSel,html[data-embed] #openBtn,
+html[data-embed] #folderBtn,html[data-embed] #reopenBtn,html[data-embed] #pageThemeBtn,html[data-embed] #drop{display:none!important}
+@media (max-width:600px){
+  .brand{font-size:0;gap:0;margin-right:0}
+  #oneBtn,.zoombar .nlbl{display:none}
+}
+</style>
+<script src="../docs/vendor/mermaid@12.4.1/mermaid.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <div class="brand"><svg id="flLogo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#E0562B"/><path d="M40 40l12.5 12.5" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round"/><circle cx="28" cy="28" r="18.5" fill="#FFFFFF"/><path d="M28 24.5L21.5 33" stroke="#1C2129" stroke-width="3.2" stroke-linecap="round"/><path d="M28 24.5L34.5 33" stroke="#E0562B" stroke-width="3.2" stroke-linecap="round"/><rect x="23" y="16.5" width="10" height="8" rx="2.2" fill="#1C2129"/><circle cx="21" cy="35.5" r="4" fill="#1C2129"/><circle cx="35" cy="35.5" r="4" fill="#E0562B"/></svg>Flow Lens</div>
+    <button class="btn" id="editorBtn" type="button" aria-pressed="true" aria-controls="editor" title="Show or hide the Mermaid text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Text</button>
+    <select class="sel" id="sampleSel" aria-label="Load a sample diagram"><option value="">Samples…</option></select>
+    <button class="btn" id="openBtn" type="button" aria-label="Open a file" title="Open .md, .mmd or .txt files (or drop them on the page). A saved change to the file redraws by itself."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="2" fill="none"/></svg><span class="lbl">Open</span></button>
+    <input type="file" id="fileInput" accept=".md,.markdown,.mmd,.mermaid,.txt,text/markdown,text/plain" multiple hidden>
+    <button class="btn" id="folderBtn" type="button" aria-label="Open a folder" title="Open a folder: every mermaid diagram in its .md and .mmd files, in one list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h3.5l2 2H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 13h8M8 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="lbl">Folder</span></button>
+    <input type="file" id="folderInput" webkitdirectory multiple hidden>
+    <button class="btn" id="reopenBtn" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl" id="reopenName"></span></button>
+    <details class="menu" id="styleMenu">
+      <summary class="btn" aria-label="Style" title="Theme, layout, arrows, look, numbers, colours, animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-2 0-.6-.3-1-.6-1.4-.3-.4-.6-.8-.6-1.4 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-4-4-7.2-9-7.2z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="7.5" cy="11" r="1.4" fill="currentColor"/><circle cx="10" cy="7" r="1.4" fill="currentColor"/><circle cx="15" cy="7.5" r="1.4" fill="currentColor"/></svg><span class="lbl">Style</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <div class="pop" id="stylePop">
+        <button class="btn small" id="liveLookBtn" type="button" title="Theme Auto, layout ELK, look Neo and no role colours: what the Mermaid Live Editor shows">Live Editor look</button>
+        <label class="row">Theme <select class="sel" id="themeSel">
+          <option value="auto">Auto (follows the page)</option>
+          <option value="redux-color">Redux colour (Live Editor)</option><option value="redux">Redux</option><option value="neo">Neo</option>
+          <option value="default">Default (older Mermaid)</option><option value="neutral">Neutral</option><option value="forest">Forest</option><option value="base">Base</option>
+          <option value="redux-dark-color">Redux dark colour</option><option value="redux-dark">Redux dark</option><option value="neo-dark">Neo dark</option><option value="dark">Dark</option></select></label>
+        <label class="row">Layout <select class="sel" id="layoutSel">
+          <option value="elk">ELK (Live Editor)</option><option value="dagre">Dagre (older Mermaid)</option></select></label>
+        <label class="row">Arrows <select class="sel" id="curveSel">
+          <option value="basis">Curved</option><option value="linear">Straight</option><option value="stepBefore">Stepped</option></select></label>
+        <p id="curveNote" hidden>ELK draws its own right-angled arrows. Choose Dagre to pick a style.</p>
+        <label class="row">Look <select class="sel" id="lookSel">
+          <option value="neo">Neo (Live Editor)</option><option value="classic">Classic (older Mermaid)</option><option value="handDrawn">Hand-drawn</option></select></label>
+        <hr>
+        <label class="row">Number order <select class="sel" id="orderSel" title="How Flow Lens numbers the arrows of a diagram that has no numbers of its own">
+          <option value="text">As written in the text</option><option value="walk">Level by level</option></select></label>
+        <label class="chk"><input type="checkbox" id="rolesChk" checked>Colour boxes by role</label>
+        <label class="chk"><input type="checkbox" id="animChk" checked>Animate the traced flow</label>
+        <label class="chk"><input type="checkbox" id="readableChk" checked>Big drawings open at a readable size</label>
+      </div>
+    </details>
+    <span class="grow"></span>
+    <button class="btn" id="panelBtn" type="button" aria-pressed="false" aria-controls="panel" aria-label="Steps" title="Show or hide the side pane: every arrow by number, and the paths of what you trace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.6" fill="currentColor"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor"/><circle cx="4.5" cy="18" r="1.6" fill="currentColor"/></svg><span class="lbl">Steps</span></button>
+    <button class="btn" id="svgBtn" type="button" aria-label="Download SVG" title="Download the drawing as SVG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">SVG</span></button>
+    <button class="btn" id="pngBtn" type="button" aria-label="Download PNG" title="Download the drawing as PNG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">PNG</span></button>
+    <button class="btn icon" id="pageThemeBtn" type="button" aria-label="Switch light or dark" title="Light or dark page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+  </header>
+
+  <div class="main" id="main">
+    <aside id="editor" aria-label="Mermaid text">
+      <section id="lib" hidden aria-label="Diagrams in the opened files">
+        <div class="libhead">
+          <b id="libTitle"></b>
+          <button class="btn" id="libPrev" type="button" aria-label="Previous diagram" title="Previous diagram ( [ )"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="btn" id="libNext" type="button" aria-label="Next diagram" title="Next diagram ( ] )"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="btn" id="libClose" type="button" aria-label="Close the list" title="Close the list (the drawing stays)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+        </div>
+        <input id="libSearch" type="search" placeholder="Filter by heading, file or text" aria-label="Filter the diagrams" autocomplete="off" spellcheck="false">
+        <ol id="libList"></ol>
+        <p id="libNone" hidden>No diagram matches.</p>
+      </section>
+      <div class="edhead"><b>Mermaid</b><span id="libAt"></span><button id="live" type="button" hidden data-state="on">Live</button><button class="btn icon" id="editorHide" type="button" aria-label="Hide the text pane" title="Hide the text pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-6 6 6 6M18 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Mermaid text"></textarea>
+      <pre id="err" role="alert" hidden></pre>
+      <div class="edfoot"><span id="status">Nothing drawn yet</span><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> draws now · drop files or a folder here</span></div>
+    </aside>
+
+    <button class="rail" id="edRail" type="button" hidden aria-controls="editor" aria-label="Show the text pane" title="Show the text pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6-6 6M12 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Text</span></button>
+
+    <section id="viewer" aria-label="Diagram">
+      <div id="stage" tabindex="0" aria-label="Diagram. Click a box or an arrow to trace where it leads. Ctrl+click arrows to pick them one at a time. Drag to pan, wheel to zoom, F to fit.">
+        <div id="empty"><div><b>Paste a Mermaid flowchart or sequence diagram</b>in the text on the left, open a file or a folder, or pick a sample.</div></div>
+        <div id="note" hidden></div>
+        <div id="heads" hidden aria-hidden="true"></div>
+        <div id="stageTop">
+          <div class="sbar" id="focusBar" hidden><span class="k">Part</span><span id="focusText"></span><button class="btn small" id="focusBack" type="button" hidden title="Back to the part before (Esc)">Back</button><button class="btn small" id="focusAll" type="button" title="Draw the whole diagram again">Show everything</button></div>
+          <div class="sbar" id="walkBar" role="group" aria-label="Walk the path" hidden>
+            <button class="btn" id="walkPrev" type="button" aria-label="Step back" title="Step back (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <span id="walkStep"></span><span id="walkText" aria-live="polite"></span>
+            <button class="btn" id="walkNext" type="button" aria-label="Next step" title="Next step (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="btn" id="walkStop" type="button" aria-label="Stop walking" title="Stop walking (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+        <div id="minimap" hidden title="The whole drawing: click or drag to move the view (M hides it)"><svg id="mmSvg" aria-hidden="true"></svg></div>
+        <div id="find" hidden>
+          <input id="findInput" type="search" placeholder="Find a box, or an arrow by its number" aria-label="Find a box or an arrow" autocomplete="off" spellcheck="false" role="combobox" aria-controls="findList" aria-expanded="true">
+          <ul id="findList" role="listbox" aria-label="Matches"></ul>
+          <p id="findNone" hidden>No box or arrow matches.</p>
+        </div>
+        <div class="zoombar">
+          <button class="btn icon" id="findBtn" type="button" aria-label="Find a box" title="Find a box, or an arrow by its number (/)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+          <button class="btn" id="numsBtn" type="button" aria-pressed="true" aria-label="Numbers on the arrows" title="Numbers on the arrows (N)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M1 12h3.5M19.5 12H23M10.4 10.2l2-1.5v6.8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nlbl">Numbers</span></button>
+          <button class="btn icon" id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+          <input id="zoomLbl" type="text" inputmode="decimal" value="100%" aria-label="Zoom in percent" title="Zoom: type a number and press Enter" autocomplete="off" spellcheck="false">
+          <button class="btn icon" id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+          <button class="btn" id="fitBtn" type="button" title="Fit the whole drawing (F)">Fit</button>
+          <button class="btn" id="oneBtn" type="button" title="Actual size (0)">1:1</button>
+          <button class="btn icon" id="mapBtn" type="button" aria-pressed="true" aria-label="Map of the whole drawing" title="Map of the whole drawing, while part of it is off screen (M)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M9 4v13.5M15 6.5V20" stroke="currentColor" stroke-width="2"/></svg></button>
+          <button class="btn icon" id="fsBtn" type="button" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+
+      <aside id="panel" hidden aria-label="Paths">
+        <div class="phead">
+          <div><div class="kicker" id="selKind">This diagram</div><h2 id="selTitle">Steps</h2><p id="selSub" hidden></p></div>
+          <button class="btn icon" id="panelHide" type="button" aria-label="Hide this pane" title="Hide this pane (what you traced stays lit)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6-6 6M12 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="btn icon" id="panelClose" type="button" aria-label="Close the panel" title="Close, and clear what is traced (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="pbody">
+          <div class="seg" id="dirSeg" role="group" aria-label="Which way to trace" hidden>
+            <button type="button" id="dirBefore" aria-pressed="false" title="What leads into it">Before</button>
+            <button type="button" id="dirAfter" aria-pressed="true" title="Where it goes">After</button>
+            <button type="button" id="dirBoth" aria-pressed="false" title="What leads into it and where it goes">Both</button>
+            <button type="button" id="dirJust" aria-pressed="false" title="Only what you clicked: an arrow and its two boxes, or a box and its own arrows">Just this</button>
+          </div>
+          <p class="stats" id="selStats"></p>
+          <div id="selBox">
+            <button class="btn small" id="focusBtn" type="button">Show only these</button>
+            <div class="prow"><b id="pathsHead">Where it can go</b><span class="pbtns"><button class="btn small" id="copyPaths" type="button" title="Copy every path as text">Copy all</button><button class="btn small" id="allPaths" type="button" aria-pressed="true">All paths</button></span></div>
+            <ol class="paths" id="pathList"></ol>
+            <p id="pathMore" hidden></p>
+          </div>
+          <div id="overBox">
+            <p class="hint" id="seqHint" hidden>Click a participant to see only its messages, or a message to light it. → and ← walk through them one at a time. Press / to find one.</p>
+            <div id="seqBtns" hidden><button class="btn small" id="seqWalk" type="button" title="One message at a time (→ and ←, Esc stops)">Walk through it</button><button class="btn small" id="seqCopy" type="button" title="Copy these messages as text">Copy all</button></div>
+            <p class="hint" id="flowHint">Click a box or an arrow to trace it and list each path. Before, After, Both and Just this, at the top of this panel, choose how far. Ctrl+click arrows to pick them one at a time. Press / to find a box.</p>
+            <p class="hint" id="ownNote" hidden></p>
+            <div class="prow"><b id="arrowHead">Arrows</b></div>
+            <ol class="arrows" id="arrowList"></ol>
+          </div>
+          <div class="legend" id="legend">
+            <span class="k-role"><i class="k-start"></i>Start</span>
+            <span class="k-role"><i class="k-decision"></i>Decision</span>
+            <span class="k-role"><i class="k-end"></i>End</span>
+            <span id="lgAfter"><i class="k-lit"></i><span>Where it goes</span></span>
+            <span id="lgBefore"><i class="k-up"></i><span>What leads here</span></span>
+          </div>
+        </div>
+      </aside>
+      <button class="rail" id="panelRail" type="button" hidden aria-controls="panel" aria-label="Show the side pane" title="Show the side pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-6 6 6 6M18 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Steps</span><b class="rc" id="railCount" hidden></b></button>
+    </section>
+  </div>
+</div>
+<div id="drop" hidden>Drop .md or .mmd files, or a folder, to list their diagrams</div>
+
+<script>
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  var CAP = 500;   /* paths listed at most; a lattice can have millions */
+  var FL = window.FlowLens = { lastTraceMs: null, focusSource: null, gliding: false };
+  /* ?embed=1: shown inside Review Buddy (an IntelliJ plugin), which hands in each diagram and hears about double-clicks and
+     walk steps through FL.load / select / pinch / onOpen / onWalk / theme (set up at the end). Nothing of it changes the page
+     without ?embed=1, except that a page that defines window.FLOW_LENS_SOURCE opens that diagram */
+  var EMBED = document.documentElement.hasAttribute('data-embed'), HOOK = { open: null, walk: null };
+  /* a drawing whose text would show smaller than MIN_TEXT px at Fit opens at READ_TEXT px instead (labels are 14 px) */
+  var MIN_TEXT = 6, READ_TEXT = 11;
+
+  var SAMPLES = [
+    { name: 'Sign-in with retries', src: [
+      'flowchart TD',
+      '  Open([Open the app]) --> Signed{Signed in?}',
+      '  Signed -->|yes| Home[Show home]',
+      '  Signed -->|no| Form[Sign-in form]',
+      '  Form --> Ok{Password right?}',
+      '  Ok -->|yes| Home',
+      '  Ok -->|no| Tries{Three tries used?}',
+      '  Tries -->|no| Form',
+      '  Tries -->|yes| Locked([Locked for 15 min])',
+      '  Home --> Done([Done])'].join('\n') },
+    { name: 'Order pipeline (groups)', src: [
+      'flowchart LR',
+      '  subgraph Shop [Web shop]',
+      '    Cart[Cart] --> Pay{Payment OK?}',
+      '  end',
+      '  subgraph Ware [Warehouse]',
+      '    Pick[Pick items] --> Pack[Pack] --> Ship[Ship]',
+      '  end',
+      '  Pay -->|yes| Pick',
+      '  Pay -->|no| Cart',
+      '  Ship --> Track{Delivered?}',
+      '  Track -->|yes| Closed([Order closed])',
+      '  Track -->|no, try again| Ship',
+      '  Track -->|lost| Refund([Refund])'].join('\n') },
+    { name: 'Incident triage (many branches)', src: [
+      'flowchart TD',
+      '  A([Alert fires]) --> B{Customers affected?}',
+      '  B -->|yes| C[Page the on-call]',
+      '  B -->|no| D[Ticket for tomorrow]',
+      '  C --> E{Known issue?}',
+      '  E -->|yes| F[Follow the runbook]',
+      '  E -->|no| G[Open an incident channel]',
+      '  F --> H{Fixed?}',
+      '  G --> I[Look at recent deploys]',
+      '  I --> J{Deploy related?}',
+      '  J -->|yes| K[Roll back]',
+      '  J -->|no| L[Check dependencies]',
+      '  L --> M{Dependency down?}',
+      '  M -->|yes| N[Fail over]',
+      '  M -->|no| O[Escalate to the owners]',
+      '  K --> H',
+      '  N --> H',
+      '  O --> H',
+      '  H -->|yes| P[Write the postmortem]',
+      '  H -->|no| G',
+      '  D --> Q([Closed])',
+      '  P --> Q'].join('\n') },
+    { name: 'Placing an order (sequence)', src: [
+      'sequenceDiagram',
+      '  actor U as Customer',
+      '  participant W as Web app',
+      '  participant O as Order service',
+      '  participant P as Payments',
+      '  U->>W: Place order',
+      '  W->>+O: POST /orders',
+      '  Note over O: save it as PENDING first',
+      '  O->>+P: charge the card',
+      '  alt card accepted',
+      '    P-->>O: approved',
+      '    O-->>W: 201 Created',
+      '    W-->>U: Order confirmed',
+      '  else card refused',
+      '    P-->>-O: declined',
+      '    O-->>-W: 402 Payment Required',
+      '    W-->>U: Try another card',
+      '  end'].join('\n') }
+  ];
+
+  function $(s) { return document.querySelector(s); }
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else e.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function sv(tag, attrs) {
+    var e = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  function load(k, d) { try { var v = localStorage.getItem('flowlens.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem('flowlens.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked: still works, just forgets */ } }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+  var main = $('#main'), stage = $('#stage'), viewer = $('#viewer'), srcEl = $('#src'), errEl = $('#err'), noteEl = $('#note');
+  var panel = $('#panel'), statusEl = $('#status'), zoomLbl = $('#zoomLbl');
+  var zoombar = $('.zoombar'), styleMenu = $('#styleMenu'), stylePop = $('#stylePop');
+
+  /* the defaults draw as the Mermaid Live Editor does (Mermaid 12: ELK layout, neo look, redux-color theme) */
+  var S = Object.assign({ mtheme: 'auto', layout: 'elk', curve: 'basis', look: 'neo', nums: true, roles: true, anim: true, pinned: false,
+    dir: 'after', panelOff: false, editor: window.innerWidth > 900, readable: true, map: true, order: 'text' }, upgrade(load('settings', {})), { sv: 2 });
+  /* settings saved before version 2 kept Mermaid 11's look as a default, not as a choice: let it become the new one.
+     A look picked on purpose (hand-drawn) stays */
+  function upgrade(v) {
+    if (!v || typeof v !== 'object') return {};
+    if (!(v.sv >= 2)) { if (v.look === 'classic') delete v.look; delete v.layout; }
+    return v;
+  }
+  function keep() { save('settings', S); }
+
+  /* ---------------------------------------------------------------- theme */
+  function pageDark() {
+    var t = document.documentElement.getAttribute('data-theme');
+    if (t === 'dark' || t === 'light') return t === 'dark';
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function mtheme() { return S.mtheme === 'auto' ? (pageDark() ? 'redux-dark-color' : 'redux-color') : S.mtheme; }
+  function mdark() { return /dark/.test(mtheme()); }
+  function accent() { return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#E0562B'; }
+  function upColour() { return getComputedStyle(document.documentElement).getPropertyValue('--up').trim() || '#2A78D6'; }
+  function mcfg(flow) {
+    /* HTML labels, as the Live Editor draws them: a long name stays whole and the box grows (SVG text would break it
+       mid-word). Chrome still exports them to PNG (checked). `curve` only matters to Dagre; ELK routes its own arrows.
+       The layout is a flowchart choice: set for every diagram it breaks mindmaps ("reading 'pe'"), so other types get
+       their own */
+    var c = { startOnLoad: false, securityLevel: 'strict', theme: mtheme(), look: S.look, handDrawnSeed: 7, htmlLabels: true,
+      flowchart: { htmlLabels: true, curve: S.curve, useMaxWidth: false } };
+    if (flow) c.layout = S.layout;
+    return c;
+  }
+  var ROLE = {
+    light: { start: ['#DCF5E7', '#1E9E5A'], decision: ['#FFF1D6', '#D18A00'], end: ['#FCE1E1', '#D14343'] },
+    dark: { start: ['#123A26', '#3CC07A'], decision: ['#3B2C0C', '#F0A800'], end: ['#3E1A1A', '#F06A6A'] }
+  };
+
+  /* the drawing's own stylesheet, inside the SVG so a download looks the same */
+  function sheet(id, dark, acc, upc) {
+    var I = '#' + id, b = dark ? ['#CBD5E1', '#111827', '#1F2937'] : ['#334155', '#FFFFFF', '#FFFFFF'];
+    return [
+      I + ' .fl-badge{cursor:pointer}',
+      I + ' .fl-badge rect{fill:' + b[0] + ';stroke:' + b[2] + ';stroke-width:2px}',
+      I + ' .fl-badge text{fill:' + b[1] + ';font:700 11px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}',
+      I + '.fl-nonums .fl-badge{display:none}',
+      I + ' .fl-hit{fill:none;stroke:transparent;stroke-width:14px;pointer-events:stroke;cursor:pointer}',
+      I + ' [data-fl-node]{cursor:pointer}',
+      I + ' .fl-x{transition:opacity .16s ease}',
+      I + '.fl-dim .fl-x:not(.fl-lit){opacity:.15}',
+      I + '.fl-dim g.cluster.fl-x:not(.fl-lit){opacity:.5}',
+      I + '.fl-dim .fl-x.fl-next:not(.fl-lit){opacity:.45}',
+      I + ' path.flowchart-link.fl-lit{stroke:' + acc + '!important;stroke-width:2.75px!important;opacity:1}',
+      I + ' .fl-badge.fl-lit rect{fill:' + acc + '}',
+      I + ' .fl-badge.fl-lit text{fill:#FFFFFF}',
+      I + ' path.flowchart-link.fl-lit.fl-up{stroke:' + upc + '!important}',
+      I + ' .fl-badge.fl-lit.fl-up rect{fill:' + upc + '}',
+      I + ' .fl-sel{filter:drop-shadow(0 0 2px ' + acc + ') drop-shadow(0 0 5px ' + acc + ')}',
+      I + ' g.cluster.fl-lit>rect,' + I + ' g.cluster.fl-lit>g>path{stroke:' + acc + '!important;stroke-width:2px!important}',
+      I + '.fl-anim path.flowchart-link.fl-lit{stroke-dasharray:10 6!important;animation:fl-flow .9s linear infinite}',
+      '@keyframes fl-flow{to{stroke-dashoffset:-16}}',
+      '@media (prefers-reduced-motion:reduce){' + I + '.fl-anim path.flowchart-link.fl-lit{animation:none;stroke-dasharray:none!important}}',
+      /* a sequence: a reply stays dashed and nothing moves, because there solid and dashed mean something */
+      I + '.fl-nonums .fl-auto{display:none}',
+      I + ' .fl-msg{cursor:pointer}',
+      I + ' .fl-msg.messageLine0.fl-lit,' + I + ' .fl-msg.messageLine1.fl-lit{stroke:' + acc + '!important;stroke-width:3px!important}',
+      I + ' .fl-msg.messageLine0.fl-lit.fl-up,' + I + ' .fl-msg.messageLine1.fl-lit.fl-up{stroke:' + upc + '!important}',
+      I + '.fl-seq.fl-dim .fl-x.fl-past:not(.fl-lit){opacity:.5}',
+      I + '.fl-seq.fl-dim .fl-x.fl-actor:not(.fl-lit){opacity:.4}',
+      I + '.fl-seq.fl-dim .fl-x.fl-ctx{opacity:.45}',
+      I + '.fl-export *{transition:none!important;animation:none!important}'
+    ].join('\n');
+  }
+
+  /* ---------------------------------------------------------------- the graph */
+  /* Mermaid keeps #quot; and #35; in its text as private placeholder characters until it draws: put them back */
+  function unplace(t) {
+    return String(t == null ? '' : t).replace(/\ufb02\u00b0\u00b0(\d+)\u00b6\u00df/g, '#$1;').replace(/\ufb02\u00b0(\w+)\u00b6\u00df/g, '#$1;');
+  }
+  function cleanLabel(t) {
+    var ent = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+    return unplace(t)
+      .replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\*\*|`/g, '')
+      .replace(/#(\d+);/g, function (m, n) { return String.fromCharCode(+n); })
+      .replace(/#([a-z]+);/gi, function (m, n) { return ent[n.toLowerCase()] || m; })
+      .replace(/&(#\d+|[a-z]+);/gi, function (m, n) { return n.charAt(0) === '#' ? String.fromCharCode(+n.slice(1)) : (ent[n.toLowerCase()] || m); })
+      .replace(/\s+/g, ' ').trim();
+  }
+
+  /* ---- numbers the diagram already has. A number is read only at the start of a label: "1. Save", "(2) Save", "3: Save",
+     "Step 4", "5a. Save", "1.2 Save", "F01 Save", a circled or keycap digit, or plain "6 Save" */
+  function readNum(t) {
+    var m = /^([\u2460-\u2473\u2776-\u2793\u24ea\u24f5-\u24fe\u24ff])\s*/.exec(t), c, v;
+    if (m) {
+      c = m[1].charCodeAt(0);
+      v = c === 0x24ea || c === 0x24ff ? 0 : c <= 0x2473 ? c - 0x245f : c <= 0x24fe && c >= 0x24f5 ? c - 0x24f4
+        : c <= 0x277f ? c - 0x2775 : c <= 0x2789 ? c - 0x277f : c - 0x2789;
+      return { series: 'o', v: v, s: String(v), sure: true, rest: t.slice(m[0].length) };
+    }
+    m = /^(\d{1,2})\ufe0f?\u20e3\s*/.exec(t);
+    if (m) return { series: 'o', v: +m[1], s: m[1], sure: true, rest: t.slice(m[0].length) };
+    m = /^[(\[#]?\s*((?:[Ss]tep|STEP)\s*)?([A-Z]{0,2})(-?)(\d{1,3})((?:\.\d{1,2})*)([a-z]?)(\s*[.):\]]{1,2}(?![\d.*])\s*|\s*[-\u2013\u2014\u00b7|]\s+|\s+|$)/.exec(t);
+    if (!m) return null;
+    var sure = !!m[1] || /\S/.test(m[7]);
+    if (!sure && /[^abc]/.test(m[6])) return null;   /* "2s" and "5x" are amounts; "3a" is a step */
+    return { series: m[2], v: +m[4], s: m[2] + m[3] + m[4] + m[5] + m[6], sure: sure, rest: t.slice(m[0].length).trim() };
+  }
+  /* labels that run like numbering: one style, from 0 or 1, without big gaps. Two different numbers are enough when they
+     are written as numbering ("1." "Step 1"); plain ones ("1 send") and codes ("F01") take three, and plain ones must
+     run 1, 2, 3 with none missing, so "200", "2 retries", "1s, 2s, 4s" and zones "1a, 1b, 1c" are not numbering. Labels
+     that do not run as they are get a second look without the plain ones of 100 and up ("201 Created" beside "1. POST"),
+     and a third without any plain one ("3 retries" beside "1. POST"). Gives the labels that count */
+  function numbering(labels, codes) {
+    var by = new Map(), best = null;
+    labels.forEach(function (t, i) {
+      var r = t ? readNum(t) : null;
+      if (!r || (!codes && /[A-Z]/.test(r.series))) return;
+      r.i = i;
+      if (!by.has(r.series)) by.set(r.series, []);
+      by.get(r.series).push(r);
+    });
+    function runs(list, series) {
+      if (!list.length) return false;
+      var sure = list.every(function (r) { return r.sure; }), code = /[A-Z]/.test(series);
+      var names = new Set(list.map(function (r) { return r.s; })).size, vals = new Set(list.map(function (r) { return r.v; }));
+      var lo = Math.min.apply(null, Array.from(vals)), span = Math.max.apply(null, Array.from(vals)) - lo + 1;
+      if (names < (sure && !code ? 2 : 3) || lo > 1 || (lo === 0 && !sure && !code)) return false;
+      if (span > (sure || code ? 2 * vals.size : vals.size)) return false;
+      return sure || vals.size > 1 || !list.some(function (r) { return /[a-z]$/.test(r.s); });   /* zones 1a, 1b, 1c: places, not steps */
+    }
+    by.forEach(function (all, series) {
+      var list = [all, all.filter(function (r) { return r.sure || r.v < 100; }), all.filter(function (r) { return r.sure; })]
+        .find(function (l) { return runs(l, series); });
+      if (list && (!best || list.length > best.length)) best = list;
+    });
+    return best;
+  }
+  /* 'arrows' when the arrows are numbered, 'boxes' when at least half of the boxes are, else null */
+  function ownNumbers(arrowLabels, boxLabels) {
+    var a = numbering(arrowLabels, true);
+    if (a) return { kind: 'arrows', list: a };
+    var b = numbering(boxLabels, false);
+    return b && b.length >= 3 && b.length * 2 >= boxLabels.length ? { kind: 'boxes', list: b } : null;
+  }
+  FL.ownNumbers = ownNumbers;
+
+  function buildGraph(db, src) {
+    var V = db.getVertices(), list = V instanceof Map ? Array.from(V.values()) : Object.keys(V).map(function (k) { return V[k]; });
+    var subs = (db.getSubGraphs && db.getSubGraphs()) || [];
+    var nodes = new Map(), order = 0;
+    list.forEach(function (v) {
+      nodes.set(v.id, { id: v.id, label: cleanLabel(v.text) || v.id, shape: v.type || '', domId: v.domId, group: false, order: order++,
+        styled: !!((v.styles && v.styles.length) || (v.classes && v.classes.some(function (c) { return c !== 'default'; }))),
+        out: [], inn: [], el: null, shapes: [], role: '' });
+    });
+    subs.forEach(function (g) {
+      /* an arrow to or from a group also lists the group as a box; it is drawn as the group's frame, so it is a group */
+      var n = nodes.get(g.id);
+      if (n) { n.group = true; n.styled = true; n.label = cleanLabel(g.title) || g.id; n.shape = ''; }
+      else nodes.set(g.id, { id: g.id, label: cleanLabel(g.title) || g.id, shape: '', group: true, order: order++,
+        styled: true, out: [], inn: [], el: null, shapes: [], role: '' });
+    });
+    var edges = [], byId = new Map();
+    db.getEdges().forEach(function (e, i) {
+      var a = nodes.get(e.start), b = nodes.get(e.end);
+      if (!a || !b) return;
+      var ed = { id: e.id || ('L_' + e.start + '_' + e.end + '_' + i), from: e.start, to: e.end, label: cleanLabel(e.text),
+        hidden: e.stroke === 'invisible', num: 0, walk: 0, own: '', ownV: 0, rest: '', els: [], labels: [], badge: null, main: null };
+      edges.push(ed); byId.set(ed.id, ed);
+      if (!ed.hidden) { a.out.push(ed); b.inn.push(ed); }
+    });
+    var G = { nodes: nodes, edges: edges, byId: byId, userDefault: /^\s*classDef\s+default\b/m.test(src), own: null };
+    number(G);
+    var vis = edges.filter(function (e) { return !e.hidden; });
+    var own = ownNumbers(vis.map(function (e) { return e.label; }),
+      Array.from(nodes.values()).filter(function (n) { return !n.group; }).map(function (n) { return n.label; }));
+    if (own) {
+      G.own = own.kind;
+      if (own.kind === 'arrows') own.list.forEach(function (r) { var e = vis[r.i]; e.own = r.s; e.ownV = r.v; e.rest = r.rest; });
+    }
+    roles(G);
+    return G;
+  }
+
+  /* ---- a sequence diagram in the same terms: the participants are the boxes, the messages the arrows, in time order.
+     `where` names the blocks a message sits in ("alt: in stock", "else: sold out", "loop: every minute") */
+  function buildSeq(db) {
+    var name = {}, nodes = new Map(), edges = [], order = 0, open = [], early = [];
+    Object.keys(db.LINETYPE).forEach(function (k) { name[db.LINETYPE[k]] = k; });
+    db.getActors().forEach(function (a, id) {
+      nodes.set(id, { id: id, label: cleanLabel(a.description) || id, shape: '', group: false, order: order++, styled: true,
+        out: [], inn: [], el: null, els: [], shapes: [], role: '', x: 0, top: 0, end: 0 });
+    });
+    db.getMessages().forEach(function (m) {
+      var k = name[m.type] || '', text = typeof m.message === 'string' ? cleanLabel(m.message) : '', id = 'i' + m.id;
+      var b = /^(ALT|LOOP|OPT|PAR|CRITICAL|BREAK)(?:_OVER)?_(START|ELSE|AND|OPTION|END)$/.exec(k);
+      if (b) {
+        if (b[2] === 'START') open.push({ kind: b[1].toLowerCase(), text: text });
+        else if (b[2] === 'END') open.pop();
+        else if (open.length) open[open.length - 1] = { kind: b[2].toLowerCase(), text: text };
+      } else if (k === 'NOTE') {   /* a note goes with the message above it */
+        if (edges.length) edges[edges.length - 1].notes.push(id); else early.push(id);
+      } else if (nodes.has(m.from) && nodes.has(m.to) && !/^(ACTIVE|CENTRAL)_/.test(k)) {
+        edges.push({ id: id, from: m.from, to: m.to, label: text, hidden: false, num: 0, walk: 0, own: '', ownV: 0, rest: '',
+          where: open.map(function (o) { return o.kind + (o.text ? ': ' + o.text : ''); }).join(' › '),
+          notes: early.splice(0), els: [], labels: [], extra: [], badge: null, main: null });
+      }
+    });
+    return { seq: true, auto: false, nodes: nodes, edges: edges, byId: new Map(), userDefault: false, own: null };
+  }
+
+  /* Flow Lens's own numbers. `num` is the one shown: the order the arrows are written in the text (which is how diagrams
+     drawn from code number theirs), or, if chosen in Style, `walk`: level by level (breadth-first) from the start boxes,
+     each box's arrows in the order written. `walk` is always worked out: it says where the flow starts */
+  function number(G) {
+    var list = Array.from(G.nodes.values()), comp = new Map(), count = 0, k = 0;
+    list.forEach(function (n) {
+      if (comp.has(n.id)) return;
+      var q = [n.id];
+      comp.set(n.id, count);
+      while (q.length) {
+        var x = G.nodes.get(q.shift());
+        x.out.concat(x.inn).forEach(function (e) {
+          [e.from, e.to].forEach(function (y) { if (!comp.has(y)) { comp.set(y, count); q.push(y); } });
+        });
+      }
+      count++;
+    });
+    for (var c = 0; c < count; c++) {
+      var members = list.filter(function (n) { return comp.get(n.id) === c; });
+      var seen = new Set(), q = [];
+      members.forEach(function (n) {
+        if (n.out.length && !n.inn.some(function (e) { return e.from !== n.id; })) { seen.add(n.id); q.push(n.id); }
+      });
+      for (;;) {
+        while (q.length) {
+          G.nodes.get(q.shift()).out.forEach(function (e) {
+            if (!e.walk) e.walk = ++k;
+            if (!seen.has(e.to)) { seen.add(e.to); q.push(e.to); }
+          });
+        }
+        var rest = members.find(function (n) { return !seen.has(n.id) && n.out.some(function (e) { return !e.walk; }); });
+        if (!rest) break;
+        seen.add(rest.id); q.push(rest.id);
+      }
+    }
+    k = 0;
+    G.edges.forEach(function (e) { if (!e.hidden) { k++; e.num = S.order === 'walk' ? e.walk : k; } });
+  }
+
+  function roles(G) {
+    G.nodes.forEach(function (n) {
+      var outs = n.out.filter(function (e) { return e.to !== n.id; }).length;
+      var ins = n.inn.filter(function (e) { return e.from !== n.id; }).length;
+      n.role = n.group ? '' : (!ins && outs) ? 'start' : (!outs && ins) ? 'end' : (n.shape === 'diamond' || outs >= 2) ? 'decision' : '';
+    });
+  }
+
+  /* ---------------------------------------------------------------- tying the graph to the drawing */
+  function rel(el, to) { return to.getCTM().inverse().multiply(el.getCTM()); }
+  function mtx(m) { return 'matrix(' + [m.a, m.b, m.c, m.d, m.e, m.f].map(r2).join(' ') + ')'; }
+  function r2(x) { return Math.round(x * 100) / 100; }
+  function box(el, to) {
+    var b = el.getBBox(), m = rel(el, to), xs = [], ys = [];
+    [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].forEach(function (c) {
+      var p = new DOMPoint(c[0], c[1]).matrixTransform(m);
+      xs.push(p.x); ys.push(p.y);
+    });
+    var x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
+    return { x: x, y: y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y };
+  }
+  /* how much of rectangle a lies over rectangle b (0 when they do not touch) */
+  function covered(a, b) {
+    var w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), hh = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return w > 0 && hh > 0 ? w * hh : 0;
+  }
+
+  function decorate(svg, G) {
+    var pre = svg.id + '-', ids = new Map(), data = new Map();
+    svg.querySelectorAll('[id]').forEach(function (el) { ids.set(el.id, el); });
+    svg.querySelectorAll('[data-id]').forEach(function (el) {
+      var k = el.getAttribute('data-id');
+      if (!data.has(k)) data.set(k, []);
+      data.get(k).push(el);
+    });
+    G.nodes.forEach(function (n) {
+      var el = ids.get(pre + (n.group ? n.id : n.domId));
+      if (!el) return;
+      n.el = el;
+      el.setAttribute('data-fl-node', n.id);
+      el.classList.add('fl-x');
+      if (n.group) return;
+      Array.prototype.forEach.call(el.children, function (c) {
+        if (c.classList.contains('label')) return;
+        [c].concat(Array.from(c.querySelectorAll('*'))).forEach(function (s) {
+          if (!/^(path|rect|polygon|circle|ellipse)$/.test(s.tagName)) return;
+          var cs = getComputedStyle(s);
+          /* Mermaid writes a box's own `style` inline, so keep that to put back when role colours go off */
+          n.shapes.push({ el: s, fill: cs.fill !== 'none', stroke: cs.stroke !== 'none',
+            orig: ['fill', 'stroke'].map(function (k) { return [k, s.style.getPropertyValue(k), s.style.getPropertyPriority(k)]; }) });
+        });
+      });
+    });
+    var claimed = new Set();
+    G.edges.forEach(function (e) {
+      if (e.hidden) return;
+      var items = (data.get(e.id) || []).slice();
+      if (!items.length && e.from === e.to) {   /* Mermaid draws a self-loop as three pieces named after the box */
+        ['-cyclic-special-1', '-cyclic-special-mid', '-cyclic-special-2'].forEach(function (s) {
+          var k = e.from + s;
+          if (!claimed.has(k)) (data.get(k) || []).forEach(function (x) { items.push(x); });
+          claimed.add(k);
+        });
+      }
+      items.forEach(function (x) {
+        if (x.tagName === 'path') {
+          e.els.push(x);
+          x.setAttribute('data-fl-edge', e.id);
+          x.classList.add('fl-x');
+        } else {
+          var lab = x.closest('g.edgeLabel') || x;
+          if (e.labels.indexOf(lab) < 0) { e.labels.push(lab); lab.setAttribute('data-fl-edge', e.id); lab.classList.add('fl-x'); }
+        }
+      });
+      e.main = e.els.filter(function (x) { return /cyclic-special-mid$/.test(x.getAttribute('data-id') || ''); })[0] || e.els[0] || null;
+    });
+
+    var root = svg.querySelector('g.root') || svg.querySelector('g');
+    var hits = sv('g', { 'class': 'fl-hits' }), over = sv('g', { 'class': 'fl-badges' });
+    root.insertBefore(hits, root.querySelector(':scope > g.edgeLabels'));
+    root.appendChild(over);
+    G.edges.forEach(function (e) {
+      e.els.forEach(function (p) {
+        hits.appendChild(sv('path', { d: p.getAttribute('d'), 'class': 'fl-hit', transform: mtx(rel(p, hits)), 'data-fl-edge': e.id }));
+      });
+    });
+
+    /* one badge per arrow, about a third of the way along, kept off boxes, labels and other badges */
+    var taken = [];
+    G.nodes.forEach(function (n) { if (n.el && !n.group) taken.push(box(n.el, over)); });
+    G.edges.filter(function (e) { return e.main; }).sort(function (a, b) { return a.num - b.num; }).forEach(function (e) {
+      var p = e.main, L = p.getTotalLength(), m = rel(p, over), w = 10 + 7 * String(e.num).length, bh = 18;
+      var avoid = e.labels.map(function (l) { return box(l, over); }).filter(function (b) { return b.w > 1 && b.h > 1; }).concat(taken);
+      var fr = /cyclic-special-mid$/.test(p.getAttribute('data-id') || '') ? [0.5] : [0.3, 0.22, 0.38, 0.15, 0.62, 0.75, 0.85];
+      var best = null, least = Infinity;
+      for (var i = 0; i < fr.length; i++) {
+        var d = Math.min(Math.max(L * fr[i], Math.min(12, L / 2)), Math.max(L - 12, L / 2));
+        var pt = p.getPointAtLength(d).matrixTransform(m);
+        var r = { x: pt.x - w / 2 - 2, y: pt.y - bh / 2 - 2, w: w + 4, h: bh + 4 };
+        var hit = avoid.reduce(function (sum, b) { return sum + covered(r, b); }, 0);
+        if (hit < least - 0.5) { least = hit; best = pt; }   /* the earliest spot wins a tie */
+        if (!hit) break;
+      }
+      taken.push({ x: best.x - w / 2, y: best.y - bh / 2, w: w, h: bh });
+      e.badge = over.appendChild(badge(G, e, best));
+    });
+    return root;
+  }
+  /* the pill with an arrow's number, its middle at the point given */
+  function badge(G, e, at) {
+    var txt = String(e.num), w = 10 + 7 * txt.length, bh = 18;
+    var g = sv('g', { 'class': 'fl-badge fl-x', transform: 'translate(' + r2(at.x) + ' ' + r2(at.y) + ')', 'data-fl-edge': e.id, 'data-fl-from': e.from, 'data-fl-to': e.to });
+    var t = sv('title'), tx = sv('text', { x: 0, y: 0.5 });
+    t.textContent = (G.seq ? 'Message ' : 'Arrow ') + txt + ': ' + G.nodes.get(e.from).label + ' → ' + G.nodes.get(e.to).label + (e.label ? ' (' + e.label + ')' : '');
+    tx.textContent = txt;
+    g.appendChild(t);
+    g.appendChild(sv('rect', { x: -w / 2, y: -bh / 2, width: w, height: bh, rx: bh / 2 }));
+    g.appendChild(tx);
+    return g;
+  }
+  /* a message or a lifeline can be a <line>: its outline as path data */
+  function dOf(el) {
+    var a = function (k) { return el.getAttribute(k); };
+    return el.tagName === 'line' ? 'M' + a('x1') + ' ' + a('y1') + 'L' + a('x2') + ' ' + a('y2') : a('d');
+  }
+
+  /* Mermaid marks each message line with its id, sender and receiver, each participant and lifeline with its id, and
+     draws a message's text just before its line and its autonumber just after */
+  function decorateSeq(svg, G) {
+    var lines = new Map(), notes = new Map(), hits = sv('g', { 'class': 'fl-hits' }), over = sv('g', { 'class': 'fl-badges' });
+    svg.classList.add('fl-seq');
+    svg.querySelectorAll('[data-et="message"][data-id]').forEach(function (el) { lines.set(el.getAttribute('data-id'), el); });
+    svg.querySelectorAll('[data-et="note"][data-id]').forEach(function (el) { el.classList.add('fl-x'); notes.set(el.getAttribute('data-id'), el); });
+    svg.querySelectorAll('[data-et="control-structure"]').forEach(function (el) { el.classList.add('fl-x', 'fl-ctx'); });
+    svg.appendChild(hits);
+    svg.appendChild(over);
+
+    function part(id, el) {
+      var n = G.nodes.get(id), g = el.tagName === 'g' ? el : el.parentNode;
+      if (!n || g === svg || n.els.indexOf(g) >= 0) return null;
+      g.setAttribute('data-fl-node', id);
+      g.classList.add('fl-x', 'fl-actor');
+      n.els.push(g);
+      return n;
+    }
+    svg.querySelectorAll('[data-et="participant"][data-id]').forEach(function (el) {
+      var n = part(el.getAttribute('data-id'), el), b;
+      if (!n) return;
+      n.el = el;
+      b = box(el, over);
+      n.x = b.x + b.w / 2; n.top = n.end = b.y + b.h;
+    });
+    svg.querySelectorAll('.actor-bottom[name]').forEach(function (el) { part(el.getAttribute('name'), el); });
+    svg.querySelectorAll('[data-et="life-line"][data-id]').forEach(function (el) {
+      var n = G.nodes.get(el.getAttribute('data-id'));
+      if (!n) return;
+      el.classList.add('fl-x', 'fl-actor');
+      n.els.push(el);
+      n.x = +el.getAttribute('x1'); n.end = +el.getAttribute('y2');
+      /* beside the line, so under every number and text that crosses it: those pick their message */
+      el.parentNode.insertBefore(sv('path', { d: dOf(el), 'class': 'fl-hit', 'data-fl-node': n.id }), el.nextSibling);
+    });
+    svg.querySelectorAll('rect[class^="activation"]').forEach(function (el) {   /* a bar is its participant's: the nearest line */
+      var x = +el.getAttribute('x') + el.getAttribute('width') / 2, best = null;
+      G.nodes.forEach(function (n) { if (n.el && (!best || Math.abs(n.x - x) < Math.abs(best.x - x))) best = n; });
+      if (!best) return;
+      el.setAttribute('data-fl-node', best.id);
+      el.classList.add('fl-x', 'fl-actor');
+      best.els.push(el);
+    });
+
+    G.edges = G.edges.filter(function (e) { return lines.has(e.id); });
+    G.edges.forEach(function (e, i) {
+      var p = lines.get(e.id), x, mark;
+      e.num = e.walk = i + 1;
+      G.byId.set(e.id, e);
+      G.nodes.get(e.from).out.push(e);
+      G.nodes.get(e.to).inn.push(e);
+      e.main = p; e.els = [p];
+      for (x = p.previousElementSibling; x && x.classList.contains('messageText'); x = x.previousElementSibling) e.labels.push(x);
+      mark = p.nextElementSibling;
+      if (mark && /sequencenumber/.test(mark.getAttribute('marker-start') || '')) {
+        x = mark.nextElementSibling;
+        e.extra.push(mark, x);
+        [mark, x].forEach(function (el) { el.classList.add('fl-auto', 'fl-msg'); el.setAttribute('data-fl-edge', e.id); });
+        e.own = x.textContent.trim(); e.ownV = +e.own; e.rest = e.label;
+        G.auto = true;
+      }
+      e.notes.forEach(function (id) { if (notes.has(id)) e.extra.push(notes.get(id)); });
+      e.els.concat(e.labels).forEach(function (el) { el.classList.add('fl-msg'); el.setAttribute('data-fl-edge', e.id); });
+      e.els.concat(e.labels, e.extra).forEach(function (el) { el.classList.add('fl-x'); });
+      p.setAttribute('data-fl-num', String(e.num));
+      hits.appendChild(sv('path', { d: dOf(p), 'class': 'fl-hit', transform: mtx(rel(p, hits)), 'data-fl-edge': e.id }));
+    });
+    if (G.auto) return over;   /* the diagram asked Mermaid for numbers (autonumber): those are the ones */
+    var own = ownNumbers(G.edges.map(function (e) { return e.label; }), []);
+    if (own) {
+      G.own = own.kind;
+      own.list.forEach(function (r) { var e = G.edges[r.i]; e.own = r.s; e.ownV = r.v; e.rest = r.rest; });
+    }
+    /* on the sender's line, where Mermaid puts its own; where the arrow starts if that is a box (a participant ending
+       there), so as not to cover its name; and further along a two-headed arrow, which has a head there */
+    G.edges.forEach(function (e) {
+      var two = e.main.hasAttribute('marker-start'), q = e.main.getPointAtLength(two ? e.main.getTotalLength() * 0.25 : 0).matrixTransform(rel(e.main, over));
+      var x = G.nodes.get(e.from).x;
+      e.badge = over.appendChild(badge(G, e, { x: two || Math.abs(q.x - x) > 30 ? q.x : x, y: q.y }));
+    });
+    return over;
+  }
+
+  function paintRoles() {
+    if (!CUR || !CUR.G) return;
+    var pal = ROLE[mdark() ? 'dark' : 'light'], on = S.roles && !CUR.G.userDefault;
+    CUR.G.nodes.forEach(function (n) {
+      var c = on && n.role && !n.styled ? pal[n.role] : null;
+      n.shapes.forEach(function (s) {
+        s.orig.forEach(function (o) {
+          if (o[1]) s.el.style.setProperty(o[0], o[1], o[2]); else s.el.style.removeProperty(o[0]);
+        });
+        if (c && s.fill) s.el.style.setProperty('fill', c[0], 'important');
+        if (c && s.stroke) s.el.style.setProperty('stroke', c[1], 'important');
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- drawing */
+  var SEQ = 0, RENDERS = 0, CUR = null, SEL = null, TR = null, HOVER = -1;
+  var OWN_ON = false;   /* this diagram has its own numbers, and Flow Lens's were asked for on top: for this diagram only */
+  var FOCUS = null, WALK = null;   /* what part is drawn on its own (a list: a part of a part), and the step being walked */
+
+  /* ---- which numbers are in use. A diagram with numbers of its own keeps them: Flow Lens's stay off the drawing, and
+     the side pane, Find, Copy and the walk use the diagram's. The Numbers button (N) puts Flow Lens's on instead */
+  function numsShown() { return !!(CUR && CUR.G) && (CUR.G.own ? OWN_ON : !!S.nums); }
+  function ownUsed() { return !!(CUR && CUR.G && CUR.G.own) && !OWN_ON; }
+  /* '' for an arrow the diagram left unnumbered. A sequence with autonumber keeps the numbers Mermaid drew, on or off */
+  function tag(e) { return ownUsed() || CUR.G.auto ? e.own : String(e.num); }
+  function isSeq() { return !!(CUR && CUR.G && CUR.G.seq); }
+  function lbl(e) { return ownUsed() && e.own ? e.rest : e.label; }   /* its label, without the number when that is said already */
+  function ends(e) { return nodeName(e.from) + ' → ' + nodeName(e.to); }
+  function arrowName(e) { return (isSeq() ? 'message ' : 'arrow ') + (tag(e) || ends(e)); }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function syncNums() {
+    var G = CUR && CUR.G, on = numsShown(), b = $('#numsBtn');
+    if (CUR) CUR.svg.classList.toggle('fl-nonums', !on);
+    b.disabled = !G;
+    b.setAttribute('aria-pressed', String(on));
+    b.title = !G ? 'Numbers on the arrows (flowcharts and sequence diagrams only)'
+      : G.own ? (on ? 'Hide Flow Lens\'s numbers and go back to the diagram\'s own (N)'
+        : 'This diagram has its own numbers, so Flow Lens\'s are off. Click to show them too (N)')
+      : on ? 'Hide the numbers on the ' + (G.seq ? 'messages' : 'arrows') + ' (N)' : 'Show a number on every ' + (G.seq ? 'message' : 'arrow') + ' (N)';
+    statusEl.textContent = (CUR ? CUR.status : '') + (ownUsed() ? (G.own === 'arrows' ? ' · using its own numbers' : ' · boxes have their own numbers') : '');
+  }
+  function toggleNums() {
+    if (!CUR || !CUR.G) return;
+    if (CUR.G.own) OWN_ON = !OWN_ON; else { S.nums = !S.nums; keep(); }
+    syncNums();
+    walkBar(); syncFocusBar();
+    if (!$('#find').hidden) runFind();
+    renderPanel();
+    light();
+  }
+
+  function done() {
+    RENDERS++;
+    document.documentElement.dataset.flRenders = String(RENDERS);
+  }
+  function showErr(msg) {
+    errEl.textContent = msg || '';
+    errEl.hidden = !msg;
+    note(msg && S.editor === false ? 'The text has an error: open Text to see it. The last good drawing is shown.' : '', true);
+  }
+  function note(msg, bad) {
+    noteEl.textContent = msg || '';
+    noteEl.hidden = !msg;
+    noteEl.classList.toggle('bad', !!bad);
+  }
+  function errText(err) {
+    var m = (err && (err.message || err.str)) || String(err);
+    if (/No diagram type detected/i.test(m)) return 'Not a Mermaid diagram: the first line names its type, for example "flowchart TD".';
+    return m.replace(/^Error:\s*/, '');
+  }
+
+  async function draw(src, keepView) {
+    var my = ++SEQ, holder = null;
+    src = String(src == null ? '' : src).replace(/\r\n?/g, '\n');
+    if (!EMBED) save('src', src);   /* the plugin's diagram is not this page's last one */
+    if (!src.trim()) {
+      if (CUR) CUR.svg.remove();
+      CUR = null; SEL = null; TR = null; FOCUS = null; WALK = null;
+      FL.focusSource = null;
+      walkBar(); syncFocusBar(); mapSync();
+      $('#empty').hidden = false;
+      showErr(''); note('');
+      syncNums();
+      statusEl.textContent = 'Nothing drawn yet';
+      $('#findBtn').disabled = true;
+      $('#heads').hidden = true;
+      stage.classList.remove('heads');
+      closeFind(false);
+      renderPanel(); done();
+      return;
+    }
+    try {
+      mermaid.initialize(mcfg(false));
+      var diag = await mermaid.mermaidAPI.getDiagramFromText(src);
+      if (my !== SEQ) return;
+      var flow = /^flowchart/.test(diag.type || ''), seq = diag.type === 'sequence';
+      if (flow) mermaid.initialize(mcfg(true));
+      if (seq) FOCUS = null;   /* a part is a flowchart's */
+      var G = flow ? buildGraph(diag.db, src) : seq ? buildSeq(diag.db) : null, whole = G, part = null, drawn = src, lost = '';
+      FL.focusSource = null;
+      if (G && FOCUS) {
+        /* only part: new text for just those boxes and arrows, laid out on its own; numbers and roles stay the whole's */
+        try {
+          part = focusPart(G);
+          if (!part) lost = 'What you were showing on its own is no longer in the text, so the whole drawing is back.';
+          else {
+            drawn = partSource(diag.db, src, part);
+            var d2 = await mermaid.mermaidAPI.getDiagramFromText(drawn);
+            if (my !== SEQ) return;
+            G = buildGraph(d2.db, drawn);
+            G.own = whole.own;
+            G.edges.forEach(function (e) {
+              var o = whole.byId.get(e.id);
+              if (o) ['num', 'walk', 'own', 'ownV', 'rest'].forEach(function (k) { e[k] = o[k]; });
+            });
+            G.nodes.forEach(function (n) { var o = whole.nodes.get(n.id); if (o) n.role = o.role; });
+            FL.focusSource = drawn;
+          }
+        } catch (err) {
+          lost = 'Could not draw that part on its own (' + errText(err) + '), so the whole drawing is shown.';
+          part = null; G = whole; drawn = src;
+        }
+        if (!part) { FOCUS = null; WALK = null; }
+      }
+      holder = h('div', { 'class': 'fl-staging', 'aria-hidden': 'true' });
+      var pre = h('pre', { 'class': 'mermaid' });
+      pre.textContent = drawn;
+      holder.appendChild(pre);
+      stage.appendChild(holder);
+      await mermaid.run({ nodes: [pre], suppressErrors: false });
+      if (my !== SEQ) { holder.remove(); return; }
+      var svg = pre.querySelector('svg');
+      if (!svg) throw new Error('Mermaid drew nothing for this text.');
+      /* a type with no g.root is measured by the frame Mermaid gave it (its first <g> can be one box of many: a sequence
+         used to open on its last participant); a sequence by what is drawn, as its frame has wide empty margins */
+      var root = flow ? decorate(svg, G) : seq ? decorateSeq(svg, G) : svg.querySelector('g.root');
+      var st = sv('style');
+      st.textContent = sheet(svg.id, mdark(), accent(), upColour());
+      svg.insertBefore(st, (svg.querySelector(':scope > style') || svg.firstChild).nextSibling);
+      var bb = seq ? svg.getBBox() : root ? root.getBBox() : null, vb = svg.viewBox.baseVal;
+      var CB = bb && bb.width > 0 ? { x: bb.x, y: bb.y, w: bb.width, h: bb.height } : { x: vb.x, y: vb.y, w: vb.width || 100, h: vb.height || 100 };
+      ['style', 'width', 'height'].forEach(function (a) { svg.removeAttribute(a); });
+      svg.setAttribute('width', '100%');
+      svg.setAttribute('height', '100%');
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      if (CUR) CUR.svg.remove();
+      stage.insertBefore(svg, stage.firstChild);
+      holder.remove();
+      CUR = { svg: svg, G: G, CB: CB, type: (diag.type || '').replace(/-v2$/, ''), style: st, root: root, whole: whole, part: part,
+        fontPx: G ? labelPx(svg) : 0, mm: null, heads: null, status: '' };
+      buildMap();
+      buildHeads();
+      $('#findBtn').disabled = !G;
+      if (!G) closeFind(false);
+      $('#empty').hidden = true;
+      showErr('');
+      note(lost || (G ? '' : 'Numbers, tracing and walking work on flowcharts and sequence diagrams. This ' + CUR.type + ' diagram is shown as drawn.'));
+      svg.classList.toggle('fl-anim', !!S.anim);
+      paintRoles();
+      if (flow) {
+        var boxes = 0;
+        G.nodes.forEach(function (n) { if (!n.group) boxes++; });
+        var arrows = G.edges.filter(function (e) { return !e.hidden; }).length;
+        if (part) {
+          var wb = boxCount(whole), wa = whole.edges.filter(function (e) { return !e.hidden; }).length;
+          CUR.status = CUR.type + ' · showing ' + boxes + ' of ' + plural(wb, 'box', 'boxes') + ' · ' + arrows + ' of ' + plural(wa, 'arrow', 'arrows');
+        } else CUR.status = CUR.type + ' · ' + plural(boxes, 'box', 'boxes') + ' · ' + plural(arrows, 'arrow', 'arrows');
+      } else if (seq) {
+        CUR.status = 'sequence · ' + plural(G.nodes.size, 'participant', 'participants') + ' · ' + plural(G.edges.length, 'message', 'messages');
+      } else {
+        CUR.status = CUR.type + ' diagram';
+      }
+      syncNums();
+      if (SEL && G && SEL.kind === 'pick') SEL.ids = SEL.ids.filter(function (id) { return G.byId.has(id); });   /* picked arrows still there */
+      if (SEL && G && ((SEL.kind === 'node' && G.nodes.has(SEL.id)) || (SEL.kind === 'edge' && G.byId.has(SEL.id)) || (SEL.kind === 'pick' && SEL.ids.length))) {
+        var path = SEL.path;
+        TR = trace(G, SEL);
+        SEL.path = path < TR.paths.length ? path : -1;
+      } else { SEL = null; TR = null; }
+      if (WALK && !(SEL && TR && (TR.run ? WALK.i < 0 && TR.run.length : SEL.path === WALK.i && TR.paths[WALK.i] && TR.paths[WALK.i].edges.length))) WALK = null;
+      if (WALK) WALK.k = Math.min(WALK.k, walked().edges.length);
+      walkBar();
+      syncFocusBar();
+      renderPanel();
+      if (keepView && VS && !FIT) apply(); else startView();   /* a file saved while you look keeps your zoom */
+      light();
+      done();
+    } catch (err) {
+      if (holder) holder.remove();
+      if (my === SEQ) {
+        /* ZenUML is Mermaid's, but a separate add-on (its own package), which this page does not carry */
+        showErr(/^\s*(?:%%.*\n\s*)*zenuml\b/.test(src) ? 'ZenUML diagrams need Mermaid\'s separate ZenUML add-on, which Flow Lens does not include. Every other Mermaid diagram type draws here.' : errText(err));
+        done();
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------- tracing */
+  function reach(G, ids) {
+    var seen = new Set(ids), q = ids.slice();
+    while (q.length) {
+      G.nodes.get(q.shift()).out.forEach(function (e) { if (!seen.has(e.to)) { seen.add(e.to); q.push(e.to); } });
+    }
+    return seen;
+  }
+
+  /* the same, against the arrows: every box that can lead to these */
+  function back(G, ids) {
+    var seen = new Set(ids), q = ids.slice();
+    while (q.length) {
+      G.nodes.get(q.shift()).inn.forEach(function (e) { if (!seen.has(e.from)) { seen.add(e.from); q.push(e.from); } });
+    }
+    return seen;
+  }
+
+  /* every separate route, depth-first; a route ends at an end box or where it meets a box it already passed */
+  function paths(G, startId, first) {
+    var list = [], more = false, seq = [], on = new Set(), start = first ? first.from : startId;
+    function walk(id) {
+      var outs = G.nodes.get(id).out;
+      if (!outs.length) {
+        if (list.length >= CAP) { more = true; return; }
+        list.push({ edges: seq.slice(), loop: null, start: start });
+        return;
+      }
+      for (var i = 0; i < outs.length; i++) {
+        if (list.length >= CAP) { more = true; return; }
+        var e = outs[i];
+        if (on.has(e.to)) { seq.push(e); list.push({ edges: seq.slice(), loop: e.to, start: start }); seq.pop(); continue; }
+        on.add(e.to); seq.push(e);
+        walk(e.to);
+        seq.pop(); on.delete(e.to);
+        if (more) return;
+      }
+    }
+    if (first) {
+      on.add(first.from);
+      seq.push(first);
+      if (on.has(first.to)) list.push({ edges: [first], loop: first.to, start: start });
+      else { on.add(first.to); walk(first.to); }
+    } else {
+      on.add(startId);
+      walk(startId);
+    }
+    return { list: list, more: more };
+  }
+
+  /* every route that leads into a box (or into an arrow, last), walked backwards and kept in reading order */
+  function backPaths(G, endId, last) {
+    var list = [], more = false, seq = [], on = new Set();
+    function route(loop) {
+      var edges = seq.slice().reverse();
+      return { edges: edges, loop: loop, back: true, start: edges.length ? edges[0].from : endId };
+    }
+    function climb(id) {
+      var ins = G.nodes.get(id).inn;
+      if (!ins.length) {
+        if (list.length >= CAP) { more = true; return; }
+        list.push(route(null));
+        return;
+      }
+      for (var i = 0; i < ins.length; i++) {
+        if (list.length >= CAP) { more = true; return; }
+        var e = ins[i];
+        if (on.has(e.from)) { seq.push(e); list.push(route(e.from)); seq.pop(); continue; }
+        on.add(e.from); seq.push(e);
+        climb(e.from);
+        seq.pop(); on.delete(e.from);
+        if (more) return;
+      }
+    }
+    if (last) {
+      on.add(last.to);
+      seq.push(last);
+      if (on.has(last.from)) list.push(route(last.from));
+      else { on.add(last.from); climb(last.from); }
+    } else {
+      on.add(endId);
+      climb(endId);
+    }
+    return { list: list, more: more };
+  }
+
+  /* After: everything the pick leads to. Before: everything that leads to it, drawn blue. Both: the two together;
+     an arrow that is on both sides (a loop through the pick) counts as the way on. Just this: only the pick itself.
+     Arrows picked one at a time (Ctrl+click) have no direction: just those arrows */
+  function trace(G, sel, way) {
+    if (G.seq) return seqTrace(G, sel);
+    if (sel.kind === 'pick') return pickTrace(G, sel.ids);
+    var t0 = performance.now(), want = way || S.dir, dir = ['before', 'both', 'just'].indexOf(want) >= 0 ? want : 'after';
+    var first = sel.kind === 'edge' ? G.byId.get(sel.id) : null, fwd = dir !== 'before', bwd = dir !== 'after';
+    if (dir === 'just') return around(G, sel, first);
+    var nodes = new Set(), on = new Set(), up = new Set(), ends = 0, starts = 0, list = [], more = false, nBack = 0;
+    if (first) { nodes.add(first.from); nodes.add(first.to); (fwd ? on : up).add(first.id); }
+    if (bwd) {
+      back(G, [first ? first.from : sel.id]).forEach(function (id) {
+        var n = G.nodes.get(id);
+        nodes.add(id);
+        if (!n.inn.length) starts++;
+        n.inn.forEach(function (e) { up.add(e.id); });
+      });
+      var B = first && !fwd ? backPaths(G, null, first) : backPaths(G, first ? first.from : sel.id, null);
+      list = B.list; more = B.more; nBack = list.length;
+    }
+    if (fwd) {
+      reach(G, [first ? first.to : sel.id]).forEach(function (id) {
+        var n = G.nodes.get(id);
+        nodes.add(id);
+        if (!n.out.length) ends++;
+        n.out.forEach(function (e) { on.add(e.id); });
+      });
+      var P = paths(G, first ? null : sel.id, first);
+      list = list.concat(P.list); more = more || P.more;
+    }
+    var edges = new Set(on), upOnly = new Set();
+    up.forEach(function (id) { if (!on.has(id)) { upOnly.add(id); edges.add(id); } });
+    FL.lastTraceMs = Math.round(performance.now() - t0);
+    return { dir: dir, nodes: nodes, edges: edges, up: upOnly, paths: list, nBack: nBack, more: more, ends: ends, starts: starts, first: first,
+      split: dir === 'both' };
+  }
+  /* A sequence is one line in time, so there is nothing to trace: a participant has its own messages (those it receives
+     in blue), a message itself. `run` is what a walk goes through: its messages, or from a message the whole sequence */
+  function seqTrace(G, sel) {
+    var e = sel.kind === 'edge' ? G.byId.get(sel.id) : null, nodes = new Set(), edges = new Set(), up = new Set();
+    var list = e ? [e] : G.edges.filter(function (x) { return x.from === sel.id || x.to === sel.id; });
+    if (!e) nodes.add(sel.id);
+    list.forEach(function (x) {
+      nodes.add(x.from); nodes.add(x.to); edges.add(x.id);
+      if (!e && x.from !== sel.id) up.add(x.id);
+    });
+    return { dir: 'just', nodes: nodes, edges: edges, up: up, paths: [], run: e ? G.edges : list, nBack: 0, more: false, ends: 0, starts: 0, first: e, split: false };
+  }
+  /* Just this. An arrow: the arrow and its two boxes. A box: its own arrows, one step each way (the ways in blue),
+     listed in and out, each arrow a row of its own; a self-loop counts as a way out, as in Both */
+  function around(G, sel, first) {
+    var nodes = new Set(), edges = new Set(), up = new Set(), list = [], nBack = 0;
+    function row(e, back) { return { edges: [e], loop: !back && e.from === e.to ? e.to : null, back: back, start: e.from }; }
+    if (first) {
+      nodes.add(first.from); nodes.add(first.to); edges.add(first.id);
+      list.push(row(first, false));
+    } else {
+      var n = G.nodes.get(sel.id);
+      nodes.add(n.id);
+      n.inn.forEach(function (e) {
+        if (e.from === n.id) return;
+        nodes.add(e.from); edges.add(e.id); up.add(e.id);
+        list.push(row(e, true));
+      });
+      if (!list.length) list.push({ edges: [], loop: null, back: true, start: n.id });   /* says "nothing leads into it" */
+      nBack = list.length;
+      n.out.forEach(function (e) { nodes.add(e.to); edges.add(e.id); list.push(row(e, false)); });
+      if (!n.out.length) list.push({ edges: [], loop: null, start: n.id });
+    }
+    return { dir: 'just', nodes: nodes, edges: edges, up: up, paths: list, nBack: nBack, more: false, ends: 0, starts: 0, first: first,
+      split: !first };
+  }
+  /* arrows picked one at a time: each a row, in the order they were picked */
+  function pickTrace(G, ids) {
+    var nodes = new Set(), edges = new Set(), list = [];
+    ids.forEach(function (id) {
+      var e = G.byId.get(id);
+      if (!e) return;
+      nodes.add(e.from); nodes.add(e.to); edges.add(id);
+      list.push({ edges: [e], loop: e.from === e.to ? e.to : null, start: e.from });
+    });
+    return { dir: 'pick', nodes: nodes, edges: edges, up: new Set(), paths: list, nBack: 0, more: false, ends: 0, starts: 0, first: null, split: false };
+  }
+  /* in Just this and among picked arrows every row is one arrow, so it is named after the arrow, not "path k" */
+  function oneByOne() { return TR && (TR.dir === 'just' || TR.dir === 'pick'); }
+  function rowName(i) {
+    var p = TR.paths[i];
+    return oneByOne() ? (p.edges.length ? arrowName(p.edges[0]) : nodeName(p.start)) : 'path ' + pathNo(i);
+  }
+
+  /* ---------------------------------------------------------------- only part of the drawing */
+  function boxCount(G) { var n = 0; G.nodes.forEach(function (x) { if (!x.group) n++; }); return n; }
+  /* the graph cut down to some boxes and arrows, arrows kept in the order they were written */
+  function restrict(G, set) {
+    var nodes = new Map(), byId = new Map(), edges = [];
+    set.nodes.forEach(function (id) { var n = G.nodes.get(id); if (n) nodes.set(id, Object.assign({}, n, { out: [], inn: [] })); });
+    G.edges.forEach(function (e) {
+      if (!set.edges.has(e.id) || !nodes.has(e.from) || !nodes.has(e.to)) return;
+      edges.push(e); byId.set(e.id, e);
+      nodes.get(e.from).out.push(e); nodes.get(e.to).inn.push(e);
+    });
+    return { nodes: nodes, edges: edges, byId: byId };
+  }
+  /* each step of FOCUS again, on the text as it is now (so an edit or a saved file moves the part with it);
+     null when what it was traced from has gone */
+  function focusPart(G0) {
+    var G = G0, set = null;
+    for (var i = 0; i < FOCUS.length; i++) {
+      var f = FOCUS[i];
+      if (f.path) {
+        if (!G.nodes.has(f.start) || !f.path.every(function (id) { return G.byId.has(id); })) return null;
+        set = { nodes: new Set([f.start]), edges: new Set(f.path) };
+        f.path.forEach(function (id) { set.nodes.add(G.byId.get(id).to); });
+      } else if (f.kind === 'pick') {   /* the picked arrows still in the text; none left, and the part has gone */
+        var T0 = pickTrace(G, f.ids);
+        if (!T0.edges.size) return null;
+        set = { nodes: T0.nodes, edges: T0.edges };
+      } else {
+        if (!(f.kind === 'node' ? G.nodes.has(f.id) : G.byId.has(f.id))) return null;
+        var T = trace(G, { kind: f.kind, id: f.id }, f.dir);
+        set = { nodes: T.nodes, edges: T.edges };
+      }
+      G = restrict(G0, set);
+    }
+    return set;
+  }
+  /* Mermaid text for just these boxes and arrows, from what its parser read: same shapes, labels, groups, classes and
+     styles, and each arrow under its own id (A L_A_B_0@--> B) so its number carries over */
+  var SHAPES = { square: ['[', ']'], round: ['(', ')'], stadium: ['([', '])'], subroutine: ['[[', ']]'], cylinder: ['[(', ')]'],
+    circle: ['((', '))'], doublecircle: ['(((', ')))'], odd: ['>', ']'], diamond: ['{', '}'], hexagon: ['{{', '}}'],
+    lean_right: ['[/', '/]'], lean_left: ['[\\', '\\]'], trapezoid: ['[/', '\\]'], inv_trapezoid: ['[\\', '/]'], ellipse: ['(-', '-)'] };
+  function quoted(t, type) {
+    t = unplace(t).replace(/"/g, '#quot;');
+    return type === 'markdown' ? '"`' + t + '`"' : '"' + t + '"';
+  }
+  function linkText(e) {
+    var t = e.type || 'arrow_point', dbl = t.indexOf('double_') === 0, kind = dbl ? t.slice(7) : t;
+    var head = { arrow_point: '>', arrow_cross: 'x', arrow_circle: 'o' }[kind] || '', n = Math.max(1, +e.length || 1), mid;
+    if (e.stroke === 'invisible') return new Array(n + 3).join('~');
+    if (e.stroke === 'dotted') mid = '-' + new Array(n + 1).join('.') + '-';
+    else mid = new Array(n + (head ? 2 : 3)).join(e.stroke === 'thick' ? '=' : '-');
+    return (dbl ? ({ '>': '<', x: 'x', o: 'o' }[head] || '') : '') + mid + head;
+  }
+  function partSource(db, src, set) {
+    var V = db.getVertices(), verts = V instanceof Map ? V : new Map(Object.entries(V));
+    var data = db.getData(), parent = new Map(), isGroup = new Set(), subs = new Map(), keepGroup = new Set();
+    data.nodes.forEach(function (n) { if (n.parentId) parent.set(n.id, n.parentId); if (n.isGroup) isGroup.add(n.id); });
+    db.getSubGraphs().forEach(function (g) { subs.set(g.id, g); });
+    function up(id) { for (var p = parent.get(id); p; p = parent.get(p)) keepGroup.add(p); }
+    set.nodes.forEach(function (id) { if (isGroup.has(id)) keepGroup.add(id); up(id); });
+    var kids = new Map(), seen = new Set();
+    data.nodes.forEach(function (n) {
+      if (seen.has(n.id)) return;
+      if (isGroup.has(n.id) ? !keepGroup.has(n.id) : !set.nodes.has(n.id)) return;
+      seen.add(n.id);
+      var k = parent.get(n.id) || '';
+      if (!kids.has(k)) kids.set(k, []);
+      kids.get(k).push(n.id);
+    });
+    var lines = [], after = [];
+    function nodeDef(id) {
+      var v = verts.get(id);
+      if (!v) return id;
+      if (!v.type) return unplace(v.text) === id ? id : id + '[' + quoted(v.text, v.labelType) + ']';
+      var b = SHAPES[v.type];
+      if (b) return id + b[0] + quoted(v.text, v.labelType) + b[1];
+      return id + '@{ shape: ' + v.type + ', label: ' + quoted(v.text, 'string') + ' }';
+    }
+    function emit(id, ind) {
+      if (isGroup.has(id)) {
+        var g = subs.get(id) || { title: id };
+        lines.push(ind + 'subgraph ' + id + ' [' + quoted(g.title, g.labelType) + ']');
+        if (g.dir) lines.push(ind + '  direction ' + g.dir);
+        (kids.get(id) || []).forEach(function (k) { emit(k, ind + '  '); });
+        lines.push(ind + 'end');
+        (g.classes || []).forEach(function (c) { after.push('  class ' + id + ' ' + c); });
+      } else lines.push(ind + nodeDef(id));
+      var v = verts.get(id);
+      if (v) {
+        (v.classes || []).forEach(function (c) { if (c !== 'default') after.push('  class ' + id + ' ' + c); });
+        if (v.styles && v.styles.length) after.push('  style ' + id + ' ' + v.styles.join(','));
+      }
+    }
+    (kids.get('') || []).forEach(function (k) { emit(k, '  '); });
+    var i = 0, edges = db.getEdges();
+    edges.forEach(function (e) {
+      if (!set.edges.has(e.id)) return;
+      lines.push('  ' + e.start + ' ' + e.id + '@' + linkText(e) + (e.text ? '|' + quoted(e.text, e.labelType) + '|' : '') + ' ' + e.end);
+      var st = (e.style || []).filter(function (x) { return x.trim() !== 'fill:none'; });
+      if (e.interpolate) after.push('  linkStyle ' + i + ' interpolate ' + e.interpolate + (st.length ? ' ' + st.join(',') : ''));
+      else if (st.length) after.push('  linkStyle ' + i + ' ' + st.join(','));
+      i++;
+    });
+    if (edges.defaultStyle && edges.defaultStyle.length) after.push('  linkStyle default ' + edges.defaultStyle.join(','));
+    var C = db.getClasses ? db.getClasses() : null;
+    (C instanceof Map ? Array.from(C.entries()) : Object.entries(C || {})).forEach(function (kv) {
+      if (kv[1] && kv[1].styles && kv[1].styles.length) lines.push('  classDef ' + kv[0] + ' ' + kv[1].styles.join(','));
+    });
+    /* front matter and %%{init}%% lines first, so a diagram's own settings carry over */
+    var fm = /^\s*---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/.exec(src), head = fm ? fm[0] : '';
+    src.split('\n').forEach(function (l) { if (/^\s*%%\{.*\}%%\s*$/.test(l)) head += l.trim() + '\n'; });
+    var seenAfter = new Set();
+    return head + 'flowchart ' + (db.getDirection ? db.getDirection() || 'TB' : 'TB') + '\n' + lines.concat(after.filter(function (l) {
+      if (seenAfter.has(l)) return false; seenAfter.add(l); return true;
+    })).join('\n') + '\n';
+  }
+  function focusOn() {
+    if (!SEL || !TR || !CUR || !CUR.G) return;
+    /* the part's title is worked out each time it is shown, so it follows the Numbers button and edits */
+    var kind = SEL.kind, id = SEL.id;
+    function who(edge) { var e = CUR.whole.byId.get(edge); return e ? arrowName(e) : 'arrow'; }
+    function name() { return kind === 'node' ? nodeName(id) : kind === 'edge' ? who(id) : ''; }
+    var way = { after: 'from ', before: 'into ', both: 'through ', just: '', pick: '' }[TR.dir];
+    var f = { kind: kind, id: id, ids: SEL.ids ? SEL.ids.slice() : null, dir: TR.dir, path: null, start: null };
+    if (SEL.path >= 0) {
+      var p = TR.paths[SEL.path];
+      f.path = p.edges.map(function (e) { return e.id; });
+      f.start = p.start;
+      var one = oneByOne(), no = pathNo(SEL.path);
+      f.desc = function () { return !one ? 'Path ' + no + ' ' + way + name() : f.path.length ? cap(who(f.path[0])) : nodeName(f.start); };
+    } else if (kind === 'pick') f.desc = function () { return plural(f.ids.length, 'picked arrow', 'picked arrows'); };
+    else if (TR.dir === 'just') f.desc = function () { return kind === 'node' ? 'Around ' + name() : cap(name()); };
+    else f.desc = function () { return cap(way) + name(); };
+    FOCUS = (FOCUS || []).concat([f]);
+    SEL.path = -1; WALK = null; HOVER = -1;
+    draw(srcEl.value);
+  }
+  function focusAll() { FOCUS = null; WALK = null; draw(srcEl.value); }
+  function focusBack() {
+    if (!FOCUS) return;
+    FOCUS = FOCUS.length > 1 ? FOCUS.slice(0, -1) : null;
+    WALK = null;
+    draw(srcEl.value);
+  }
+  function syncFocusBar() {
+    var on = !!(CUR && CUR.part && FOCUS);
+    $('#focusBar').hidden = !on;
+    if (!on) return;
+    $('#focusText').textContent = FOCUS[FOCUS.length - 1].desc() + ' · ' + boxCount(CUR.G) + ' of ' + plural(boxCount(CUR.whole), 'box', 'boxes');
+    $('#focusBack').hidden = FOCUS.length < 2;
+  }
+  function syncFocusBtn() {
+    var b = $('#focusBtn');
+    if (!SEL || !TR || !CUR || !CUR.G) { b.hidden = true; return; }
+    var G = CUR.G, nodes, nE;
+    if (SEL.path >= 0) {
+      var p = TR.paths[SEL.path];
+      nodes = new Set([p.start]);
+      p.edges.forEach(function (e) { nodes.add(e.to); });
+      nE = p.edges.length;
+      b.textContent = 'Show only ' + rowName(SEL.path);
+    } else { nodes = TR.nodes; nE = TR.edges.size; }
+    var n = 0;
+    nodes.forEach(function (id) { var x = G.nodes.get(id); if (x && !x.group) n++; });
+    if (SEL.path < 0) b.textContent = 'Show only these ' + plural(n, 'box', 'boxes');
+    b.hidden = false;
+    b.disabled = n >= boxCount(G) && nE >= G.edges.filter(function (e) { return !e.hidden; }).length;
+    b.title = b.disabled ? 'This is already the whole drawing' : 'Draw only this part, laid out on its own, so it can be read (Esc goes back)';
+  }
+  function pathNo(i) { return i < TR.nBack ? i + 1 : i - TR.nBack + 1; }
+
+  /* ---------------------------------------------------------------- walking a path, one arrow at a time */
+  function walked() { return TR.run ? { edges: TR.run, loop: null, back: false } : TR.paths[WALK.i]; }
+  /* in a sequence: step k of what is picked, or of all of it. On the whole sequence the picked message moves along */
+  function seqWalk(k) {
+    var G = CUR.G;
+    if (!SEL && G.edges.length) select({ kind: 'edge', id: G.edges[0].id });
+    if (!TR || !TR.run.length) return;
+    WALK = { i: -1, k: Math.max(1, Math.min(TR.run.length, k)) };
+    if (SEL.kind === 'edge') { SEL.id = TR.run[WALK.k - 1].id; TR = trace(G, SEL); }
+    walkShow();
+    renderPanel();
+  }
+  /* where Right or Left goes when no walk is on: on from a picked message, else the first one */
+  function seqFrom(d) {
+    var at = SEL && SEL.kind === 'edge' ? CUR.G.byId.get(SEL.id).num + d : 1;
+    if (d > 0 || (SEL && SEL.kind === 'edge')) seqWalk(at);
+  }
+  function walkSet() {
+    if (TR.run) {
+      var c = TR.run[WALK.k - 1], past = new Set(TR.run.slice(0, WALK.k - 1).map(function (x) { return x.id; }));
+      return { nodes: new Set([c.from, c.to]), edges: new Set([c.id]), up: TR.up.has(c.id) ? new Set([c.id]) : new Set(), past: past };
+    }
+    var p = TR.paths[WALK.i], nodes = new Set([p.start]), edges = new Set(), nextN = new Set(), nextE = new Set();
+    p.edges.forEach(function (e, j) {
+      if (j < WALK.k) { edges.add(e.id); nodes.add(e.to); } else { nextE.add(e.id); nextN.add(e.to); }
+    });
+    return { nodes: nodes, edges: edges, up: p.back ? edges : new Set(), nextN: nextN, nextE: nextE, cur: p.edges[WALK.k - 1] };
+  }
+  function walkStart(i) {
+    if (!SEL || !TR || !TR.paths[i] || !TR.paths[i].edges.length) return;
+    choosePath(i);
+    WALK = { i: i, k: 1 };
+    walkShow();
+  }
+  function walkStep(d) {
+    if (!WALK) return;
+    var k = Math.max(1, Math.min(walked().edges.length, WALK.k + d));
+    if (k === WALK.k) return;
+    if (TR.run) { seqWalk(k); return; }
+    WALK.k = k;
+    walkShow();
+  }
+  function walkStop() { if (!WALK) return; WALK = null; walkBar(); light(); if (isSeq()) renderPanel(); }
+  function walkShow() { walkBar(); light(); walkView(); tellWalk(); }
+  function walkBar() {
+    $('#walkBar').hidden = !WALK;
+    if (!WALK) return;
+    var p = walked(), n = p.edges.length, e = p.edges[WALK.k - 1], loop = WALK.k === n && !p.back && p.loop;
+    $('#walkStep').textContent = 'Step ' + WALK.k + ' of ' + n;
+    $('#walkText').textContent = (tag(e) ? (isSeq() ? 'Message ' : 'Arrow ') + tag(e) + ': ' : '') + nodeName(e.from) + ' → ' + (loop ? '↻ loops back to ' + nodeName(p.loop) : nodeName(e.to)) +
+      (lbl(e) ? ' (' + lbl(e) + ')' : '') + (e.where ? ' · ' + e.where : '');
+    $('#walkPrev').disabled = WALK.k <= 1;
+    $('#walkNext').disabled = WALK.k >= n;
+  }
+  /* the step's two boxes in the middle, at actual size at least, unless that would not show both. When even a readable
+     size cannot show both (boxes far apart), the box the step lands on, readable: the map shows where it came from */
+  function walkView() {
+    if (TR.run) { seqView(TR.run[WALK.k - 1]); return; }
+    var e = TR.paths[WALK.i].edges[WALK.k - 1], a = CUR.G.nodes.get(e.from), b = CUR.G.nodes.get(e.to);
+    if (!a || !b || !a.el || !b.el || !VS) return;
+    var A = box(a.el, CUR.root), B = box(b.el, CUR.root);
+    var x0 = Math.min(A.x, B.x), y0 = Math.min(A.y, B.y), x1 = Math.max(A.x + A.w, B.x + B.w), y1 = Math.max(A.y + A.h, B.y + B.h);
+    var X0 = x0, Y0 = y0, X1 = x1, Y1 = y1;
+    if (e.main) { var P = box(e.main, CUR.root); X0 = Math.min(X0, P.x); Y0 = Math.min(Y0, P.y); X1 = Math.max(X1, P.x + P.w); Y1 = Math.max(Y1, P.y + P.h); }
+    var z = size(), pad = 80;
+    var sc = Math.min(Math.max(VS.s, 1), (z.W - pad) / Math.max(X1 - X0, 1), (z.H - pad) / Math.max(Y1 - Y0, 1));
+    var rs = READ_TEXT / (CUR.fontPx || 16);
+    if (sc >= rs) glide({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s: Math.max(0.02, Math.min(8, sc)) });
+    else glide({ cx: B.x + B.w / 2, cy: B.y + B.h / 2, s: Math.max(rs, Math.min(VS.s, 1)) });
+  }
+  /* a message: if it can be read where it is, nothing moves; else it comes to the middle, readable, with both its ends
+     when they fit and its text when they do not */
+  function seqView(e) {
+    if (!VS) return;
+    var V = FL.gliding ? AIM : VS;   /* keys pressed quickly: judge by where the view will stop */
+    var z = size(), xs = [CUR.G.nodes.get(e.from).x, CUR.G.nodes.get(e.to).x], ys = [], B = box(e.main, CUR.root), words = [];
+    function add(b) { xs.push(b.x, b.x + b.w); ys.push(b.y, b.y + b.h); }
+    add(B);
+    e.labels.forEach(function (l) { var b = box(l, CUR.root); words.push(b.x + b.w / 2); add(b); });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), s = V.s;
+    var left = (x0 - V.cx) * s + z.W / 2, right = (x1 - V.cx) * s + z.W / 2, top = (y0 - V.cy) * s + z.H / 2, low = (y1 - V.cy) * s + z.H / 2;
+    if (CUR.fontPx * s >= READ_TEXT - 2 && left >= 4 && right <= z.W - 4 && top >= 74 && low <= z.H - 58) return;
+    var rs = READ_TEXT / CUR.fontPx, k = Math.max(rs, Math.min(Math.max(s, rs), (z.W - 40) / (x1 - x0)));
+    var cx = (x1 - x0) * k > z.W - 8 && words.length ? words[0] : (x0 + x1) / 2;
+    glide({ cx: cx, cy: (y0 + y1) / 2, s: k });
+  }
+  /* the names at the top, for a sequence scrolled down past its participants */
+  function buildHeads() {
+    var H = $('#heads');
+    H.textContent = '';
+    H.hidden = true;
+    stage.classList.remove('heads');
+    if (!isSeq()) return;
+    CUR.heads = [];
+    CUR.G.nodes.forEach(function (n) { if (n.el) CUR.heads.push({ n: n, el: H.appendChild(h('span', { text: n.label })) }); });
+    CUR.heads.sort(function (a, b) { return a.n.x - b.n.x; });
+  }
+  function syncHeads() {
+    var H = CUR.heads, z, top, any = false;
+    if (!H) return;
+    z = size(); top = VS.cy - z.H / (2 * VS.s);
+    var on = H.filter(function (q) { var yes = q.n.top < top && q.n.end > top; q.el.hidden = !yes; return yes; });
+    on.forEach(function (q, i) {   /* as wide as the gap to its nearest neighbour */
+      var gap = Math.min(i ? q.n.x - on[i - 1].n.x : 1e6, on[i + 1] ? on[i + 1].n.x - q.n.x : 1e6) * VS.s - 6, x = (q.n.x - VS.cx) * VS.s + z.W / 2;
+      q.el.style.maxWidth = Math.round(Math.max(24, Math.min(gap, 220))) + 'px';
+      q.el.style.transform = 'translateX(' + r2(x) + 'px) translateX(-50%)';
+      if (x > 0 && x < z.W) any = true;
+    });
+    $('#heads').hidden = !any;
+    stage.classList.toggle('heads', any);
+  }
+  function walkIcon() {
+    var g = sv('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    g.appendChild(sv('path', { d: 'M8 5.5v13l10-6.5z', stroke: 'currentColor', 'stroke-width': 2, fill: 'none', 'stroke-linejoin': 'round' }));
+    return g;
+  }
+  function dropIcon() {
+    var g = sv('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    g.appendChild(sv('path', { d: 'M7 7l10 10M17 7L7 17', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
+    return g;
+  }
+
+  /* ---------------------------------------------------------------- the map of the whole drawing */
+  function labelPx(svg) {
+    var l = svg.querySelector('text.messageText') || svg.querySelector('[data-fl-node] .label foreignObject div, [data-fl-node] .label foreignObject span, [data-fl-node] text');
+    var f = l ? parseFloat(getComputedStyle(l).fontSize) : 0;
+    return f > 0 ? f : 16;
+  }
+  function buildMap() {
+    var svg = $('#mmSvg');
+    svg.textContent = '';
+    svg.classList.remove('dim');
+    if (!CUR.G) return;
+    var B = CUR.CB, pad = Math.max(B.w, B.h) * 0.02, W = B.w + 2 * pad, H = B.h + 2 * pad, nodes = new Map(), edges = new Map();
+    var narrow = window.innerWidth <= 600, k = Math.min((narrow ? 112 : 180) / W, (narrow ? 84 : 130) / H);
+    svg.setAttribute('viewBox', [B.x - pad, B.y - pad, W, H].map(r2).join(' '));
+    svg.setAttribute('width', String(Math.max(36, Math.round(W * k))));
+    svg.setAttribute('height', String(Math.max(36, Math.round(H * k))));
+    var gG = sv('g'), gE = sv('g'), gN = sv('g');
+    CUR.G.nodes.forEach(function (n) {
+      if (!n.el) return;
+      var b = box(n.el, CUR.root), r = sv('rect', { x: r2(b.x), y: r2(b.y), width: r2(b.w), height: r2(b.h), 'class': n.group ? 'mm-g' : 'mm-n' });
+      (n.group ? gG : gN).appendChild(r);
+      if (CUR.G.seq) gG.appendChild(sv('path', { d: 'M' + r2(n.x) + ' ' + r2(n.top) + 'V' + r2(n.end), 'class': 'mm-e' }));
+      nodes.set(n.id, r);
+    });
+    CUR.G.edges.forEach(function (e) {
+      edges.set(e.id, e.els.map(function (p) {
+        return gE.appendChild(sv('path', { d: dOf(p), transform: mtx(rel(p, CUR.root)), 'class': 'mm-e' }));
+      }));
+    });
+    [gG, gE, gN].forEach(function (g) { svg.appendChild(g); });
+    CUR.mm = { nodes: nodes, edges: edges, view: svg.appendChild(sv('rect', { id: 'mmView' })) };
+  }
+  /* shown while part of the drawing is off screen; the frame is what the screen shows now */
+  function mapSync() {
+    var m = $('#minimap'), mm = CUR && CUR.mm, btn = $('#mapBtn');
+    btn.setAttribute('aria-pressed', String(!!S.map));
+    btn.disabled = !mm;
+    if (!mm || !VS || !S.map) { m.hidden = true; return; }
+    var z = size(), w = z.W / VS.s, hh = z.H / VS.s, x = VS.cx - w / 2, y = VS.cy - hh / 2, B = CUR.CB, t = 2 / VS.s;
+    m.hidden = x <= B.x + t && y <= B.y + t && x + w >= B.x + B.w - t && y + hh >= B.y + B.h - t;
+    [['x', x], ['y', y], ['width', w], ['height', hh]].forEach(function (a) { mm.view.setAttribute(a[0], r2(a[1])); });
+  }
+  function mapLight(set) {
+    var mm = CUR && CUR.mm;
+    if (!mm) return;
+    $('#mmSvg').classList.toggle('dim', !!set);
+    mm.nodes.forEach(function (r, id) { r.classList.toggle('lit', !!set && set.nodes.has(id)); });
+    mm.edges.forEach(function (list, id) {
+      var on = !!set && set.edges.has(id), u = on && set.up.has(id);
+      list.forEach(function (q) { q.classList.toggle('lit', on); q.classList.toggle('up', u); });
+    });
+  }
+  function toggleMap() { S.map = !S.map; keep(); mapSync(); }
+  /* the first box the flow leaves from (level by level, whatever order the numbers are in) */
+  function firstBox() {
+    var best = null, n = null;
+    CUR.G.edges.forEach(function (e) { if (e.walk && e.badge && (!best || e.walk < best.walk)) best = e; });
+    if (CUR.G.seq) best = CUR.G.edges[0];
+    if (best) n = CUR.G.nodes.get(best.from);
+    if (!n || !n.el) { n = null; CUR.G.nodes.forEach(function (x) { if (!n && x.el && !x.group) n = x; }); }
+    return n;
+  }
+  /* a fresh drawing: Fit, unless that makes its text too small to read; then a readable size at where the flow starts,
+     kept inside the drawing's edges, with the map to show the rest */
+  function startView() {
+    fit();
+    /* a sequence is read down the page, so it can start larger: as wide as the stage when that is readable */
+    var seq = isSeq(), min = seq ? READ_TEXT - 2 : MIN_TEXT;
+    if (!S.readable || !CUR || !CUR.G || !VS || CUR.fontPx * VS.s >= min) return;
+    var z = size(), B = CUR.CB, sc = READ_TEXT / CUR.fontPx, wide = (z.W - 16) / B.w;
+    if (seq && wide * CUR.fontPx >= min) sc = Math.min(sc, wide);
+    var m = Math.min(24, Math.max(8, (z.W - B.w * sc) / 2)) / sc, n = firstBox();
+    var b = n ? box(n.el, CUR.root) : { x: B.x, y: B.y, w: 0, h: 0 };
+    function clamp(c, lo, len, half) { return len + 2 * m <= 2 * half ? lo + len / 2 : Math.min(Math.max(c, lo - m + half), lo + len + m - half); }
+    stopGlide();
+    VS = { cx: clamp(b.x + b.w / 2, B.x, B.w, z.W / (2 * sc)), cy: clamp(b.y + b.h / 2, B.y, B.h, z.H / (2 * sc)), s: sc };
+    FIT = false;
+    apply();
+  }
+
+  /* ---------------------------------------------------------------- moving the view smoothly */
+  var GL = 0, AIM = null;   /* AIM: where the view is sliding to */
+  function reduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function stopGlide() { GL++; FL.gliding = false; }
+  function glide(to) {
+    stopGlide();
+    var my = GL, from = VS, t0 = performance.now(), dur = 260;
+    FIT = false;
+    if (!from || reduced() || document.hidden) { VS = to; apply(); return; }
+    FL.gliding = true;
+    AIM = to;
+    requestAnimationFrame(function step(now) {
+      if (my !== GL) return;
+      var t = Math.min(1, Math.max(0, (now - t0) / dur)), k = 1 - Math.pow(1 - t, 3);
+      VS = { cx: from.cx + (to.cx - from.cx) * k, cy: from.cy + (to.cy - from.cy) * k, s: from.s * Math.pow(to.s / from.s, k) };
+      apply();
+      if (t < 1) requestAnimationFrame(step); else FL.gliding = false;
+    });
+  }
+
+  function pathSet(i) {
+    var p = TR.paths[i], nodes = new Set([p.start]), edges = new Set();
+    p.edges.forEach(function (e) { edges.add(e.id); nodes.add(e.to); });
+    return { nodes: nodes, edges: edges, up: p.back ? edges : new Set() };
+  }
+  function currentSet() {
+    if (!TR) return null;
+    if (HOVER >= 0) return pathSet(HOVER);
+    if (WALK) return walkSet();
+    if (SEL && SEL.path >= 0) return pathSet(SEL.path);
+    return { nodes: TR.nodes, edges: TR.edges, up: TR.up };
+  }
+
+  function swapMarker(p, on, upward) {
+    ['marker-end', 'marker-start'].forEach(function (a) {
+      var keepA = 'data-fl-' + a;
+      if (!on) {
+        if (p.hasAttribute(keepA)) { p.setAttribute(a, p.getAttribute(keepA)); p.removeAttribute(keepA); }
+        return;
+      }
+      var url = p.getAttribute(a), m = /url\(["']?#([^)"']+)["']?\)/.exec(url || '');
+      if (!m) return;
+      var svg = CUR.svg, id = m[1] + (upward ? '-flu' : '-fl'), acc = upward ? upColour() : accent();
+      if (!svg.querySelector('#' + CSS.escape(id))) {
+        var src = svg.querySelector('#' + CSS.escape(m[1]));
+        if (!src) return;
+        var c = src.cloneNode(true);
+        c.id = id;
+        c.querySelectorAll('*').forEach(function (x) {
+          if (getComputedStyle(x).fill !== 'none') x.style.setProperty('fill', acc, 'important');
+          x.style.setProperty('stroke', acc, 'important');
+        });
+        src.parentNode.appendChild(c);
+      }
+      p.setAttribute(keepA, url);
+      p.setAttribute(a, 'url(#' + id + ')');
+    });
+  }
+
+  function ring(e) {
+    if (!e || isSeq()) return;
+    if (e.badge && numsShown()) e.badge.classList.add('fl-sel');
+    else if (e.label) e.labels.forEach(function (l) { l.classList.add('fl-sel'); });
+  }
+  function light() {
+    if (!CUR || !CUR.G) return;
+    var svg = CUR.svg, G = CUR.G, set = currentSet();
+    svg.querySelectorAll('.fl-lit,.fl-up').forEach(function (e) { e.classList.remove('fl-lit', 'fl-up'); });
+    svg.querySelectorAll('.fl-sel,.fl-next,.fl-past').forEach(function (e) { e.classList.remove('fl-sel', 'fl-next', 'fl-past'); });
+    svg.querySelectorAll('[data-fl-marker-end],[data-fl-marker-start]').forEach(function (p) { swapMarker(p, false); });
+    svg.classList.toggle('fl-dim', !!set);
+    mapLight(set);
+    if (!set) return;
+    set.nodes.forEach(function (id) { var n = G.nodes.get(id); if (n && n.el) (n.els || [n.el]).forEach(function (x) { x.classList.add('fl-lit'); }); });
+    set.edges.forEach(function (id) {
+      var e = G.byId.get(id);
+      if (!e) return;
+      var u = set.up.has(id);
+      e.els.forEach(function (p) { p.classList.add('fl-lit'); if (u) p.classList.add('fl-up'); swapMarker(p, true, u); });
+      e.labels.concat(e.extra || []).forEach(function (l) { l.classList.add('fl-lit'); });
+      if (e.badge) { e.badge.classList.add('fl-lit'); if (u) e.badge.classList.add('fl-up'); }
+    });
+    if (set.past) {
+      set.past.forEach(function (id) {
+        var x = G.byId.get(id);
+        x.els.concat(x.labels, x.extra, x.badge ? [x.badge] : []).forEach(function (el) { el.classList.add('fl-past'); });
+      });
+    }
+    if (set.nextE) {   /* walking: the steps still to come show faintly; the current arrow and where it lands are ringed */
+      set.nextE.forEach(function (id) {
+        var x = G.byId.get(id);
+        if (x) x.els.concat(x.labels, x.badge ? [x.badge] : []).forEach(function (el) { el.classList.add('fl-next'); });
+      });
+      set.nextN.forEach(function (id) { var x = G.nodes.get(id); if (x && x.el) x.el.classList.add('fl-next'); });
+      ring(set.cur);
+      var to = G.nodes.get(set.cur.to);
+      if (to && to.el) to.el.classList.add('fl-sel');
+    } else if (SEL.kind === 'node') {
+      var n = G.nodes.get(SEL.id);
+      if (n && n.el) n.el.classList.add('fl-sel');
+    } else if (SEL.kind === 'pick') {   /* every picked arrow that is lit has its number ringed */
+      SEL.ids.forEach(function (id) { if (set.edges.has(id)) ring(G.byId.get(id)); });
+    } else ring(G.byId.get(SEL.id));
+  }
+
+  function select(sel) {
+    if (!CUR || !CUR.G) return;
+    SEL = sel ? { kind: sel.kind, id: sel.id, ids: sel.ids ? sel.ids.slice() : null, path: -1 } : null;
+    HOVER = -1;
+    WALK = null;
+    walkBar();
+    TR = SEL ? trace(CUR.G, SEL) : null;
+    renderPanel();
+    light();
+  }
+  /* Ctrl+click on an arrow: add it to the picked arrows, or drop it if it is already picked. An arrow selected by a
+     plain click is the first pick; picking from a box starts afresh */
+  function togglePick(id) {
+    if (!CUR || !CUR.G || !CUR.G.byId.has(id)) return;
+    var ids = !SEL ? [] : SEL.kind === 'pick' ? SEL.ids.slice() : SEL.kind === 'edge' ? [SEL.id] : [];
+    var at = ids.indexOf(id);
+    if (at >= 0) ids.splice(at, 1); else ids.push(id);
+    select(ids.length ? { kind: 'pick', ids: ids } : null);
+  }
+  function choosePath(i) {
+    if (!SEL) return;
+    SEL.path = i;
+    HOVER = -1;
+    WALK = null;
+    walkBar();
+    syncFocusBtn();
+    $('#pathList').querySelectorAll('.fl-path').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.i === i)); });
+    $('#allPaths').setAttribute('aria-pressed', String(i < 0));
+    light();
+  }
+
+  /* ---------------------------------------------------------------- the panel */
+  function nodeName(id) { var n = CUR.G.nodes.get(id); return n ? n.label : id; }
+
+  function pathRow(p, i) {
+    var seq = h('span', { 'class': 'seq' });
+    /* a way in that comes round a loop starts where the loop closes */
+    if (p.back && p.loop) seq.appendChild(h('span', { 'class': 'lp', text: '↻ round a loop from ' }));
+    seq.appendChild(h('span', { 'class': 'st', text: nodeName(p.start) }));
+    p.edges.forEach(function (e, j) {
+      var no = tag(e);
+      seq.appendChild(h('span', { 'class': no ? 'an' : 'ar', text: no || '→', title: cap(arrowName(e)) + (lbl(e) ? ': ' + lbl(e) : '') }));
+      if (!p.back && p.loop && j === p.edges.length - 1) seq.appendChild(h('span', { 'class': 'lp', text: '↻ loops back to ' + nodeName(p.loop) }));
+      else seq.appendChild(h('span', { 'class': 'st', text: nodeName(e.to) }));
+      seq.appendChild(document.createTextNode(' '));
+    });
+    if (!p.edges.length) seq.appendChild(h('span', { 'class': 'lp', text: p.back ? ' (a start box: nothing leads into it)' : ' (an end box: nothing comes after it)' }));
+    var k = i < TR.nBack ? i + 1 : i - TR.nBack + 1, one = oneByOne();
+    var pn = one ? (p.edges.length ? 'Arrow' + (tag(p.edges[0]) ? ' ' + tag(p.edges[0]) : '') : 'No arrow') : 'Path ' + k + ' · ' + plural(p.edges.length, 'step', 'steps');
+    var b = h('button', { 'class': 'fl-path' + (p.back ? ' up' : ''), type: 'button', 'data-i': String(i), 'aria-pressed': String(SEL.path === i) },
+      [h('span', { 'class': 'pn', text: pn }), seq]);
+    b.addEventListener('click', function () { choosePath(SEL.path === i ? -1 : i); });
+    b.addEventListener('mouseenter', function () { HOVER = i; light(); });
+    b.addEventListener('mouseleave', function () { HOVER = -1; light(); });
+    b.addEventListener('focus', function () { HOVER = i; light(); });
+    b.addEventListener('blur', function () { HOVER = -1; light(); });
+    var w;
+    if (TR.dir === 'pick') {   /* a picked arrow has nothing to walk; this button drops it instead */
+      w = h('button', { 'class': 'fl-drop', type: 'button', 'aria-label': 'Drop ' + arrowName(p.edges[0]) + ' from the picked ones', title: 'Drop this arrow (or Ctrl+click it in the drawing)' }, [dropIcon()]);
+      w.addEventListener('click', function () { togglePick(p.edges[0].id); });
+    } else {
+      w = h('button', { 'class': 'fl-walk', type: 'button', 'aria-label': 'Walk ' + rowName(i) + ' one step at a time', title: 'Walk this path one step at a time (→ and ←, Esc stops)' }, [walkIcon()]);
+      if (!p.edges.length) w.disabled = true;
+      w.addEventListener('click', function () { walkStart(i); });
+    }
+    var c = h('button', { 'class': 'fl-copy', type: 'button', 'aria-label': 'Copy ' + rowName(i) + ' as text', title: one ? 'Copy this arrow as text' : 'Copy this path as text' }, [copyIcon()]);
+    c.addEventListener('click', function () { copyText(pathText(p), c); });
+    return h('li', {}, [b, w, c]);
+  }
+
+  /* the right-hand strip: there whenever the pane is not, with the number of paths of what is traced */
+  function railMark(G, open) {
+    var r = $('#panelRail'), c = $('#railCount'), one = oneByOne(), n = SEL && TR ? (one ? TR.edges.size : TR.paths.length) : 0;
+    r.hidden = !G || open;
+    c.hidden = !SEL || (isSeq() && SEL.kind === 'edge');
+    c.textContent = SEL ? n + (TR && TR.more ? '+' : '') : '';
+    r.title = SEL ? 'Show the side pane: ' + (isSeq() ? plural(n, 'message', 'messages') : one ? plural(n, 'arrow', 'arrows') : plural(n, 'path', 'paths')) : 'Show the side pane';
+    r.setAttribute('aria-label', r.title);
+  }
+  /* folded (panelOff) means it stays shut, even when you trace something, until you open it again */
+  /* the side pane for a sequence: its messages in order, or those of the participant picked */
+  function seqList() { return SEL && SEL.kind === 'node' ? TR.run : CUR.G.edges; }
+  function renderSeq(G) {
+    var n = SEL && SEL.kind === 'node' ? G.nodes.get(SEL.id) : null, e = SEL && SEL.kind === 'edge' ? G.byId.get(SEL.id) : null;
+    var list = seqList(), sub = $('#selSub'), al = $('#arrowList'), here = null, inn, self;
+    $('#selBox').hidden = true;
+    $('#overBox').hidden = false;
+    $('#selKind').textContent = n ? 'Participant' : e ? 'Message' : 'This diagram';
+    $('#selTitle').textContent = n ? n.label : e ? (tag(e) ? 'Message ' + tag(e) + ' · ' : '') + ends(e) : 'Messages';
+    sub.textContent = n ? (n.label === n.id ? '' : 'id ' + n.id) : e ? (lbl(e) ? '“' + lbl(e) + '”' : '') + (e.where ? (lbl(e) ? ' · ' : '') + e.where : '') : '';
+    sub.hidden = !sub.textContent;
+    if (n) {
+      self = n.out.filter(function (x) { return x.to === n.id; }).length;
+      inn = n.inn.length - self;
+      $('#selStats').textContent = [plural(inn, 'message in', 'messages in'), plural(n.out.length - self, 'message out', 'messages out')].concat(self ? [self + ' to itself'] : []).join(' · ');
+    } else $('#selStats').textContent = plural(G.nodes.size, 'participant', 'participants') + ' · ' + plural(G.edges.length, 'message', 'messages');
+    $('#arrowHead').textContent = (n ? 'Its messages, in order' : 'Messages, in order') + (ownUsed() ? ', with the diagram\'s own numbers' : '');
+    $('#ownNote').hidden = !G.own;
+    $('#ownNote').textContent = !G.own ? '' : ownUsed() ? 'This diagram has its own numbers, so Flow Lens uses those. Press N, or the Numbers button, to show Flow Lens\'s.'
+      : 'These are Flow Lens\'s numbers. Press N, or the Numbers button, to go back to the diagram\'s own.';
+    $('#seqBtns').hidden = !list.length;
+    $('#seqWalk').textContent = WALK ? 'Stop walking' : n ? 'Walk ' + (list.length === 1 ? 'its message' : 'its ' + list.length + ' messages') : e ? 'Walk from here' : 'Walk through it';
+    al.textContent = '';
+    list.forEach(function (x) {
+      var on = WALK ? TR.run[WALK.k - 1] === x : e === x;
+      var b = h('button', { type: 'button', 'aria-current': String(on), title: 'Light this message', onclick: function () { select({ kind: 'edge', id: x.id }); seqView(x); } }, [
+        h('span', { 'class': tag(x) ? 'num' : 'num none', text: tag(x) || '→' }),
+        h('span', {}, [ends(x), x.where ? h('small', { text: x.where }) : null]),
+        lbl(x) ? h('em', { text: lbl(x) }) : null]);
+      al.appendChild(h('li', {}, [b]));
+      if (on) here = b;
+    });
+    if (here) here.scrollIntoView({ block: 'nearest' });
+  }
+  function copySeq() {
+    var n = SEL && SEL.kind === 'node' ? nodeName(SEL.id) : null, list = seqList();
+    copyText([n ? 'Messages of "' + n + '" · ' + plural(list.length, 'message', 'messages') : 'Sequence · ' + plural(CUR.G.nodes.size, 'participant', 'participants') + ' · ' + plural(list.length, 'message', 'messages')]
+      .concat(list.map(function (x) {
+        return (tag(x) ? tag(x) + '. ' : '- ') + ends(x) + (lbl(x) ? ': ' + lbl(x) : '') + (x.where ? ' [' + x.where + ']' : '');
+      })).join('\n'), $('#seqCopy'));
+  }
+  function arrowTitle(e) { return (tag(e) ? 'Arrow ' + tag(e) + ' · ' : '') + ends(e); }
+  /* by number when every arrow has one; arrows a diagram left unnumbered stay where they are written */
+  function listed(G) {
+    var vis = G.edges.filter(function (x) { return !x.hidden; });
+    if (!ownUsed()) return vis.sort(function (a, b) { return a.num - b.num; });
+    return vis.every(function (x) { return x.own; }) ? vis.sort(function (a, b) { return a.ownV - b.ownV || a.own.localeCompare(b.own, undefined, { numeric: true }); }) : vis;
+  }
+  /* inside Review Buddy the pane opens only from its button (and then stays): opened by a click it would move the drawing
+     between the two clicks of a double-click, and in a narrow tool window it takes half the height */
+  function showPanel() { S.panelOff = false; if (!SEL || EMBED) S.pinned = true; keep(); renderPanel(); }
+  function hidePanel() { S.panelOff = true; S.pinned = false; keep(); renderPanel(); }
+  function renderPanel() {
+    var G = CUR && CUR.G, open = !!G && !S.panelOff && (S.pinned || (!!SEL && !EMBED));
+    $('#panelBtn').setAttribute('aria-pressed', String(open));
+    panel.hidden = !open;
+    railMark(G, open);
+    var seq = !!G && !!G.seq;
+    $('#legend').querySelectorAll('.k-role').forEach(function (e) { e.hidden = !S.roles || seq; });
+    $('#lgAfter').lastChild.textContent = seq ? 'What it sends' : 'Where it goes';
+    $('#lgBefore').lastChild.textContent = seq ? 'What it receives' : 'What leads here';
+    $('#legend').hidden = seq && !(SEL && SEL.kind === 'node');
+    $('#seqHint').hidden = !seq || !!SEL;
+    $('#flowHint').hidden = seq;
+    $('#seqBtns').hidden = true;
+    /* the legend names the colours in use: those of what is traced, else those of the way chosen */
+    $('#lgBefore').hidden = SEL && TR ? !TR.up.size && TR.dir !== 'before' : S.dir === 'after';
+    $('#lgAfter').hidden = SEL && TR ? TR.edges.size <= TR.up.size && TR.dir !== 'after' : S.dir === 'before';
+    $('#dirSeg').hidden = !SEL || SEL.kind === 'pick' || seq;
+    ['before', 'after', 'both', 'just'].forEach(function (d) { $('#dir' + d.charAt(0).toUpperCase() + d.slice(1)).setAttribute('aria-pressed', String(S.dir === d)); });
+    if (open && seq) {
+      renderSeq(G);
+    } else if (open) {
+      var sub = $('#selSub'), list = $('#pathList');
+      list.textContent = '';
+      $('#selBox').hidden = !SEL;
+      $('#overBox').hidden = !!SEL;
+      if (SEL) {
+        var way = { after: 'From', before: 'Into', both: 'Through', just: 'Just this' }[TR.dir];
+        if (SEL.kind === 'pick') {
+          var nums = TR.paths.map(function (p) { return tag(p.edges[0]); });
+          $('#selKind').textContent = 'Picked arrows';
+          $('#selTitle').textContent = nums.length === 1 ? arrowTitle(TR.paths[0].edges[0])
+            : nums.every(Boolean) ? 'Arrows ' + nums.join(', ') : plural(nums.length, 'arrow', 'arrows');
+          sub.hidden = false;
+          sub.textContent = 'Ctrl+click more arrows to add them, or a picked one to drop it.';
+        } else if (SEL.kind === 'node') {
+          var n = G.nodes.get(SEL.id);
+          $('#selKind').textContent = way + (n.group ? ' group' : ' box');
+          $('#selTitle').textContent = n.label;
+          sub.hidden = n.label === n.id;
+          sub.textContent = 'id ' + n.id;
+        } else {
+          var e = TR.first;
+          $('#selKind').textContent = way + ' arrow';
+          $('#selTitle').textContent = arrowTitle(e);
+          sub.hidden = !lbl(e);
+          sub.textContent = lbl(e) ? '“' + lbl(e) + '”' : '';
+        }
+        var bits = [plural(TR.nodes.size, 'box', 'boxes'), plural(TR.edges.size, 'arrow', 'arrows')];
+        if (TR.dir === 'just' && SEL.kind === 'node') {
+          bits = [bits[0], plural(TR.up.size, 'arrow in', 'arrows in'), plural(TR.edges.size - TR.up.size, 'arrow out', 'arrows out')];
+        } else if (!oneByOne()) {
+          if (TR.dir !== 'after') bits.push(plural(TR.starts, 'start box', 'start boxes'));
+          if (TR.dir !== 'before') bits.push(plural(TR.ends, 'end box', 'end boxes'));
+          bits.push(TR.more ? 'more than ' + TR.paths.length + ' paths' : plural(TR.paths.length, 'path', 'paths'));
+        }
+        $('#selStats').textContent = bits.join(' · ');
+        $('#pathsHead').textContent = TR.dir === 'pick' ? 'In the order picked' : TR.dir === 'just' ? (SEL.kind === 'node' ? 'Its own arrows' : 'Just this arrow')
+          : { after: 'Where it can go', before: 'What leads here', both: 'Both ways' }[TR.dir];
+        var frag = document.createDocumentFragment();
+        TR.paths.forEach(function (p, i) {
+          if (TR.split && (i === 0 || i === TR.nBack)) frag.appendChild(h('li', { 'class': 'ph', text: i < TR.nBack ? 'Leads here' : 'Goes on from here' }));
+          frag.appendChild(pathRow(p, i));
+        });
+        list.appendChild(frag);
+        $('#allPaths').textContent = oneByOne() ? 'All arrows' : 'All paths';
+        $('#allPaths').setAttribute('aria-pressed', String(SEL.path < 0));
+        syncFocusBtn();
+        $('#pathMore').hidden = !TR.more;
+        $('#pathMore').textContent = TR.more ? 'Showing the first ' + CAP + ' paths' + (TR.dir === 'both' ? ' each way' : '') + '. The lit area above still covers every one.' : '';
+      } else {
+        $('#selKind').textContent = 'This diagram';
+        $('#selTitle').textContent = 'Steps';
+        sub.hidden = true;
+        var vis = listed(G), own = ownUsed();
+        $('#arrowHead').textContent = own ? (G.own === 'arrows' ? 'Arrows, with the diagram\'s own numbers' : 'Arrows')
+          : S.order === 'walk' ? 'Arrows, level by level' : 'Arrows, in the order written';
+        $('#ownNote').hidden = !G.own;
+        $('#ownNote').textContent = !G.own ? '' : !own ? 'These are Flow Lens\'s numbers. Press N, or the Numbers button, to go back to the diagram\'s own.'
+          : (G.own === 'arrows' ? 'This diagram has its own numbers, so Flow Lens uses those. '
+            : 'The boxes of this diagram have their own numbers, so Flow Lens adds none to the arrows. ') + 'Press N, or the Numbers button, to show Flow Lens\'s.';
+        var counts = { start: 0, decision: 0, end: 0 }, boxes = 0;
+        G.nodes.forEach(function (x) { if (!x.group) boxes++; if (x.role) counts[x.role]++; });
+        $('#selStats').textContent = [plural(boxes, 'box', 'boxes'), plural(vis.length, 'arrow', 'arrows'), plural(counts.start, 'start', 'starts'),
+          plural(counts.decision, 'decision', 'decisions'), plural(counts.end, 'end', 'ends')].join(' · ');
+        var al = $('#arrowList');
+        al.textContent = '';
+        vis.forEach(function (x) {
+          al.appendChild(h('li', {}, [h('button', { type: 'button', title: 'Click to trace it, Ctrl+click to pick it', onclick: function (ev) {
+            if (ev.ctrlKey || ev.metaKey || ev.shiftKey) togglePick(x.id); else select({ kind: 'edge', id: x.id });
+          } }, [
+            h('span', { 'class': tag(x) ? 'num' : 'num none', text: tag(x) || '→' }),
+            h('span', { text: ends(x) }),
+            lbl(x) ? h('em', { text: lbl(x) }) : null])]));
+        });
+      }
+    }
+    onResize();
+  }
+
+  /* a path as one line of text: names, and each arrow's number (and label) in brackets */
+  function pathText(p) {
+    var t = (p.back && p.loop ? '↻ round a loop from ' : '') + nodeName(p.start);
+    p.edges.forEach(function (e, j) {
+      var said = [tag(e), lbl(e)].filter(Boolean).join(': ');
+      t += said ? ' → [' + said + '] → ' : ' → ';
+      t += !p.back && p.loop && j === p.edges.length - 1 ? '↻ loops back to ' + nodeName(p.loop) : nodeName(e.to);
+    });
+    if (!p.edges.length) t += p.back ? ' (a start box: nothing leads into it)' : ' (an end box: nothing comes after it)';
+    return t;
+  }
+  function copyAll() {
+    if (!TR || !SEL) return;
+    var G = CUR.G, what = '', lines = [];
+    if (SEL.kind === 'node') what = (G.nodes.get(SEL.id).group ? 'group' : 'box') + ' "' + nodeName(SEL.id) + '"';
+    else if (SEL.kind === 'edge') what = arrowName(TR.first) + (tag(TR.first) ? ' (' + ends(TR.first) + ')' : '');
+    if (TR.dir === 'pick') lines.push(plural(TR.paths.length, 'picked arrow', 'picked arrows'));
+    else if (TR.dir === 'just') lines.push(SEL.kind === 'node' ? 'Arrows in and out of ' + what : 'Just ' + what);
+    else lines.push({ after: 'Where it can go from ', before: 'What leads into ', both: 'Both ways through ' }[TR.dir] + what + ' · ' + plural(TR.paths.length, 'path', 'paths'));
+    TR.paths.forEach(function (p, i) {
+      if (TR.split && (i === 0 || i === TR.nBack)) lines.push(i < TR.nBack ? 'Leads here:' : 'Goes on from here:');
+      lines.push((i < TR.nBack ? i + 1 : i - TR.nBack + 1) + '. ' + pathText(p));
+    });
+    if (TR.more) lines.push('(only the first ' + CAP + ' paths' + (TR.dir === 'both' ? ' each way' : '') + ')');
+    copyText(lines.join('\n'), $('#copyPaths'));
+  }
+  function copyIcon() {
+    var g = sv('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    g.appendChild(sv('rect', { x: 8, y: 8, width: 12, height: 12, rx: 2, stroke: 'currentColor', 'stroke-width': 2, fill: 'none' }));
+    g.appendChild(sv('path', { d: 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2', stroke: 'currentColor', 'stroke-width': 2, fill: 'none' }));
+    return g;
+  }
+  /* the clipboard, with the old way as a fallback; the button says Copied for a moment */
+  function copyText(text, btn) {
+    FL.lastCopied = text;
+    var put = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'));
+    return put.then(function () { return true; }, function () {
+      var ta = h('textarea', { 'aria-hidden': 'true', style: 'position:fixed;left:-9999px;top:0' }), ok = false;
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      ta.remove();
+      return ok;
+    }).then(function (ok) {
+      if (!btn) return;
+      var plain = btn.id === 'copyPaths' || btn.id === 'seqCopy', was = btn.dataset.was || (plain ? 'Copy all' : btn.getAttribute('aria-label'));
+      btn.dataset.was = was;
+      btn.setAttribute('aria-label', ok ? 'Copied' : 'Could not copy');
+      if (plain) btn.textContent = ok ? 'Copied' : 'Could not copy';
+      btn.classList.toggle('done', ok);
+      clearTimeout(btn.flTimer);
+      btn.flTimer = setTimeout(function () {
+        btn.setAttribute('aria-label', was);
+        if (plain) btn.textContent = was;
+        btn.classList.remove('done');
+      }, 1600);
+    });
+  }
+
+  /* ---------------------------------------------------------------- find a box */
+  var FIND = { list: [], at: 0 };
+  function openFind() {
+    if (!CUR || !CUR.G) return;
+    $('#find').hidden = false;
+    $('#findInput').select();
+    $('#findInput').focus();
+    runFind();
+  }
+  function closeFind(back) {
+    if ($('#find').hidden) return;
+    $('#find').hidden = true;
+    if (back) stage.focus();
+  }
+  function runFind() {
+    var q = $('#findInput').value.trim().toLowerCase(), G = CUR && CUR.G, out = [], seen = new Set();
+    function add(r) { if (!seen.has(r.kind + r.id)) { seen.add(r.kind + r.id); out.push(r); } }
+    if (G && q) {
+      G.edges.forEach(function (e) {   /* by the number in use: 1 also finds an arrow the diagram calls F01 */
+        if (!e.hidden && (tag(e).toLowerCase() === q || (ownUsed() && e.own && /^\d+$/.test(q) && e.ownV === +q))) add({ kind: 'edge', id: e.id, rank: 0, e: e });
+      });
+      G.nodes.forEach(function (n) {
+        if (n.group && !n.out.length && !n.inn.length) return;   /* a group with no arrows cannot be traced */
+        var l = n.label.toLowerCase(), i = n.id.toLowerCase();
+        var r = l.indexOf(q) === 0 ? 1 : i.indexOf(q) === 0 ? 2 : l.indexOf(q) > 0 ? 3 : i.indexOf(q) > 0 ? 4 : 0;
+        if (r) add({ kind: 'node', id: n.id, rank: r, n: n });
+      });
+      if (q.length >= 2) G.edges.forEach(function (e) { if (!e.hidden && e.label && e.label.toLowerCase().indexOf(q) >= 0) add({ kind: 'edge', id: e.id, rank: 5, e: e }); });
+    }
+    out.sort(function (a, b) { return a.rank - b.rank || (a.n && b.n ? a.n.order - b.n.order : 0) || (a.e && b.e ? a.e.num - b.e.num : 0); });
+    FIND.list = out.slice(0, 60);
+    FIND.at = 0;
+    var ul = $('#findList');
+    ul.textContent = '';
+    FIND.list.forEach(function (r, i) {
+      var li = h('li', { 'class': 'fo', role: 'option', id: 'fo' + i, 'aria-selected': String(i === 0) }, [
+        h('span', { 'class': 'fk', text: r.kind === 'edge' ? ((G.seq ? 'Message ' : 'Arrow ') + tag(r.e)).trim() : G.seq ? 'Participant' : r.n.group ? 'Group' : 'Box' }),
+        h('span', { 'class': 'fn', text: r.kind === 'edge' ? ends(r.e) + (lbl(r.e) ? ' (' + lbl(r.e) + ')' : '') : r.n.label }),
+        r.kind === 'node' && r.n.label !== r.n.id ? h('span', { 'class': 'fi', text: r.n.id }) : null]);
+      li.addEventListener('click', function () { pickFind(i); });
+      li.addEventListener('mousemove', function () { if (FIND.at !== i) { FIND.at = i; markFind(); } });
+      ul.appendChild(li);
+    });
+    $('#findNone').hidden = !q || FIND.list.length > 0;
+    markFind();
+  }
+  function markFind() {
+    var items = $('#findList').children;
+    Array.prototype.forEach.call(items, function (li, i) { li.setAttribute('aria-selected', String(i === FIND.at)); });
+    $('#findInput').setAttribute('aria-activedescendant', items[FIND.at] ? items[FIND.at].id : '');
+    if (items[FIND.at]) items[FIND.at].scrollIntoView({ block: 'nearest' });
+  }
+  function pickFind(i) {
+    var r = FIND.list[i];
+    if (!r) return;
+    closeFind(true);
+    select({ kind: r.kind, id: r.id });
+    zoomTo(r.kind === 'node' ? r.n.el : numsShown() && r.e.badge ? r.e.badge : (r.e.label && r.e.labels[0]) || r.e.main);
+  }
+  /* bring a box or an arrow to the middle; zoom in to at least actual size, but keep all of it on screen */
+  function zoomTo(el) {
+    if (!CUR || !el || !VS) return;
+    stopGlide();
+    var b = box(el, CUR.root), z = size(), pad = 80;
+    var s = Math.min(Math.max(VS.s, 1), (z.W - pad) / Math.max(b.w, 1), (z.H - pad) / Math.max(b.h, 1));
+    VS = { cx: b.x + b.w / 2, cy: b.y + b.h / 2, s: Math.max(0.02, Math.min(8, s)) };
+    FIT = false;
+    apply();
+  }
+  $('#findBtn').addEventListener('click', function () { if ($('#find').hidden) openFind(); else closeFind(true); });
+  $('#findInput').addEventListener('input', runFind);
+  $('#findInput').addEventListener('keydown', function (e) {
+    var n = FIND.list.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (n) { FIND.at = (FIND.at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; markFind(); }
+    } else if (e.key === 'Enter') { e.preventDefault(); pickFind(FIND.at); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFind(true); }
+  });
+
+  /* ---------------------------------------------------------------- fit, zoom, pan */
+  var VS = null, FIT = true, lastW = 0, lastH = 0;
+  function size() { var r = stage.getBoundingClientRect(); return { W: r.width, H: r.height }; }
+  function apply() {
+    if (!CUR || !VS) return;
+    var z = size();
+    if (!z.W || !z.H) return;
+    lastW = z.W; lastH = z.H;
+    CUR.svg.setAttribute('viewBox', [VS.cx - z.W / (2 * VS.s), VS.cy - z.H / (2 * VS.s), z.W / VS.s, z.H / VS.s].map(r2).join(' '));
+    showZoom();
+    mapSync();
+    syncHeads();
+  }
+  function fit() {
+    if (!CUR) return;
+    var z = size(), B = CUR.CB;
+    if (!z.W || !z.H) return;
+    stopGlide();
+    var m = Math.min(24, Math.min(z.W, z.H) * 0.04);
+    function place(reserve) {   /* reserve: px kept free at the bottom, for the zoom bar */
+      var s = Math.max(0.02, Math.min((z.W - 2 * m) / B.w, (z.H - reserve - 2 * m) / B.h, 2.5));
+      VS = { cx: B.x + B.w / 2, cy: B.y + B.h / 2 + reserve / (2 * s), s: s };
+      apply();
+    }
+    FIT = true;
+    place(0);
+    if (underZoombar()) place(zoombar.getBoundingClientRect().height + 12);
+  }
+  /* would a box, label or number sit under the zoom bar? then fit into the space above it instead */
+  function underZoombar() {
+    var zr = zoombar.getBoundingClientRect();
+    if (!CUR || !zr.width) return false;
+    var parts = CUR.svg.querySelectorAll('g.node, g.rough-node, g.edgeLabel, .fl-badge, g.cluster-label');
+    for (var i = 0; i < parts.length; i++) {
+      var r = parts[i].getBoundingClientRect();
+      if (r.width > 1 && r.left < zr.right && zr.left < r.right && r.top < zr.bottom && zr.top < r.bottom) return true;
+    }
+    return false;
+  }
+  function zoomAt(f, px, py) {
+    if (!CUR || !VS) return;
+    stopGlide();
+    var z = size(), ns = Math.min(8, Math.max(0.02, VS.s * f));
+    var x = VS.cx + (px - z.W / 2) / VS.s, y = VS.cy + (py - z.H / 2) / VS.s;
+    VS = { cx: x - (px - z.W / 2) / ns, cy: y - (py - z.H / 2) / ns, s: ns };
+    FIT = false;
+    apply();
+  }
+  /* the zoom as a field: what is typed counts on Enter or when the field is left, around the middle of the view.
+     ZTYPED: something was typed since; until then the field may show a rounded zoom, which is never applied */
+  var ZTYPED = false;
+  function showZoom() { if (!ZTYPED) zoomLbl.value = VS ? Math.round(VS.s * 100) + '%' : '100%'; }
+  function typedZoom(text) {   /* '75', '75 %', '62.5' or '62,5' as a scale; NaN when it is no number */
+    var m = /^\s*([+-]?\d+(?:\.\d+|,\d{1,2})?)\s*%?\s*$/.exec(text);
+    return m ? parseFloat(m[1].replace(',', '.')) / 100 : NaN;
+  }
+  function endZoom(use) {
+    var s = use && ZTYPED ? typedZoom(zoomLbl.value) : NaN;
+    ZTYPED = false;
+    if (CUR && VS && !isNaN(s)) zoomCenter(s / VS.s);   /* zoomAt keeps the limits */
+    showZoom();
+  }
+  zoomLbl.addEventListener('focus', function () { zoomLbl.select(); });
+  zoomLbl.addEventListener('input', function () { ZTYPED = true; });
+  zoomLbl.addEventListener('blur', function () { endZoom(true); });
+  zoomLbl.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== 'Escape' || e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();   /* Esc here only leaves the field; a trace or a walk stays */
+    endZoom(e.key === 'Enter');
+    stage.focus({ preventScroll: true });   /* so F, 0, + and − work again */
+  });
+  function zoomCenter(f) { var z = size(); zoomAt(f, z.W / 2, z.H / 2); }
+  function actual() { if (!VS) return; stopGlide(); VS.s = 1; FIT = false; apply(); }
+  function pan(dx, dy) { if (!VS) return; stopGlide(); VS.cx -= dx / VS.s; VS.cy -= dy / VS.s; FIT = false; apply(); }
+  function onResize() {
+    var z = size();
+    if (!CUR || (z.W === lastW && z.H === lastH)) return;
+    if (FIT) fit(); else apply();
+  }
+  if (window.ResizeObserver) new ResizeObserver(onResize).observe(stage);
+  window.addEventListener('resize', onResize);
+
+  var ptrs = new Map(), drag = null, pinch = null;
+  function pdist() { var a = Array.from(ptrs.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+  stage.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('.zoombar,#find,#minimap,#stageTop')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, target: e.target };
+    else if (ptrs.size === 2) { pinch = { d: pdist(), s: VS ? VS.s : 1 }; if (drag) drag.moved = true; }
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && ptrs.size === 2 && VS) {
+      var a = Array.from(ptrs.values()), r = stage.getBoundingClientRect();
+      zoomAt(pinch.s * pdist() / pinch.d / VS.s, (a[0].x + a[1].x) / 2 - r.left, (a[0].y + a[1].y) / 2 - r.top);
+      return;
+    }
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) {
+      drag.moved = true;
+      try { stage.setPointerCapture(e.pointerId); } catch (err) { /* already released */ }
+      stage.classList.add('panning');
+    }
+    if (drag.moved) pan(e.clientX - drag.x, e.clientY - drag.y);
+    drag.x = e.clientX; drag.y = e.clientY;
+  });
+  function pointerEnd(e) {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId);
+    if (drag && e.pointerId === drag.id) {
+      if (!drag.moved && e.type === 'pointerup') clickOn(drag.target, e.ctrlKey || e.metaKey || e.shiftKey);
+      drag = null;
+      stage.classList.remove('panning');
+    }
+    if (ptrs.size < 2) pinch = null;
+  }
+  stage.addEventListener('pointerup', pointerEnd);
+  stage.addEventListener('pointercancel', pointerEnd);
+  /* a pinch on a Mac's trackpad doesn't reach a page inside IntelliJ; the plugin hands it in as many small factors around
+     a point of the window (FL.pinch). The drawing follows once a frame. The same fingers send wheel steps too, which would
+     zoom on top of it, so the wheel rests until PINCH_REST ms after the last factor */
+  var PINCH_REST = 150, given = null, givenAt = -PINCH_REST;
+  function pinchBy(f, x, y) {
+    if (!CUR || !VS || !(f > 0) || !isFinite(f)) return;
+    givenAt = performance.now();
+    if (given) { given.f *= f; given.x = x; given.y = y; return; }
+    given = { f: f, x: x, y: y };
+    requestAnimationFrame(function () {
+      var g = given, r = stage.getBoundingClientRect();
+      given = null;
+      zoomAt(g.f, g.x - r.left, g.y - r.top);
+    });
+  }
+  stage.addEventListener('wheel', function (e) {
+    if (!CUR || e.target.closest('#find,#stageTop')) return;
+    e.preventDefault();
+    if (performance.now() - givenAt < PINCH_REST) return;
+    if (e.target.closest('#minimap')) { zoomCenter(Math.exp(-e.deltaY * (e.deltaMode ? 33 : 1) * 0.0015)); return; }
+    var r = stage.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+    zoomAt(Math.exp(-e.deltaY * k * 0.0015), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  stage.addEventListener('dblclick', function (e) {
+    if (e.target.closest('.zoombar,#find,#minimap,#stageTop')) return;
+    var hit = e.target.closest('[data-fl-node],[data-fl-edge]');
+    if (hit) { tell('open', hitInfo(hit)); return; }   /* a single click still traces; a double-click is for the embedding page */
+    fit();
+  });
+
+  /* the map: a click or a drag puts the middle of the view there */
+  var mmEl = $('#minimap'), mmDown = -1;
+  function mmGo(e) {
+    var m = $('#mmSvg').getScreenCTM();
+    if (!m || !VS) return;
+    var pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    stopGlide();
+    VS = { cx: pt.x, cy: pt.y, s: VS.s };
+    FIT = false;
+    apply();
+  }
+  mmEl.addEventListener('pointerdown', function (e) {
+    e.stopPropagation();
+    e.preventDefault();
+    mmDown = e.pointerId;
+    try { mmEl.setPointerCapture(e.pointerId); } catch (err) { /* already gone */ }
+    mmGo(e);
+  });
+  mmEl.addEventListener('pointermove', function (e) { if (e.pointerId === mmDown) mmGo(e); });
+  ['pointerup', 'pointercancel'].forEach(function (t) {
+    mmEl.addEventListener(t, function (e) { e.stopPropagation(); if (e.pointerId === mmDown) mmDown = -1; });
+  });
+
+  /* add: Ctrl, Cmd or Shift was held, which picks arrows one at a time; on a box or on empty space it changes nothing */
+  function clickOn(target, add) {
+    if (!CUR || !CUR.G || !target || !target.closest) return;
+    var eEl = target.closest('[data-fl-edge]'), nEl = target.closest('[data-fl-node]'), eid = eEl && eEl.getAttribute('data-fl-edge');
+    if (CUR.G.seq) add = false;   /* nothing to pick one at a time: a walk does that */
+    if (eid && CUR.G.byId.has(eid)) { if (add) togglePick(eid); else select({ kind: 'edge', id: eid }); return; }
+    if (add) return;
+    if (nEl) {
+      var n = CUR.G.nodes.get(nEl.getAttribute('data-fl-node'));
+      if (n && !(n.group && !n.out.length && !n.inn.length)) { select({ kind: 'node', id: n.id }); return; }
+    }
+    if (SEL) select(null);
+  }
+
+  /* ---------------------------------------------------------------- export */
+  function exportSvg() {
+    if (!CUR) return null;
+    var B = CUR.CB, pad = 16, svg = CUR.svg.cloneNode(true);
+    svg.querySelectorAll('.fl-hits,.fl-hit').forEach(function (e) { e.remove(); });
+    svg.classList.remove('fl-anim');
+    svg.classList.add('fl-export');
+    var vb = [B.x - pad, B.y - pad, B.w + 2 * pad, B.h + 2 * pad];
+    svg.setAttribute('viewBox', vb.map(r2).join(' '));
+    svg.setAttribute('width', String(Math.ceil(vb[2])));
+    svg.setAttribute('height', String(Math.ceil(vb[3])));
+    svg.setAttribute('xmlns', NS);
+    var bg = sv('rect', { x: vb[0], y: vb[1], width: vb[2], height: vb[3], fill: getComputedStyle(stage).backgroundColor });
+    svg.insertBefore(bg, svg.firstChild);
+    return { text: new XMLSerializer().serializeToString(svg), w: vb[2], h: vb[3] };
+  }
+  function download(blob, name) {
+    var url = URL.createObjectURL(blob), a = h('a', { href: url, download: name });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  }
+  $('#svgBtn').addEventListener('click', function () {
+    var x = exportSvg();
+    if (x) download(new Blob([x.text], { type: 'image/svg+xml' }), 'flow-lens.svg');
+  });
+  $('#pngBtn').addEventListener('click', function () {
+    var x = exportSvg();
+    if (!x) return;
+    /* a data: URL, not a blob: one: Chrome taints the canvas for an SVG with HTML labels (foreignObject) loaded from a
+       blob: URL, and not from a data: URL (checked on Chrome, Dec 2026, Mermaid 12.4.1) */
+    var url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x.text), img = new Image();
+    img.onload = function () {
+      try {
+        var k = Math.min(2, 16000 / Math.max(x.w, x.h)), c = document.createElement('canvas');
+        c.width = Math.ceil(x.w * k); c.height = Math.ceil(x.h * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (b) { if (b) download(b, 'flow-lens.png'); else note('Could not make the PNG: the drawing is too large.', true); }, 'image/png');
+      } catch (err) { note('Could not make the PNG: ' + errText(err) + ' The SVG download still works.', true); }
+    };
+    img.onerror = function () { note('Could not make the PNG from this drawing. The SVG download still works.', true); };
+    img.src = url;
+  });
+
+  /* ---------------------------------------------------------------- input */
+  var LIB = null, timer = 0;   /* the list of diagrams, when a folder, several files or a file with several is open */
+  var DOC_FILES = /\.(md|markdown|mmd|mermaid)$/i, PICKED_FILES = /\.(md|markdown|mmd|mermaid|txt)$/i;
+  var SKIP_DIRS = /^(\..*|node_modules|bower_components|__pycache__)$/;   /* folders a docs search never needs */
+  var MAX_FILES = 5000, MAX_BYTES = 2e6;
+  var KINDS = /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|journey|gantt|pie|mindmap|timeline|gitGraph|quadrantChart|requirementDiagram|C4\w+|block|sankey|xychart|kanban|architecture|packet|radar)\b/;
+  function setSrc(text, keepView) { srcEl.value = text; clearTimeout(timer); if (!keepView) { FOCUS = null; OWN_ON = false; } return draw(text, keepView); }
+
+  /* every ```mermaid block in a Markdown text, each with the heading above it (headings inside other code are not headings) */
+  function mdDiagrams(text) {
+    var lines = text.split('\n'), out = [], heading = '', fence = null, buf = null, m;
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i], t = l.trim();
+      if (fence) {
+        if (t.length >= fence.n && t.split('').every(function (c) { return c === fence.ch; })) {
+          if (buf) out.push({ heading: heading, src: buf.join('\n') });
+          fence = null; buf = null;
+        } else if (buf) buf.push(l);
+        continue;
+      }
+      if ((m = /^[ \t]{0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)/.exec(l))) {
+        fence = { ch: m[1].charAt(0), n: m[1].length };
+        buf = /^mermaid$/i.test(m[2]) ? [] : null;
+        continue;
+      }
+      if ((m = /^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t#]*$/.exec(l))) heading = cleanLabel(m[1].replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'));
+    }
+    if (buf && buf.length) out.push({ heading: heading, src: buf.join('\n') });   /* a block left open runs to the end */
+    return out;
+  }
+  function looksMermaid(text) {
+    var body = text.replace(/^---\n[\s\S]*?\n---\n/, '');
+    var l = body.split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^%%/.test(x); });
+    return KINDS.test(l[0] || '');
+  }
+  /* the diagrams in one file: a .mmd is one diagram; Markdown gives one per block, named after its heading */
+  function diagramsIn(text, path, loose) {
+    var base = path.split('/').pop(), out = [], seen = {};
+    if (/\.(mmd|mermaid)$/i.test(base)) return text.trim() ? [{ name: base, src: text }] : [];
+    mdDiagrams(text).forEach(function (d, i) {
+      var k = d.heading;
+      seen[k] = (seen[k] || 0) + 1;
+      out.push({ name: k ? (seen[k] > 1 ? k + ' (' + seen[k] + ')' : k) : 'Diagram ' + (i + 1), src: d.src });
+    });
+    if (!out.length && !/\.(md|markdown)$/i.test(base) && text.trim() && (loose || looksMermaid(text))) out.push({ name: base, src: text });
+    return out;
+  }
+
+  /* list: [{file, path, handle?}]. One file with one diagram just draws (no list shown); anything more opens the list.
+     o: title, folder, and for files opened through Chrome's pickers or dropped as handles: handles (kept, to reopen
+     after a reload), kind, and restore (which diagram to show). A file with a handle is watched while it is shown. */
+  async function openList(list, o) {
+    var single = list.length === 1 && !o.folder, files = [], big = 0, total = 0, cut = list.length > MAX_FILES;
+    list.sort(function (a, b) { return a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }); });
+    if (cut) list = list.slice(0, MAX_FILES);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].file.size > MAX_BYTES) { big++; continue; }
+      var text = String(await list[i].file.text()).replace(/\r\n?/g, '\n');
+      var items = diagramsIn(text, list[i].path, single);
+      if (items.length) {
+        var f = { path: list[i].path, items: items, handle: list[i].handle || null, mod: list[i].file.lastModified, size: list[i].file.size };
+        items.forEach(function (it) { it.file = f; it.loaded = it.src; });
+        files.push(f);
+        total += items.length;
+      }
+    }
+    if (!total) {
+      showErr(single ? 'No mermaid diagram in ' + list[0].path + ': it needs a ```mermaid block.'
+        : 'No mermaid diagrams in ' + (o.title || 'those files') + ' (' + plural(list.length, '.md or .mmd file', '.md or .mmd files') + ' looked at).');
+      return;
+    }
+    var notes = [];
+    if (big) notes.push(plural(big, 'file', 'files') + ' over 2 MB skipped');
+    if (cut) notes.push('only the first ' + MAX_FILES + ' files read');
+    LIB = { files: files, items: [], cur: 0, single: single, title: o.title || '', note: notes.join(', '), persisted: !!o.handles, held: false, updated: null };
+    reindex();
+    if (o.handles) {
+      LAST = { kind: o.kind || 'files', handles: o.handles, name: single ? list[0].path : (o.title || plural(files.length, 'file', 'files')), at: null };
+      remember();
+    }
+    var k = 0, r = o.restore;
+    if (r) {
+      var rf = files.filter(function (f) { return f.path === r.path; })[0];
+      var ri = rf && (rf.items.filter(function (it) { return it.name === r.name; })[0] || rf.items[Math.min(r.idx || 0, rf.items.length - 1)]);
+      if (ri) k = ri.k;
+    }
+    buildLib();
+    if (!LIB.hidden && !S.editor) setEditor(true);
+    showReopen();
+    return pickLib(k);
+  }
+  function reindex() {
+    var all = [];
+    LIB.files.forEach(function (f) {
+      f.items.forEach(function (it) { it.k = all.length; it.hay = (it.name + '\n' + f.path + '\n' + it.src).toLowerCase(); all.push(it); });
+    });
+    LIB.items = all;
+    LIB.hidden = LIB.single && all.length === 1;   /* one file with one diagram: no list to show */
+  }
+  function libLabel() {
+    var t = [];
+    if (LIB.single) t.push(LIB.files[0].path);
+    else { if (LIB.title) t.push(LIB.title); t.push(plural(LIB.files.length, 'file', 'files')); }
+    t.push(plural(LIB.items.length, 'diagram', 'diagrams'));
+    return t.join(' · ') + (LIB.note ? ' (' + LIB.note + ')' : '');
+  }
+
+  function buildLib(keepFilter) {
+    var list = $('#libList');
+    list.textContent = '';
+    if (!keepFilter) $('#libSearch').value = '';
+    $('#libTitle').textContent = libLabel();
+    $('#libTitle').title = $('#libTitle').textContent;
+    LIB.files.forEach(function (f) {
+      var head = LIB.files.length > 1 ? h('li', { 'class': 'lf-name', text: f.path }) : null;
+      if (head) list.appendChild(head);
+      f.items.forEach(function (it) {
+        it.btn = h('button', { 'class': 'ld', type: 'button', title: f.path }, [h('span', { 'class': 'ln', text: it.name }), h('span', { 'class': 'lx', text: firstLine(it.src) })]);
+        it.btn.addEventListener('click', function () { pickLib(it.k); });
+        it.li = h('li', {}, [it.btn]);
+        it.head = head;
+        list.appendChild(it.li);
+      });
+    });
+    $('#lib').hidden = LIB.hidden;
+    filterLib();
+  }
+  function filterLib() {
+    if (!LIB) return;
+    var q = $('#libSearch').value.trim().toLowerCase(), any = 0;
+    LIB.files.forEach(function (f) {
+      var shown = 0;
+      f.items.forEach(function (it) { var ok = !q || it.hay.indexOf(q) >= 0; it.li.hidden = !ok; if (ok) shown++; });
+      if (f.items[0].head) f.items[0].head.hidden = !shown;
+      any += shown;
+    });
+    $('#libNone').hidden = !!any;
+    markLib();
+  }
+  function shownLib() { return LIB ? LIB.items.filter(function (it) { return !it.li.hidden; }) : []; }
+  function markLib() {
+    if (!LIB) return;
+    var vis = shownLib(), cur = LIB.cur, it = LIB.items[cur];
+    LIB.items.forEach(function (x) { if (x.k === cur) x.btn.setAttribute('aria-current', 'true'); else x.btn.removeAttribute('aria-current'); });
+    $('#libPrev').disabled = !vis.some(function (x) { return x.k < cur; });
+    $('#libNext').disabled = !vis.some(function (x) { return x.k > cur; });
+    $('#libAt').textContent = !it ? '' : LIB.hidden ? it.name : (cur + 1) + ' of ' + LIB.items.length + ' · ' + it.name;
+    if (it && !it.li.hidden && !LIB.hidden) it.btn.scrollIntoView({ block: 'nearest' });
+  }
+  function pickLib(k) {
+    if (!LIB || !LIB.items[k]) return;
+    var it = LIB.items[k];
+    LIB.cur = k;
+    LIB.held = false;
+    markLib();
+    liveMark();
+    if (LIB.persisted && LAST) { LAST.at = { path: it.file.path, name: it.name, idx: it.file.items.indexOf(it) }; remember(); }
+    return setSrc(it.src);
+  }
+  /* previous or next among the diagrams the filter shows */
+  function libStep(d) {
+    var cur = LIB ? LIB.cur : -1, vis = shownLib();
+    var nx = d < 0 ? vis.filter(function (x) { return x.k < cur; }).pop() : vis.filter(function (x) { return x.k > cur; })[0];
+    if (nx) pickLib(nx.k);
+  }
+  function closeLib() {
+    LIB = null;
+    $('#lib').hidden = true;
+    $('#libList').textContent = '';
+    $('#libAt').textContent = '';
+    liveMark();
+    showReopen();
+  }
+
+  /* ---------------------------------------------------------------- watching the file that is shown */
+  function liveMark() {
+    var b = $('#live'), it = LIB && LIB.items[LIB.cur], f = it && it.file;
+    b.hidden = !(f && f.handle);
+    if (b.hidden) return;
+    var st = f.gone ? 'gone' : LIB.held ? 'held' : 'on';
+    b.dataset.state = st;
+    b.textContent = st === 'gone' ? 'File gone' : st === 'held' ? 'Saved on disk' : 'Live';
+    b.title = st === 'gone' ? f.path + ' cannot be read any more (moved, renamed or deleted). The drawing stays as it was.'
+      : st === 'held' ? f.path + ' was saved on disk, but you have edits here, so they were kept. Click to take the file as saved (your edits here are dropped).'
+      : 'Watching ' + f.path + ': saving it redraws this.' + (LIB.updated ? ' Last updated ' + LIB.updated.toLocaleTimeString() + '.' : '');
+  }
+  /* about once a second, while the page is in view: has the shown diagram's file changed? */
+  async function liveCheck() {
+    var it = LIB && LIB.items[LIB.cur], f = it && it.file, file;
+    if (!f || !f.handle || f.gone) return;
+    try { file = await f.handle.getFile(); } catch (err) { f.gone = true; liveMark(); return; }
+    if (!LIB || LIB.items[LIB.cur] !== it || (file.lastModified === f.mod && file.size === f.size)) return;
+    var text = String(await file.text()).replace(/\r\n?/g, '\n');
+    if (!LIB || LIB.items[LIB.cur] !== it) return;
+    f.mod = file.lastModified;
+    f.size = file.size;
+    var fresh = diagramsIn(text, f.path, LIB.single);
+    if (!fresh.length) return;   /* no diagram in it for now (half-way through an edit?): keep what is shown */
+    var edited = it.src !== it.loaded, pos = f.items.indexOf(it);
+    /* the one shown: the same heading if it is still there, otherwise the same place in the file */
+    var next = fresh.filter(function (x) { return x.name === it.name; })[0] || fresh[Math.min(pos, fresh.length - 1)];
+    fresh.forEach(function (x) { x.file = f; x.loaded = x.src; });
+    if (edited) next.src = srcEl.value;
+    f.items = fresh;
+    reindex();
+    LIB.cur = next.k;
+    LIB.held = edited;
+    LIB.updated = new Date();
+    buildLib(true);
+    liveMark();
+    if (!edited && next.src !== srcEl.value) await setSrc(next.src, true);
+  }
+  var liveBusy = false;
+  setInterval(function () {
+    if (liveBusy || !LIB || document.hidden) return;
+    liveBusy = true;
+    liveCheck().catch(function () {}).finally(function () { liveBusy = false; });
+  }, 1000);
+  $('#live').addEventListener('click', function () {
+    var it = LIB && LIB.items[LIB.cur];
+    if (!it || !LIB.held) return;
+    it.src = it.loaded;
+    LIB.held = false;
+    liveMark();
+    setSrc(it.loaded, true);
+  });
+
+  /* ---------------------------------------------------------------- what was open last time (Chrome keeps the handles) */
+  var LAST = null;
+  function idb(mode, fn) {
+    return new Promise(function (res, rej) {
+      var q = indexedDB.open('flowlens', 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore('kv'); };
+      q.onerror = function () { rej(q.error); };
+      q.onsuccess = function () {
+        var db = q.result, t = db.transaction('kv', mode), r = fn(t.objectStore('kv'));
+        t.oncomplete = function () { db.close(); res(r && r.result); };
+        t.onerror = t.onabort = function () { db.close(); rej(t.error); };
+      };
+    });
+  }
+  function remember() { if (LAST) idb('readwrite', function (st) { return st.put(LAST, 'last'); }).catch(function () {}); }
+  function forget() {
+    LAST = null;
+    showReopen();
+    idb('readwrite', function (st) { return st.delete('last'); }).catch(function () {});
+  }
+  function showReopen() {
+    var b = $('#reopenBtn');
+    b.hidden = !LAST || !!(LIB && LIB.persisted);
+    $('#reopenName').textContent = LAST ? LAST.name : '';
+    b.setAttribute('aria-label', LAST ? 'Reopen ' + LAST.name : 'Reopen');
+    b.title = LAST ? 'Open ' + LAST.name + ' again, at the diagram shown last time' : '';
+  }
+  async function reopen() {
+    if (!LAST) return;
+    var hs = LAST.handles || [], ok = [];
+    for (var i = 0; i < hs.length; i++) {
+      var perm = 'granted';
+      try {
+        if (hs[i].queryPermission) perm = await hs[i].queryPermission({ mode: 'read' });
+        if (perm !== 'granted' && hs[i].requestPermission) perm = await hs[i].requestPermission({ mode: 'read' });
+      } catch (err) { perm = 'denied'; }
+      if (perm === 'granted') ok.push(hs[i]);
+    }
+    if (!ok.length) { showErr('Chrome did not allow reading ' + LAST.name + ' again. Open it with Open or Folder.'); return; }
+    var r = await fromHandles(ok);
+    if (!r.list.length) { showErr(LAST.name + ' cannot be found any more (moved, renamed or deleted?).'); return; }
+    return openList(r.list, { title: r.title, folder: r.folder, handles: ok, kind: LAST.kind, restore: LAST.at });
+  }
+  $('#reopenBtn').addEventListener('click', reopen);
+
+  /* files and folders as handles: from Chrome's pickers, or dropped. A handle can be read again later, which is what
+     makes Live and Reopen possible */
+  async function fromHandles(handles) {
+    var list = [], one = handles.length === 1, dirs = 0;
+    async function addFile(hd, path) {
+      try { list.push({ file: await hd.getFile(), path: path, handle: hd }); } catch (err) { /* gone or unreadable: skipped */ }
+    }
+    async function walk(dir, prefix) {
+      try {
+        for await (var pair of dir.entries()) {
+          if (list.length >= MAX_FILES) return;
+          if (pair[1].kind === 'directory') { if (!SKIP_DIRS.test(pair[0])) await walk(pair[1], prefix + pair[0] + '/'); }
+          else if (DOC_FILES.test(pair[0])) await addFile(pair[1], prefix + pair[0]);
+        }
+      } catch (err) { /* a folder that cannot be listed is skipped */ }
+    }
+    for (var i = 0; i < handles.length; i++) {
+      var hd = handles[i];
+      if (hd.kind === 'directory') { dirs++; await walk(hd, one ? '' : hd.name + '/'); }
+      else if (one || PICKED_FILES.test(hd.name)) await addFile(hd, hd.name);
+    }
+    return { list: list, title: one && dirs ? handles[0].name : '', folder: dirs > 0 };
+  }
+  async function openHandles(hs, kind) {
+    var r = await fromHandles(hs);
+    return openList(r.list, { title: r.title || (hs.length === 1 ? hs[0].name : ''), folder: r.folder, handles: hs, kind: kind });
+  }
+
+  /* a dropped folder arrives as entries to walk, not as files */
+  async function fromEntries(entries) {
+    var list = [], one = entries.length === 1, failed = false;
+    function readAll(dir) {
+      var r = dir.createReader(), got = [];
+      return new Promise(function (res) {
+        (function more() {
+          r.readEntries(function (b) { if (!b.length) res(got); else { got = got.concat(Array.from(b)); more(); } },
+            function () { failed = true; res(got); });
+        })();
+      });
+    }
+    async function visit(en, prefix, top) {
+      if (list.length >= MAX_FILES) return;
+      if (en.isFile) {
+        if (!(top ? PICKED_FILES : DOC_FILES).test(en.name)) return;
+        var f = await new Promise(function (res) { en.file(res, function () { res(null); }); });
+        if (f) list.push({ file: f, path: prefix + en.name });
+        return;
+      }
+      if (!en.isDirectory || (!top && SKIP_DIRS.test(en.name))) return;
+      var kids = await readAll(en), pre = top && one ? '' : prefix + en.name + '/';
+      for (var i = 0; i < kids.length; i++) await visit(kids[i], pre, false);
+    }
+    for (var i = 0; i < entries.length; i++) await visit(entries[i], '', true);
+    return { list: list, title: one ? entries[0].name : '', failed: failed };
+  }
+  function firstLine(src) {
+    var lines = src.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^%%/.test(l); });
+    var i = lines.length > 1 && /^(flowchart|graph)\b/i.test(lines[0]) ? 1 : 0;
+    return (lines[i] || '').slice(0, 60);
+  }
+  function picked(files) { return files.map(function (f) { return { file: f, path: f.name }; }); }
+  /* Chrome's own pickers give handles (Live, Reopen); other browsers get the plain file inputs */
+  $('#openBtn').addEventListener('click', async function () {
+    if (!window.showOpenFilePicker) { $('#fileInput').click(); return; }
+    var hs;
+    try {
+      hs = await window.showOpenFilePicker({ id: 'flowlens', multiple: true,
+        types: [{ description: 'Mermaid and Markdown', accept: { 'text/plain': ['.md', '.markdown', '.mmd', '.mermaid', '.txt'] } }] });
+    } catch (err) { if (!err || err.name !== 'AbortError') $('#fileInput').click(); return; }
+    openHandles(hs, 'files');
+  });
+  $('#folderBtn').addEventListener('click', async function () {
+    if (!window.showDirectoryPicker) { $('#folderInput').click(); return; }
+    var d;
+    try { d = await window.showDirectoryPicker({ id: 'flowlens', mode: 'read' }); }
+    catch (err) { if (!err || err.name !== 'AbortError') $('#folderInput').click(); return; }
+    openHandles([d], 'dir');
+  });
+  $('#fileInput').addEventListener('change', function (e) {
+    var files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length) openList(picked(files), {});
+  });
+  $('#folderInput').addEventListener('change', function (e) {
+    var all = Array.from(e.target.files || []), root = '', list = [];
+    e.target.value = '';
+    all.forEach(function (f) {
+      var parts = String(f.webkitRelativePath || f.name).split('/');
+      if (parts.length > 1) { root = root || parts[0]; parts = parts.slice(1); }
+      if (!DOC_FILES.test(f.name) || parts.slice(0, -1).some(function (d) { return SKIP_DIRS.test(d); })) return;
+      list.push({ file: f, path: parts.join('/') });
+    });
+    if (!all.length) showErr('That folder has no files in it.');
+    else openList(list, { title: root || 'the folder', folder: true });
+  });
+  $('#libPrev').addEventListener('click', function () { libStep(-1); });
+  $('#libNext').addEventListener('click', function () { libStep(1); });
+  $('#libClose').addEventListener('click', function () { var was = LIB && LIB.persisted; closeLib(); if (was) forget(); });
+  $('#libSearch').addEventListener('input', filterLib);
+  $('#libSearch').addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && e.target.value) { e.target.value = ''; filterLib(); e.stopPropagation(); }
+    else if (e.key === 'Enter') { var v = shownLib()[0]; if (v) pickLib(v.k); }
+  });
+  var dragDepth = 0;
+  function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
+  window.addEventListener('dragenter', function (e) { if (hasFiles(e)) { dragDepth++; $('#drop').hidden = false; } });
+  window.addEventListener('dragleave', function (e) { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
+  window.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    if (EMBED) return;   /* the plugin decides what is drawn; a dropped file must not open, nor replace the page */
+    dragDepth = 0;
+    $('#drop').hidden = true;
+    var dt = e.dataTransfer, entries = [], hps = [], files = Array.from(dt.files || []);
+    Array.prototype.forEach.call(dt.items || [], function (it) {   /* handles and entries can only be asked for while the drop is handled */
+      if (it.kind !== 'file') return;
+      if (it.getAsFileSystemHandle) hps.push(it.getAsFileSystemHandle().catch(function () { return null; }));
+      var en = it.webkitGetAsEntry ? it.webkitGetAsEntry() : null;
+      if (en) entries.push(en);
+    });
+    /* handles first: they read a dropped folder even on a page opened from disk, and stay readable (Live, Reopen) */
+    Promise.all(hps).then(function (hs) {
+      hs = hs.filter(Boolean);
+      if (hs.length) return openHandles(hs, hs.length === 1 && hs[0].kind === 'directory' ? 'dir' : 'files');
+      dropFallback(entries, files);
+    });
+  });
+  function dropFallback(entries, files) {
+    if (entries.some(function (en) { return en.isDirectory; })) {
+      fromEntries(entries).then(function (r) {
+        /* Chrome will not let a page opened from disk look inside a dropped folder; the Folder button still works */
+        if (r.failed && !r.list.length) {
+          showErr((location.protocol === 'file:' ? 'Chrome does not let a page opened from disk read a dropped folder. '
+            : 'Chrome could not read that folder. ') + 'Use the Folder button instead, or drop the files themselves.');
+        } else openList(r.list, { title: r.title, folder: true });
+      });
+    } else if (files.length) openList(picked(files), {});
+  }
+
+  SAMPLES.forEach(function (s, i) { $('#sampleSel').appendChild(h('option', { value: String(i), text: s.name })); });
+  $('#sampleSel').addEventListener('change', function (e) {
+    var v = e.target.value, s = v === '' ? null : SAMPLES[+v];
+    e.target.value = '';
+    if (!s) return;
+    closeLib();
+    setSrc(s.src);
+  });
+
+  srcEl.addEventListener('input', function () {
+    clearTimeout(timer);
+    save('src', srcEl.value);
+    if (LIB && LIB.items[LIB.cur]) LIB.items[LIB.cur].src = srcEl.value;   /* an edit stays with its diagram while the list is open */
+    timer = setTimeout(function () { draw(srcEl.value); }, 600);
+  });
+  srcEl.addEventListener('paste', function () {   /* pasted over the whole text: another diagram */
+    if (srcEl.selectionStart === 0 && srcEl.selectionEnd === srcEl.value.length) OWN_ON = false;
+  });
+  srcEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); clearTimeout(timer); draw(srcEl.value); }
+    else if (e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey) { e.preventDefault(); srcEl.setRangeText('  ', srcEl.selectionStart, srcEl.selectionEnd, 'end'); }
+    else if (e.key === 'Escape') srcEl.blur();
+  });
+
+  /* ---------------------------------------------------------------- controls */
+  function redraw() { if (CUR || srcEl.value.trim()) draw(srcEl.value); }
+  function bindSel(id, key, then) {
+    var el = $(id);
+    el.value = S[key];
+    if (el.value !== S[key]) { el.selectedIndex = 0; S[key] = el.value; }   /* a stored value this page no longer offers */
+    el.addEventListener('change', function () { S[key] = el.value; keep(); if (then) then(); redraw(); });
+  }
+  bindSel('#themeSel', 'mtheme');
+  bindSel('#layoutSel', 'layout', syncCurve);
+  bindSel('#curveSel', 'curve');
+  bindSel('#lookSel', 'look');
+  bindSel('#orderSel', 'order');
+  /* the arrow style is Dagre's: under ELK it would do nothing, so it is off and says why */
+  function syncCurve() {
+    var elk = S.layout === 'elk';
+    $('#curveSel').disabled = elk;
+    $('#curveNote').hidden = !elk;
+  }
+  syncCurve();
+  $('#liveLookBtn').addEventListener('click', function () {
+    S.mtheme = 'auto'; S.layout = 'elk'; S.look = 'neo'; S.roles = false;   /* the Live Editor colours no box by its role */
+    $('#themeSel').value = 'auto'; $('#layoutSel').value = 'elk'; $('#lookSel').value = 'neo'; $('#rolesChk').checked = false;
+    syncCurve();
+    keep();
+    redraw();
+  });
+  function bindChk(id, key, then) {
+    var el = $(id);
+    el.checked = !!S[key];
+    el.addEventListener('change', function () { S[key] = el.checked; keep(); then(); });
+  }
+  bindChk('#rolesChk', 'roles', function () { paintRoles(); renderPanel(); });
+  bindChk('#animChk', 'anim', function () { if (CUR) CUR.svg.classList.toggle('fl-anim', !!S.anim); });
+  bindChk('#readableChk', 'readable', function () { if (CUR) startView(); });
+
+  function setEditor(on) {
+    S.editor = !!on;
+    keep();
+    main.setAttribute('data-editor', on ? 'on' : 'off');
+    $('#edRail').hidden = !!on;
+    $('#editorBtn').setAttribute('aria-pressed', String(!!on));
+    onResize();
+  }
+  /* the Style pop-up is fixed to the screen, so the bar's sideways scroll on a phone cannot clip it */
+  function placeMenu() {
+    if (!styleMenu.open) return;
+    var r = styleMenu.firstElementChild.getBoundingClientRect(), w = stylePop.offsetWidth;
+    stylePop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    stylePop.style.top = (r.bottom + 6) + 'px';
+  }
+  styleMenu.addEventListener('toggle', placeMenu);
+  window.addEventListener('resize', placeMenu);
+  $('.bar').addEventListener('scroll', placeMenu, { passive: true });
+  document.addEventListener('pointerdown', function (e) {
+    if (styleMenu.open && !styleMenu.contains(e.target)) styleMenu.open = false;
+    if (!$('#find').hidden && !e.target.closest('#find,#findBtn')) closeFind(false);
+  });
+
+  $('#editorBtn').addEventListener('click', function () { setEditor(!S.editor); if (S.editor) srcEl.focus(); });
+  $('#editorHide').addEventListener('click', function () { setEditor(false); $('#edRail').focus(); });
+  $('#edRail').addEventListener('click', function () { setEditor(true); srcEl.focus(); });
+  $('#panelBtn').addEventListener('click', function () { if (panel.hidden) showPanel(); else hidePanel(); });
+  $('#panelHide').addEventListener('click', function () { hidePanel(); $('#panelRail').focus(); });
+  $('#panelRail').addEventListener('click', showPanel);
+  $('#panelClose').addEventListener('click', function () { S.pinned = false; keep(); if (SEL) select(null); else renderPanel(); });
+  $('#allPaths').addEventListener('click', function () { choosePath(-1); });
+  $('#copyPaths').addEventListener('click', copyAll);
+  $('#seqCopy').addEventListener('click', copySeq);
+  $('#seqWalk').addEventListener('click', function () {
+    if (WALK) walkStop(); else seqWalk(SEL && SEL.kind === 'edge' ? CUR.G.byId.get(SEL.id).num : 1);
+    stage.focus();   /* so the arrow keys go on from here */
+  });
+  $('#focusBtn').addEventListener('click', focusOn);
+  $('#focusAll').addEventListener('click', focusAll);
+  $('#focusBack').addEventListener('click', focusBack);
+  $('#walkPrev').addEventListener('click', function () { walkStep(-1); });
+  $('#walkNext').addEventListener('click', function () { walkStep(1); });
+  $('#walkStop').addEventListener('click', walkStop);
+  $('#mapBtn').addEventListener('click', toggleMap);
+  $('#numsBtn').addEventListener('click', toggleNums);
+  ['before', 'after', 'both', 'just'].forEach(function (d) {
+    $('#dir' + d.charAt(0).toUpperCase() + d.slice(1)).addEventListener('click', function () {
+      S.dir = d;
+      keep();
+      if (SEL && SEL.kind !== 'pick') select({ kind: SEL.kind, id: SEL.id }); else renderPanel();
+    });
+  });
+  $('#zoomIn').addEventListener('click', function () { zoomCenter(1.25); });
+  $('#zoomOut').addEventListener('click', function () { zoomCenter(1 / 1.25); });
+  $('#fitBtn').addEventListener('click', fit);
+  $('#oneBtn').addEventListener('click', actual);
+  $('#fsBtn').addEventListener('click', function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (viewer.requestFullscreen) viewer.requestFullscreen().catch(function () { note('Full screen is not allowed here.', true); });
+  });
+  document.addEventListener('fullscreenchange', function () {
+    $('#fsBtn').setAttribute('aria-label', document.fullscreenElement ? 'Leave full screen' : 'Full screen');
+    onResize();
+  });
+
+  function themeChanged() {
+    if (S.mtheme === 'auto') redraw();
+    else if (CUR) {
+      CUR.style.textContent = sheet(CUR.svg.id, mdark(), accent(), upColour());
+      CUR.svg.querySelectorAll('marker[id$="-fl"],marker[id$="-flu"]').forEach(function (m) { m.remove(); });   /* redrawn in the new colours */
+      light();
+    }
+  }
+  $('#pageThemeBtn').addEventListener('click', function () {
+    var t = pageDark() ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    save('theme', t);
+    themeChanged();
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', function () { if (!document.documentElement.getAttribute('data-theme')) themeChanged(); });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && styleMenu.open) { styleMenu.open = false; styleMenu.firstElementChild.focus(); return; }
+    var t = e.target, typing = t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.tagName === 'SELECT');
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'F') && !typing && CUR && CUR.G) { e.preventDefault(); openFind(); return; }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') {   /* one layer at a time: the walk, the trace, then a part drawn on its own */
+      if (WALK) { walkStop(); e.preventDefault(); }
+      else if (SEL) { select(null); e.preventDefault(); }
+      else if (FOCUS) { focusBack(); e.preventDefault(); }
+      else if (S.pinned) { S.pinned = false; keep(); renderPanel(); }
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      if (WALK) { e.preventDefault(); walkStep(e.key === 'ArrowRight' ? 1 : -1); }
+      else if (isSeq()) { e.preventDefault(); seqFrom(e.key === 'ArrowRight' ? 1 : -1); }
+      else if (e.key === 'ArrowRight' && SEL && SEL.kind !== 'pick' && TR && TR.paths.length) { e.preventDefault(); walkStart(SEL.path >= 0 ? SEL.path : 0); }
+    } else if (e.key === 'm' || e.key === 'M') toggleMap();
+    else if (e.key === 'n' || e.key === 'N') toggleNums();
+    else if (e.key === 'f' || e.key === 'F') fit();
+    else if (e.key === '+' || e.key === '=') zoomCenter(1.25);
+    else if (e.key === '-' || e.key === '_') zoomCenter(1 / 1.25);
+    else if (e.key === '0') actual();
+    else if (e.key === '/') { e.preventDefault(); openFind(); }
+    else if (e.key === '[') libStep(-1);
+    else if (e.key === ']') libStep(1);
+  });
+
+  /* ---------------------------------------------------------------- embedded in Review Buddy */
+  /* what the embedding page is told: a box by its id, a flowchart arrow with its two ends, a sequence message by its
+     place in the text (1 = the first message written) */
+  function edgeInfo(e) {
+    return CUR.G.seq ? { kind: 'message', index: CUR.G.edges.indexOf(e) + 1, from: e.from, to: e.to } : { kind: 'edge', id: e.id, from: e.from, to: e.to };
+  }
+  function hitInfo(el) {
+    var G = CUR && CUR.G;
+    if (!G) return null;
+    if (el.hasAttribute('data-fl-node')) { var id = el.getAttribute('data-fl-node'); return G.nodes.has(id) ? { kind: 'node', id: id } : null; }
+    var eid = el.getAttribute('data-fl-edge'), e = G.edges.filter(function (x) { return x.id === eid; })[0];
+    return e ? edgeInfo(e) : null;
+  }
+  function tell(name, info) {
+    var fn = HOOK[name];
+    if (!fn || !info) return;
+    try { fn(info); } catch (err) { if (window.console) console.warn('Flow Lens: the embedding page failed on ' + name + ':', err); }
+  }
+  function tellWalk() {
+    if (!WALK || !HOOK.walk || !CUR || !CUR.G) return;
+    var p = walked(), e = p && p.edges[WALK.k - 1];
+    if (!e) return;
+    var info = edgeInfo(e);
+    info.step = WALK.k;
+    info.of = p.edges.length;
+    tell('walk', info);
+  }
+  /* a box the plugin selects is brought into view only when it is off screen, so the caret moving doesn't shake the view */
+  function intoView(el) {
+    if (!el) return;
+    var r = el.getBoundingClientRect(), z = stage.getBoundingClientRect();
+    if (r.left < z.left || r.top < z.top || r.right > z.right || r.bottom > z.bottom) zoomTo(el);
+  }
+  Object.assign(FL, {
+    /* draws a Mermaid text; { keepView: true } keeps the zoom and position, for a redraw of the same diagram */
+    load: function (src, opts) {
+      srcEl.value = String(src == null ? '' : src);
+      return draw(srcEl.value, !!(opts && opts.keepView && CUR));
+    },
+    /* lights a box by its id (as a click would), a sequence message as { message: k }, or nothing with null.
+       Says whether it found it */
+    select: function (what) {
+      if (!CUR || !CUR.G) return false;
+      if (what == null) { select(null); return true; }
+      var G = CUR.G;
+      if (typeof what === 'string') {
+        var n = G.nodes.get(what);
+        if (!n) return false;
+        select({ kind: 'node', id: what });
+        intoView(n.el);
+        return true;
+      }
+      if (G.seq && what && typeof what.message === 'number') {
+        var e = G.edges[what.message - 1];
+        if (!e || what.message < 1) return false;
+        select({ kind: 'edge', id: e.id });
+        return true;
+      }
+      return false;
+    },
+    /* one step of a pinch on a Mac's trackpad: zoom by this factor around a point of the window */
+    pinch: pinchBy,
+    onOpen: function (fn) { HOOK.open = typeof fn === 'function' ? fn : null; },
+    onWalk: function (fn) { HOOK.walk = typeof fn === 'function' ? fn : null; },
+    /* the IDE's light or dark theme, not saved as this device's choice */
+    theme: function (t) {
+      if (t !== 'light' && t !== 'dark') return false;
+      document.documentElement.setAttribute('data-theme', t);
+      themeChanged();
+      return true;
+    }
+  });
+  if (EMBED) {
+    var emptyEl = $('#empty');
+    emptyEl.textContent = '';
+    emptyEl.appendChild(h('div', {}, [h('b', { text: 'Nothing to show yet' }), 'The diagram appears here.']));
+  }
+
+  /* ---------------------------------------------------------------- start */
+  setEditor(S.editor);
+  if (typeof mermaid === 'undefined') {
+    showErr('Mermaid did not load (vendor/mermaid@12.4.1/mermaid.min.js is missing).');
+    done();
+    return;
+  }
+  if (window.indexedDB && !EMBED) {
+    idb('readonly', function (st) { return st.get('last'); }).then(function (v) {
+      if (v && v.handles && v.handles.length && !LAST) { LAST = v; showReopen(); }
+    }).catch(function () { /* no storage here: nothing to reopen */ });
+  }
+  /* the plugin hands its diagram in later (FL.load); a page that defines FLOW_LENS_SOURCE (the plugin's fallback, a copy
+     opened in a normal browser) opens that one; otherwise the last diagram, or the first sample */
+  var given = typeof window.FLOW_LENS_SOURCE === 'string' ? window.FLOW_LENS_SOURCE : null;
+  var first = given != null ? given : EMBED ? '' : load('src', null);
+  srcEl.value = given != null || EMBED ? first : typeof first === 'string' && first.trim() ? first : SAMPLES[0].src;
+  draw(srcEl.value);
+})();
+</script>
+</body>
+</html>
