@@ -1,7 +1,11 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.ui
 
+import com.intellij.openapi.actionSystem.ToggleAction
+import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl
+import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramAction
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramBridge
@@ -12,7 +16,10 @@ import io.github.ravivarmachaluvadi.reviewbuddy.diagram.MermaidGenerator
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.DemoShop
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowBuilder
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SpringStubs
+import com.intellij.util.ui.UIUtil
+import java.awt.datatransfer.DataFlavor
 import java.nio.file.Path
+import javax.swing.JComboBox
 import javax.swing.JComponent
 import javax.swing.JPanel
 
@@ -31,8 +38,10 @@ class DiagramPanelBrowserTest : LightJavaCodeInsightFixtureTestCase() {
         /** Each drawing asked for, and whether it was to keep the zoom and position. */
         val loads = ArrayList<Pair<String, Boolean>>()
         val lit = ArrayList<DiagramSelection?>()
+        var tips: Map<String, String> = emptyMap()
 
-        override fun load(source: String, keepView: Boolean) {
+        override fun load(source: String, keepView: Boolean, tips: Map<String, String>) {
+            this.tips = tips
             loads += source to keepView
         }
 
@@ -56,6 +65,7 @@ class DiagramPanelBrowserTest : LightJavaCodeInsightFixtureTestCase() {
         model = BranchReviewModel(project)
         Disposer.register(testRootDisposable, model)
         model.showSimpleCalls = false // remembered per project, and light tests share one project
+        model.showConditions = true
         panel = DiagramPanel(
             project, model, jcefSupported = true,
             go = { method, focus -> went += method.display to focus },
@@ -91,6 +101,22 @@ class DiagramPanelBrowserTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("another flow", false, view.loads.last().second)
         assertEquals(4, view.loads.size)
     }
+
+    /** Phase 7d: one click takes the conditions off the arrows, and the picture stays where it is. */
+    fun testConditionsAreOffWithOneClickAndRemembered() {
+        assertEquals("if discountCode != null", view.tips.values.single())
+        model.showConditions = false
+        assertEquals(MermaidGenerator.flowchart(flows[0], conditions = false).source to true, view.loads.last())
+        assertEquals(emptyMap<String, String>(), view.tips)
+        assertFalse(BranchReviewModel(project).also { Disposer.register(testRootDisposable, it) }.showConditions)
+        val action = actions(panel).single { it.templatePresentation.text == "Show Conditions" } as ToggleAction
+        val event = TestActionEvent.createTestEvent(action)
+        assertFalse(action.isSelected(event))
+        action.setSelected(event, true)
+        assertEquals(MermaidGenerator.flowchart(flows[0]).source to true, view.loads.last())
+    }
+
+    private fun actions(panel: JComponent) = UIUtil.findComponentsOfType(panel, ActionToolbarImpl::class.java).flatMap { it.actionGroup.getChildren(null).toList() }
 
     /** A refresh that finds the same diagram leaves the browser alone: no flicker, and the zoom and highlight stay. */
     fun testARefreshWithTheSameDiagramDrawsNothing() {
@@ -140,4 +166,76 @@ class DiagramPanelBrowserTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     private fun await(message: String, done: () -> Boolean) = PlatformTestUtil.waitWithEventsDispatching(message, done, 20)
+
+    /** Holding the arrow key passes many flows: only the one the choice rests on is drawn (phase 7l). */
+    fun testOnlyTheFlowTheChoiceRestsOnIsDrawn() {
+        val three = flows + flows[0].copy(entryPoint = flows[0].entryPoint.copy(label = "POST /last"))
+        panel.show(ready.copy(flows = ready.flows!!.copy(flows = three)))
+        view.loads.clear()
+        repeat(5) { round -> pick(1 + round % 2) }
+        pick(2)
+        assertEquals("nothing is drawn while the choice moves", emptyList<Pair<String, Boolean>>(), view.loads)
+        await("the flow the choice rests on was never drawn") { view.loads.isNotEmpty() }
+        rest()
+        assertEquals(listOf(MermaidGenerator.flowchart(three[2]).source to false), view.loads)
+    }
+
+    fun testAFlowPassedInTheFlowsTabIsNotDrawnEither() {
+        view.loads.clear()
+        model.selectedFlow = flows[1]
+        model.selectedFlow = flows[0]
+        model.selectedFlow = flows[1]
+        assertEquals(emptyList<Pair<String, Boolean>>(), view.loads)
+        await("the flow picked in the Flows tab was never drawn") { view.loads.isNotEmpty() }
+        rest()
+        assertEquals(listOf(MermaidGenerator.flowchart(flows[1]).source to false), view.loads)
+    }
+
+    /** Going back to where it was draws nothing: that picture is still there. */
+    fun testAChoiceThatComesBackDrawsNothing() {
+        pick(1)
+        pick(0)
+        rest()
+        assertEquals(1, view.loads.size)
+    }
+
+    /** What else asks for a drawing doesn't wait, and draws the flow just picked, as a new diagram: from its part 1. */
+    fun testAnotherWishDrawsTheFlowJustPickedAtOnce() {
+        view.loads.clear()
+        pick(1)
+        panel.kind = DiagramKind.SEQUENCE
+        val drawn = MermaidGenerator.sequence(flows[1]).first().source to false
+        assertEquals(listOf(drawn), view.loads)
+        rest()
+        assertEquals("not once more when the choice has rested", listOf(drawn), view.loads)
+    }
+
+    /** "Copy as Mermaid" right after a pick copies the flow whose name is shown. */
+    fun testCopyRightAfterAPickCopiesTheFlowPicked() {
+        pick(1)
+        panel.copyMermaid()
+        assertEquals(MermaidGenerator.flowchart(flows[1]).source, CopyPasteManager.getInstance().getContents<String>(DataFlavor.stringFlavor))
+    }
+
+    /** A new comparison that begins right after a pick isn't covered by the diagram when the choice has rested. */
+    fun testAComparisonThatBeginsRightAfterAPickKeepsItsMessage() {
+        pick(1)
+        panel.show(ReviewSnapshot.Comparing)
+        rest()
+        assertNull(panel.shownSource)
+        assertFalse(panel.legendVisible)
+        panel.show(ready.copy())
+        assertEquals(MermaidGenerator.flowchart(flows[1]).source, panel.shownSource)
+    }
+
+    /** As one press of an arrow key in the closed picker does. */
+    private fun pick(index: Int) {
+        (panel.pickers.first() as JComboBox<*>).selectedIndex = index
+    }
+
+    /** Longer than a choice needs to have rested. */
+    private fun rest() {
+        val end = System.nanoTime() + 600_000_000
+        await("the clock stands still") { System.nanoTime() > end }
+    }
 }
