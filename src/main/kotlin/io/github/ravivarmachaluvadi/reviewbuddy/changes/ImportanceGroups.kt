@@ -22,6 +22,9 @@ object ImportanceGroups {
     /** A frontend's (or a script project's) test folder, at any depth: `tests/`, Jest's `__tests__/`. */
     private val testFolderNames = setOf("tests", "__tests__")
 
+    /** Below these a folder is a package's name: `src/main/java/shop/tests/` ships with the app. */
+    private val mainCode = Regex("/src/main/(java|kotlin|groovy|scala)/")
+
     /** A JVM test class's name. Under `src/main/` it isn't enough: the folder wins over the name. */
     private val jvmTestName = Regex(""".*(Test|Tests|IT|TestCase)\.(java|kt|groovy|scala)""")
 
@@ -67,18 +70,18 @@ object ImportanceGroups {
     /**
      * Test code by its path. The Tests group and the flow engine ("tests are never entry points") use this same rule:
      * - under a test folder: `src/test/`, `src/it/`, `src/integrationTest/`, `src/testFixtures/`, or a `tests/` or
-     *   `__tests__/` folder at any depth;
+     *   `__tests__/` folder at any depth, but no package of that name under `src/main/java/` (phase 7m);
      * - named like a frontend test, anywhere: `*.test.*`, `*.spec.*` (JHipster keeps Angular specs under `src/main`);
      * - named like a JVM test (`*Test.java`, `*IT.java`, ...), except under `src/main/`: a class there named like a test
      *   (a load generator shipped with the app) is main code, because the folder wins over the name (phase 4g-3).
      */
     fun isTestPath(path: String): Boolean {
         val normalized = "/" + path.replace('\\', '/')
-        val parts = normalized.split('/')
-        val fileName = parts.last()
+        val fileName = normalized.substringAfterLast('/')
+        val folders = mainCode.find(normalized)?.let { normalized.substring(0, it.range.first) } ?: normalized.substringBeforeLast('/')
         return when {
             testFolders.any { normalized.contains("/$it") } -> true
-            parts.subList(1, parts.size - 1).any { it in testFolderNames } -> true
+            folders.split('/').any { it in testFolderNames } -> true
             isFrontendTestName(fileName) -> true
             normalized.contains("/src/main/") -> false
             else -> jvmTestName.matches(fileName)

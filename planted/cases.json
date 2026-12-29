@@ -1,0 +1,90 @@
+[
+{
+"name": "hawkbit-2833",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread2"
+},
+{
+"name": "halo-7822",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread2"
+},
+{
+"name": "kafka-24501",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread2"
+},
+{
+"name": "streampark-4475",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread2"
+},
+{
+"name": "broadleaf-3085",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread2"
+},
+{
+"name": "flowable-4206",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread2"
+},
+{
+"name": "dtrack-6516",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread2"
+},
+{
+"name": "kestra-14505",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread2"
+},
+{
+"name": "trino-32070",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread2"
+},
+{
+"name": "metersphere-35724",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread2"
+},
+{
+"name": "hertzbeat-4668",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread2"
+}
+]
