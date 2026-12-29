@@ -1,0 +1,34 @@
+[
+{
+"name": "hawkbit-2833",
+"sections": "wide",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g",
+"folder": "wide"
+},
+{
+"name": "streampark-4475",
+"sections": "wide",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g",
+"folder": "wide"
+},
+{
+"name": "streampark-4475",
+"sections": "wide",
+"os": "windows-latest",
+"template": "Dump7pTest.kt.txt",
+"heap": "3g",
+"folder": "wide-fulljdk"
+},
+{
+"name": "hawkbit-2833",
+"sections": "pics",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g",
+"folder": "pics-end48"
+}
+]
