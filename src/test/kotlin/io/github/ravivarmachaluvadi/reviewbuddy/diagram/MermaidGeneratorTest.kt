@@ -1,6 +1,7 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.diagram
 
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.Condition
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.DemoShop
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPoint
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPointKind
@@ -38,7 +39,7 @@ class MermaidGeneratorTest : LightJavaCodeInsightFixtureTestCase() {
               ep --> n1
               n1 --> n2
               n2 --> n3
-              n2 --> n4
+              n2 -->|"if discountCode != null"| n4
               n4 --> n5
               n2 --> n6
               classDef added fill:#DCF3E2,stroke:#2E9E4F,color:#12361E
@@ -105,7 +106,7 @@ class MermaidGeneratorTest : LightJavaCodeInsightFixtureTestCase() {
         // (n5); applyDiscount (n6) runs getTotal, apply (n7), then setTotal
         assertEquals(
             listOf(
-                "ep --> n1", "n1 --> n2", "n2 --> n3", "n3 --> n4", "n2 --> n5", "n2 --> n6", "n6 --> n4", "n6 --> n7", "n6 --> n5", "n2 --> n8",
+                "ep --> n1", "n1 --> n2", "n2 --> n3", "n3 --> n4", "n2 --> n5", "n2 -->|\"if discountCode != null\"| n6", "n6 --> n4", "n6 --> n7", "n6 --> n5", "n2 --> n8",
             ),
             source.lines().map(String::trim).filter { "-->" in it },
         )
@@ -232,6 +233,100 @@ class MermaidGeneratorTest : LightJavaCodeInsightFixtureTestCase() {
         assertTrue(chart, """  ep(["Kafka #quot;orders#35;v2#quot;#59;now #lt;b#gt;"])""" in chart.lines())
         val sequence = MermaidGenerator.sequence(flow).single().source
         assertTrue(sequence, """    c->>p1: Kafka #quot;orders#35;v2#quot;#59;now #lt;b#gt; → run · Added""" in sequence.lines())
+    }
+
+    // ---- phase 7d: conditions on the arrows ----
+
+    private fun FlowStep.under(vararg calls: List<Condition>) = copy(under = calls.toList())
+
+    private fun on(vararg conditions: String) = conditions.map { Condition(it) }
+
+    private fun arrows(diagram: Diagram) = diagram.source.lines().map(String::trim).filter { "->" in it }
+
+    /**
+     * Phase 7j: Mermaid draws nothing but an error above 500 arrows or 50,000 characters. The ways to a change come first,
+     * then what is nearest the entry point; the rest is counted.
+     */
+    fun testAFlowTooBigForMermaidIsCutAndSaysSo() {
+        val far = step("Far", "far", null, step("Deep", "deep", ChangeKind.MODIFIED))
+        val wide = (1..600).map { step("C$it", "m$it") }
+        val diagram = MermaidGenerator.flowchart(flowOf(*(wide + far).toTypedArray()))
+        val arrows = diagram.source.lines().filter { "-->" in it }
+        assertEquals(MermaidGenerator.MAX_ARROWS, arrows.size)
+        assertTrue(diagram.targets.values.any { it.display == "Deep.deep" })
+        assertTrue(diagram.source, "  more[\"113 more calls aren't drawn:<br>a diagram holds 490 arrows\"]" in diagram.source.lines())
+
+        val long = (1..400).map { step("C$it", "m$it" + "x".repeat(200)) }
+        val text = MermaidGenerator.flowchart(flowOf(*long.toTypedArray())).source
+        assertTrue("${text.length}", text.length <= MermaidGenerator.MAX_TEXT)
+        val drawn = text.lines().count { "-->" in it } - 1
+        assertTrue(text, "${400 - drawn} more calls aren't drawn" in text)
+
+        // Quiet case: one that just fits is drawn whole
+        val whole = MermaidGenerator.flowchart(flowOf(*wide.take(489).toTypedArray())).source
+        assertEquals(490, whole.lines().count { "-->" in it })
+        assertFalse("more[" in whole)
+    }
+
+    private fun flowOf(vararg called: FlowStep) = Flow(EntryPoint(EntryPointKind.HTTP, "GET /x"), step("A", "a", null, *called))
+
+    fun testAnArrowSaysWhenItsCallRuns() {
+        val flow = flowOf(step("B", "b").under(on("if n > 1")), step("C", "c").under(on()), step("D", "d"))
+        val diagram = MermaidGenerator.flowchart(flow)
+        assertEquals(listOf("ep --> n1", "n1 -->|\"if n #gt; 1\"| n2", "n1 --> n3", "n1 --> n4"), arrows(diagram))
+        assertEquals(mapOf("L_n1_n2_0" to "if n > 1"), diagram.tips)
+
+        val off = MermaidGenerator.flowchart(flow, conditions = false)
+        assertEquals(listOf("ep --> n1", "n1 --> n2", "n1 --> n3", "n1 --> n4"), arrows(off))
+        assertEquals(emptyMap<String, String>(), off.tips)
+    }
+
+    /** Mermaid numbers the arrows between two boxes 0, 2, 3; the hover text hangs on that name. */
+    fun testCallsUnderDifferentConditionsStayApart() {
+        val diagram = MermaidGenerator.flowchart(flowOf(step("B", "b").under(on(), on("if n"), on("unless n"))))
+        assertEquals(listOf("ep --> n1", "n1 --> n2", "n1 -->|\"if n\"| n2", "n1 -->|\"unless n\"| n2"), arrows(diagram))
+        assertEquals(mapOf("L_n1_n2_2" to "if n", "L_n1_n2_3" to "unless n"), diagram.tips)
+    }
+
+    /** A method called in many cases would fill a big diagram with arrows side by side: they share one, which lists them on hover. */
+    fun testMoreThanThreeDifferentConditionsShareOneArrow() {
+        val diagram = MermaidGenerator.flowchart(flowOf(step("B", "b").under(on("case 1"), on("for each i in x", "case 2"), on("case 3"), on())))
+        assertEquals(listOf("ep --> n1", "n1 -->|\"4 different conditions\"| n2"), arrows(diagram))
+        assertEquals(mapOf("L_n1_n2_0" to "case 1\nfor each i in x › case 2\ncase 3\nalways"), diagram.tips)
+    }
+
+    /** One method drawn from two places still has one arrow for one call; the grey arrows keep their grey. */
+    fun testTheGreyArrowsAreCountedAfterTheLabelledOnes() {
+        val gone = RemovedCall(method("Cache", "clear"), deleted = false)
+        val b = step("B", "b").under(on("if n"), on("unless n"))
+        val flow = Flow(EntryPoint(EntryPointKind.HTTP, "GET /x"), step("A", "a", ChangeKind.MODIFIED, b).copy(removed = listOf(gone)))
+        val source = MermaidGenerator.flowchart(flow).source
+        assertTrue(source, "  n1 -.->|no longer| n3\n  linkStyle 3 stroke:#8C959F" in source)
+    }
+
+    /** The repository's code in a label: nothing in it may end the label, draw a formula or an icon, or break a line. */
+    fun testAConditionsTextIsSafeInALabel() {
+        val diagram = MermaidGenerator.flowchart(flowOf(step("B", "b").under(on("if s == \"\\n\$\$&lt;%%:fa-x\""))))
+        assertEquals("n1 -->|\"if s == #quot;#92;n#36;#36;#amp;lt#59;#37;#37;#58;fa-x#quot;\"| n2", arrows(diagram)[1])
+        assertEquals("the hover text is as written", "if s == \"\\n\$\$&lt;%%:fa-x\"", diagram.tips.values.single())
+    }
+
+    /** At most two or three short lines, broken where code may break, never by Mermaid. */
+    fun testALongLabelIsBrokenIntoLines() {
+        val label = "for each item in items › if item.getPrice() != 0"
+        val text = arrows(MermaidGenerator.flowchart(flowOf(step("B", "b").under(on("for each item in items", "if item.getPrice() != 0")))))[1]
+        val lines = text.substringAfter("|\"").substringBefore("\"|").split("<br>")
+        assertEquals(label, lines.joinToString(" "))
+        assertEquals("$lines", 2, lines.size)
+        assertTrue("$lines", lines.all { BlockLabels.width(it) * 14 / 16 <= 170 })
+    }
+
+    /** An interface method drawn as its only implementation keeps the condition of the call. */
+    fun testAMergedInterfaceMethodKeepsTheCondition() {
+        val declared = step("Members", "list", ChangeKind.MODIFIED).under(on("if n"))
+        val implementation = step("MembersImpl", "list", ChangeKind.MODIFIED)
+        val flow = Flow(EntryPoint(EntryPointKind.HTTP, "GET /x"), step("A", "a", null, declared, step("B", "b", null, implementation)), mapOf(declared.method.key to implementation.method.key))
+        assertEquals("n1 -->|\"if n\"| n2", arrows(MermaidGenerator.flowchart(flow))[1])
     }
 
     // ---- phase 4e-2: calls no longer made ----

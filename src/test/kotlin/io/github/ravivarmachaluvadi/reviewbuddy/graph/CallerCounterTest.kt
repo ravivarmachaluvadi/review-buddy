@@ -53,6 +53,21 @@ class CallerCounterTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(CallerCount(main = 1, tests = 2), count(method("shop.OrderService", "place(String)")))
     }
 
+    /** Phase 7j: IntelliJ's search also reports calls to the other implementation, and to a child's version. */
+    fun testACallOfAnotherVersionDoesNotCount() {
+        myFixture.addFileToProject("shop/Orders.java", "package shop;\npublic interface Orders {\n    void place(String code);\n}\n")
+        myFixture.addFileToProject("shop/OrderService.java", "package shop;\npublic class OrderService implements Orders {\n    public void place(String code) { }\n}\n")
+        myFixture.addFileToProject("shop/FastOrders.java", "package shop;\npublic class FastOrders extends OrderService {\n    @Override public void place(String code) { }\n}\n")
+        myFixture.addFileToProject("shop/QuickOrders.java", "package shop;\npublic interface QuickOrders extends Orders {\n}\n")
+        myFixture.addFileToProject("shop/QuickService.java", "package shop;\npublic class QuickService implements QuickOrders {\n    public void place(String code) { }\n}\n")
+        myFixture.addFileToProject("shop/SlowOrders.java", "package shop;\npublic class SlowOrders implements Orders {\n    public void place(String code) { }\n}\n")
+        myFixture.addFileToProject(
+            "shop/Cart.java",
+            "package shop;\npublic class Cart {\n    void a(SlowOrders s) { s.place(\"a\"); }\n    void b(FastOrders f) { f.place(\"b\"); }\n    void c(Orders o) { o.place(\"c\"); }\n    void d(OrderService o) { o.place(\"d\"); }\n    void e(QuickOrders q) { q.place(\"e\"); }\n}\n",
+        )
+        assertEquals(CallerCount(main = 2, tests = 0), count(method("shop.OrderService", "place(String)")))
+    }
+
     fun testACallThroughAnInterfaceCountsForTheImplementation() {
         myFixture.addFileToProject("shop/Orders.java", "package shop;\npublic interface Orders {\n    void place(String code);\n}\n")
         myFixture.addFileToProject("shop/OrderService.java", "package shop;\npublic class OrderService implements Orders {\n    public void place(String code) { }\n}\n")

@@ -3,6 +3,9 @@ package io.github.ravivarmachaluvadi.reviewbuddy.graph
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FlowFromHere
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
+import io.github.ravivarmachaluvadi.reviewbuddy.ui.FlowsTree
 
 /**
  * From a branch's change map to flows and a reading order, on [DemoShop]'s demo-shaped branch and small cases.
@@ -61,6 +64,46 @@ class FlowBuilderTest : LightJavaCodeInsightFixtureTestCase() {
             ),
             FlowText.readingOrder(build(DemoShop.DEMO, DemoShop.DEMO_UNCHANGED)),
         )
+    }
+
+    /**
+     * A class moved to another module (hawkbit #2833: `AuditContextProvider`) is deleted in one file and added in another,
+     * under the same name. The one that is there now is followed and coloured; the deleted one keeps its own row.
+     */
+    fun testAClassMovedToAnotherModuleIsFollowedWhereItIsNow() {
+        val rules = "package shop;\npublic class Rules { public int first() { return 1; } }"
+        val controller = """
+            package shop;
+            import org.springframework.web.bind.annotation.*;
+            @RestController
+            public class WeighController {
+                private final Rules rules = new Rules();
+                @GetMapping("/w") public int weigh() { return rules.first(); }
+            }
+        """
+        val map = DemoShop.changeMap(
+            myFixture,
+            listOf(
+                DemoShop.Changed("src/main/java/shop/Rules.java", null, rules),
+                DemoShop.Changed("web/src/main/java/shop/Rules.java", rules, null),
+            ),
+            mapOf("src/main/java/shop/WeighController.java" to controller),
+        )
+        val flows = FlowBuilder(project).build(map)
+        assertEquals(listOf("GET /w → Rules.first"), flows.flows.flatMap(FlowText::paths))
+        assertEquals(
+            listOf(
+                "On a flow · GET /w · Rules.first()",
+                "Not on any flow · class Rules · class declarations aren't traced",
+                "Not on any flow · class Rules · class declarations aren't traced",
+                "Not on any flow · Rules.first() · deleted on this branch",
+            ),
+            FlowText.readingOrder(flows),
+        )
+        assertEquals(ChangeKind.ADDED, FlowFromHere.changesOf(map).getValue("shop.Rules#first()"))
+        val step = FlowsTree.build(flows).first().children.single().children.single()
+        assertEquals("Added", step.detail)
+        assertEquals("src/main/java/shop/Rules.java", step.item!!.path)
     }
 
     fun testTheEffortScoreCountsMainCodeTestsSignaturesAndFlows() {
@@ -349,6 +392,156 @@ class FlowBuilderTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(emptyMap<String, String>(), flows.flows.single().implementations)
     }
 
+    /** Phase 7j: an entry point farther than the limit is left out of the flows, so the Overview and the Flows tab say so. */
+    fun testCallersFartherThanTheLimitAreSaid() {
+        val rules = "package shop; public class Rules { public static void first() { int a = 1; } }"
+        val near = "package shop; import org.springframework.web.bind.annotation.*; @RestController public class Near { @GetMapping(\"/near\") public void near() { Rules.first(); } }"
+        fun chain(length: Int) = (1..length).map { i -> "S$i" to "package shop; public class S$i { public static void go() { ${if (i == 1) "Rules.first()" else "S${i - 1}.go()"}; } }" }
+        fun far(length: Int) = "Far" to "package shop; import org.springframework.web.bind.annotation.*; @RestController public class Far { @GetMapping(\"/far\") public void far() { S$length.go(); } }"
+
+        val cut = build(listOf(changed("Rules", rules)), unchanged("Near" to near, far(8), *chain(8).toTypedArray()))
+        assertEquals(listOf("GET /near"), cut.flows.map { it.entryPoint.label })
+        assertEquals(1, cut.farther)
+        assertEquals("Reached from 1 entry point: GET /near. More may reach 1 method: its callers more than 8 calls away aren't followed", FlowText.entryPoints(cut))
+    }
+
+    /** Quiet case: with the last entry point just within the limit nothing is left out. */
+    fun testAnEntryPointAtTheLimitIsFoundAndNothingIsSaid() {
+        val rules = "package shop; public class Rules { public static void first() { int a = 1; } }"
+        val chain = (1..7).map { i -> "S$i" to "package shop; public class S$i { public static void go() { ${if (i == 1) "Rules.first()" else "S${i - 1}.go()"}; } }" }
+        val far = "Far" to "package shop; import org.springframework.web.bind.annotation.*; @RestController public class Far { @GetMapping(\"/far\") public void far() { S7.go(); } }"
+        val whole = build(listOf(changed("Rules", rules)), unchanged(far, *chain.toTypedArray()))
+        assertEquals(0, whole.farther)
+        assertEquals("Reached from 1 entry point: GET /far", FlowText.entryPoints(whole))
+    }
+
+    /**
+     * Phase 7m, flowable: an application that hands every action as an object to one `run(Command)`. Each way in then leads to every
+     * change, as far as the types say, so the Overview and the Flows tab say for how many that is all there is.
+     */
+    fun testEntryPointsThatOnlyACallOfManyClassesConnectsAreSaid() {
+        assertEquals(
+            "Reached from 2 entry points: GET /direct, GET /other. 1 of them only through a call that can run any of 20 or more classes (Executor.run): which one it runs isn't known, so it may not reach a change",
+            FlowText.entryPoints(commands(20)),
+        )
+    }
+
+    /** Quiet case: so few that the arrow's "one of these runs" lists them. */
+    fun testACallOfFewClassesIsSaidOnItsArrowOnly() = assertEquals("Reached from 2 entry points: GET /direct, GET /other", FlowText.entryPoints(commands(19)))
+
+    private fun commands(versions: Int): FlowMap {
+        val commands = (1..versions).map { i -> "Command$i" to "package shop; public class Command$i implements Command { public void execute() { ${if (i == 1) "Rules.first()" else ""}; } }" }
+        val api = """
+            package shop; import org.springframework.web.bind.annotation.*;
+            @RestController public class Api {
+                @GetMapping("/direct") public void direct() { Rules.first(); new Executor().run(new Command2()); }
+                @GetMapping("/other") public void other() { new Executor().run(new Command2()); }
+            }
+        """
+        return build(
+            listOf(changed("Rules", "package shop; public class Rules { public static void first() { int a = 1; } }")),
+            unchanged("Api" to api, "Command" to "package shop; public interface Command { void execute(); }", "Executor" to "package shop; public class Executor { public void run(Command c) { c.execute(); } }", *commands.toTypedArray()),
+        )
+    }
+
+    /** Phase 7j: calls are followed two levels below a change; a method there that calls more is counted, one that calls nothing isn't. */
+    fun testCallsBelowTheLastLevelAreSaid() {
+        val web = "package shop; import org.springframework.web.bind.annotation.*; @RestController public class Web { @GetMapping(\"/w\") public void run() { int a = 1; S1.go(); } }"
+        fun step(i: Int, body: String) = "S$i" to "package shop; public class S$i { public static void go() { $body } }"
+        val cut = build(listOf(changed("Web", web)), unchanged(step(1, "S2.go(); S4.go();"), step(2, "S3.go();"), step(3, "int a = 1; a++;"), step(4, "int b = 1; b++;")))
+        assertEquals("The calls of 1 method aren't shown: calls are followed 2 levels below a change", FlowText.deeper(cut.flows))
+    }
+
+    /** Phase 7m: an engine that sets up another one by the method both inherit. The second time that method runs on the other engine. */
+    fun testAFlowGoesOnThroughTheSameMethodOfAnotherObject() {
+        val config = "Config" to "package shop; public abstract class Config { public void build() { init(); } abstract void init(); }"
+        val inner = "Inner" to "package shop; public class Inner extends Config { void init() { work(); } void work() { int a = 1; a++; } }"
+        val outer = "Outer" to "package shop; public class Outer extends Config { Inner inner; void init() { inner.build(); } }"
+        val api = "Api" to "package shop; import org.springframework.web.bind.annotation.*; @RestController public class Api { Outer outer; @GetMapping(\"/outer\") public void a() { outer.build(); } }"
+        val way = listOf("GET /outer → Config.build → Outer.init → Config.build → Inner.init → Inner.work")
+        val flows = build(listOf(changed(inner.first, inner.second)), unchanged(config, outer, api)).flows
+        assertEquals(listOf(way), flows.map { FlowText.paths(it) })
+    }
+
+    /** The same when the method both inherit is the change: what it calls is shown for each of the two. */
+    fun testAChangedMethodBringsItsCallsOnEachObject() {
+        val config = "Config" to "package shop; public abstract class Config { public void build() { int a = 1; init(); } abstract void init(); }"
+        val inner = "Inner" to "package shop; public class Inner extends Config { void init() { int b = 1; b++; } }"
+        val outer = "Outer" to "package shop; public class Outer extends Config { Inner inner; void init() { inner.build(); } }"
+        val api = "Api" to "package shop; import org.springframework.web.bind.annotation.*; @RestController public class Api { Outer outer; @GetMapping(\"/outer\") public void a() { outer.build(); } }"
+        val flow = build(listOf(changed(config.first, config.second)), unchanged(inner, outer, api)).flows.single()
+        assertEquals(listOf("GET /outer → Config.build → Outer.init → Config.build → Inner.init"), FlowText.paths(flow))
+    }
+
+    private fun engines(config: String, outer: String, api: String): List<String> {
+        val files = listOf("Config" to "abstract class Config { $config }", "Inner" to "class Inner extends Config { }", "Outer" to "class Outer extends Config { $outer }")
+            .map { it.first to "package shop; public ${it.second}" }
+        val web = "Api" to "package shop; import org.springframework.web.bind.annotation.*; @RestController public class Api { Outer outer; @GetMapping(\"/outer\") public void a() { $api outer.build(); } }"
+        val (edited, same) = (files + web).partition { "int a = 1;" in it.second }
+        return FlowText.paths(build(edited.map { changed(it.first, it.second) }, unchanged(*same.toTypedArray())).flows.single())
+    }
+
+    /** Below a change too: what the outer one's changed step calls … */
+    fun testAChangedStepCallsTheMethodAboveItOnAnotherObject() = assertEquals(
+        listOf("GET /outer → Config.build → Outer.init → Config.build → Config.init"),
+        engines("public void build() { init(); } void init() { int b = 1; b++; }", "Inner inner; void init() { int a = 1; inner.build(); }", ""),
+    )
+
+    /** … and what the calls of a changed entry point call. */
+    fun testACallBelowAChangeCallsItselfOnAnotherObject() =
+        assertEquals(listOf("GET /outer → Config.build → Config.build"), engines("Inner inner; public void build() { inner.build(); }", "", "int a = 1;"))
+
+    /** Phase 7n: the first method of a way has its object too. A job both engines inherit, begun by the outer one, runs again on the inner one. */
+    fun testTheFirstMethodOfAWayRunsAgainOnAnotherObject() {
+        val job = "@org.springframework.scheduling.annotation.Scheduled(cron = \"0 0 * * * *\") public void build()"
+        assertEquals(listOf("Scheduled cron 0 0 * * * * → Outer.init → Config.build → Inner.init"), inherited("$job { init(); } abstract void init();", "build"))
+    }
+
+    /** … and so has one further down the way: that it goes on to the outer engine's `init` tells whose it is. */
+    fun testAMethodOnTheWayRunsAgainOnAnotherObject() {
+        val job = "@org.springframework.scheduling.annotation.Scheduled(cron = \"0 0 * * * *\") public void start() { build(); } void build()"
+        assertEquals(listOf("Scheduled cron 0 0 * * * * → Config.build → Outer.init → Config.build → Inner.init"), inherited("$job { init(); } abstract void init();", "build"))
+    }
+
+    /** Quiet case: on an object that can be the outer one again it does go round, and ends there. */
+    fun testTheFirstMethodOfAWayOnTheSameObjectEndsTheWay() {
+        val job = "@org.springframework.scheduling.annotation.Scheduled(cron = \"0 0 * * * *\") public void build()"
+        assertEquals(listOf("Scheduled cron 0 0 * * * * → Outer.init"), inherited("$job { init(); } abstract void init();", "build", inner = "Outer"))
+    }
+
+    private fun inherited(config: String, call: String, inner: String = "Inner"): List<String> {
+        val outer = "package shop; public class Outer extends Config { $inner other; void init() { int a = 1; other.$call(); } }"
+        val same = unchanged("Config" to "package shop; public abstract class Config { $config }", "Inner" to "package shop; public class Inner extends Config { void init() { int b = 1; b++; } }")
+        return FlowText.paths(build(listOf(changed("Outer", outer)), same).flows.single())
+    }
+
+    /** Here only the caller tells whose method it is: the step below it is the same for every engine. */
+    fun testAMethodCalledOnAKnownObjectRunsAgainOnAnotherOne() {
+        val others = unchanged(
+            "Config" to "package shop; public abstract class Config { Helper helper; public void build() { helper.run(); } }",
+            "Inner" to "package shop; public class Inner extends Config { }",
+            "Outer" to "package shop; public class Outer extends Config { }",
+            "Api" to "package shop; import org.springframework.web.bind.annotation.*; @RestController public class Api { Outer outer; @GetMapping(\"/outer\") public void a() { outer.build(); } }",
+        )
+        val flow = build(listOf(changed("Helper", "package shop; public class Helper { Inner inner; public void run() { int a = 1; inner.build(); } }")), others).flows.single()
+        assertEquals(listOf("GET /outer → Config.build → Helper.run → Config.build"), FlowText.paths(flow))
+    }
+
+    /** Quiet case: whose method runs first nobody knows. It may be the inner one's already, so its call to itself ends there. */
+    fun testAMethodOnAnUnknownObjectMayCallItself() {
+        val config = "package shop; public abstract class Config { Inner inner; @org.springframework.scheduling.annotation.Scheduled(cron = \"0 0 * * * *\") public void build() { int a = 1; inner.build(); } }"
+        val others = unchanged("Inner" to "package shop; public class Inner extends Config { }", "Outer" to "package shop; public class Outer extends Config { }")
+        assertEquals(listOf("Scheduled cron 0 0 * * * *"), FlowText.paths(build(listOf(changed("Config", config)), others).flows.single()))
+    }
+
+    fun testNothingIsSaidWhenEveryCallIsShown() {
+        val web = "package shop; import org.springframework.web.bind.annotation.*; @RestController public class Web { @GetMapping(\"/w\") public void run() { int a = 1; S1.go(); } }"
+        fun step(i: Int, body: String) = "S$i" to "package shop; public class S$i { public static void go() { $body } }"
+        val whole = build(listOf(changed("Web", web)), unchanged(step(1, "S2.go();"), step(2, "int a = 1; a++;")))
+        assertEquals(listOf("GET /w → S1.go → S2.go"), FlowText.paths(whole.flows.single()))
+        assertNull(FlowText.deeper(whole.flows))
+    }
+
     fun testAnEmptyBranchHasNoFlowsAndNothingToRead() {
         val flows = build(emptyList())
         assertEquals(emptyList<Flow>(), flows.flows)
@@ -406,6 +599,33 @@ class FlowBuilderTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(
             listOf("OrderController.list()", "OrderApi.list()").map { "On a flow · GET /orders · $it" },
             FlowText.readingOrder(flows).filter { it.startsWith("On a flow") },
+        )
+    }
+
+    /**
+     * Phase 7k: `write()` of the parent runs `row()` of the object it was called on. Each flow holds one kind of object
+     * only, so below the same changed `write()` stand two different steps, and never the other class's.
+     */
+    fun testAChangedMethodOfAParentLeadsOnToTheObjectOfItsFlow() {
+        val flows = build(
+            listOf(changed("Export", "package shop; public abstract class Export {\n public void write() {\n int a = 1;\n row(); }\n abstract void row(); }")),
+            unchanged(
+                "CsvExport" to "package shop; public class CsvExport extends Export { void row() { } }",
+                "XmlExport" to "package shop; public class XmlExport extends Export { void row() { } }",
+                "ExportController" to """
+                    package shop;
+                    import org.springframework.web.bind.annotation.*;
+                    @RestController
+                    public class ExportController {
+                        @GetMapping("/csv") public void csv() { new CsvExport().write(); }
+                        @GetMapping("/xml") public void xml() { new XmlExport().write(); }
+                    }
+                """,
+            ),
+        )
+        assertEquals(
+            listOf("GET /csv → Export.write → CsvExport.row", "GET /xml → Export.write → XmlExport.row"),
+            flows.flows.flatMap(FlowText::paths),
         )
     }
 }

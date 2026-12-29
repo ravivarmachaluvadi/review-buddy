@@ -12,6 +12,7 @@ import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiModifierListOwner
+import com.intellij.psi.PsiParameter
 import com.intellij.psi.PsiTypeElement
 import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.util.PsiTreeUtil
@@ -49,7 +50,8 @@ internal object JavaMembers {
     /** Named classes, outer before inner. Anonymous and local classes are part of the method that contains them. */
     fun classes(file: PsiJavaFile): List<PsiClass> = file.classes.flatMap(::withInnerClasses).filter { it.qualifiedName != null }
 
-    private fun withInnerClasses(cls: PsiClass): List<PsiClass> = listOf(cls) + cls.innerClasses.flatMap(::withInnerClasses)
+    /** The inner classes written in [cls], not those another plugin adds (`innerClasses` has the one Lombok makes for `@Builder`). */
+    private fun withInnerClasses(cls: PsiClass): List<PsiClass> = listOf(cls) + PsiTreeUtil.getChildrenOfTypeAsList(cls, PsiClass::class.java).flatMap(::withInnerClasses)
 
     /** Methods and constructors written in this class (not inherited, not generated, not inside inner classes). */
     fun methods(cls: PsiClass): List<PsiMethod> = PsiTreeUtil.getChildrenOfTypeAsList(cls, PsiMethod::class.java)
@@ -61,11 +63,11 @@ internal object JavaMembers {
 
     /** e.g. `shop.OrderService#findAll(Map,int[])`: erased simple type names, so `java.util.Map<K, V>` and `Map` agree. */
     fun methodKey(classFqn: String, method: PsiMethod): String =
-        "$classFqn#${method.name}(${method.parameterList.parameters.joinToString(",") { typeKey(it.typeElement) }})"
+        "$classFqn#${method.name}(${method.parameterList.parameters.joinToString(",") { typeKey(it) }})"
 
     /** e.g. `findAll(Map, int[])`: what the reviewer sees. */
     fun methodSignature(method: PsiMethod): String =
-        "${method.name}(${method.parameterList.parameters.joinToString(", ") { typeKey(it.typeElement) }})"
+        "${method.name}(${method.parameterList.parameters.joinToString(", ") { typeKey(it) }})"
 
     fun fieldKey(classFqn: String, field: PsiField): String = "$classFqn#${field.name}"
 
@@ -130,9 +132,16 @@ internal object JavaMembers {
     private fun visibility(owner: PsiModifierListOwner): String =
         listOf(PsiModifier.PUBLIC, PsiModifier.PROTECTED, PsiModifier.PRIVATE).firstOrNull(owner::hasModifierProperty) ?: "package"
 
+    /** [parameter]'s type as a key. A record's short constructor (`Range { … }`) writes no parameters: it takes the record's values. */
+    private fun typeKey(parameter: PsiParameter): String =
+        parameter.typeElement?.let(::typeKey) ?: typeKey(parameter.type.presentableText)
+
     /** A type as written, without annotations, generics or package: `java.util.Map<K, V>` → `Map`, `String...` → `String[]`. */
     fun typeKey(type: PsiTypeElement?): String {
-        val written = type?.text ?: return "?"
+        return typeKey(type?.text ?: return "?")
+    }
+
+    private fun typeKey(written: String): String {
         val withoutAnnotations = written.replace(Regex("@[\\w.]+(\\([^)]*\\))?"), "")
         return squash(stripGenerics(withoutAnnotations))
             .replace("...", "[]")

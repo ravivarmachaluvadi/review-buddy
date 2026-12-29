@@ -5,12 +5,14 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiField
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiImportList
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.PsiUtil
 
 enum class ChangeKind(val label: String) {
@@ -56,12 +58,20 @@ data class ChangedMember(
 }
 
 /**
+ * By the key of each one's member. A class moved to another module is deleted in one file and added in another under the
+ * same key: the member that is there now wins, whichever comes first. Of two that are both there, the last.
+ */
+fun <T> List<T>.byKey(member: (T) -> ChangedMember): Map<String, T> =
+    sortedBy { member(it).kind != ChangeKind.DELETED }.associateBy { member(it).key }
+
+/**
  * @param mechanical the file's texts differ, but only in whitespace and imports (and no import now points to a
  *   different class with the same name)
  * @param classAnnotations annotation names on the file's top-level classes (branch side, or base for a deleted file)
  * @param edits each Modified method's or constructor's edit, by member key, for finding the same edit in many places
  * @param calls the calls each Modified or Signature-changed method or constructor no longer makes and its new ones, by
  *   member key (on the branch); only methods whose calls changed are listed
+ * @param syntaxErrors the branch's text has some (a file in the middle of an edit, a merge's conflict marks), so members may be missing
  */
 data class FileMapping(
     val members: List<ChangedMember>,
@@ -69,6 +79,7 @@ data class FileMapping(
     val classAnnotations: Set<String>,
     val edits: Map<String, MemberEdit> = emptyMap(),
     val calls: Map<String, CallChange> = emptyMap(),
+    val syntaxErrors: Boolean = false,
 )
 
 /**
@@ -108,6 +119,7 @@ class ChangedSymbolMapper(private val project: Project) {
             classAnnotations = (branch ?: base)?.let(JavaMembers::classAnnotations).orEmpty(),
             edits = found.edits,
             calls = found.calls,
+            syntaxErrors = branch != null && PsiTreeUtil.findChildOfType(branch, PsiErrorElement::class.java) != null,
         )
     }
 

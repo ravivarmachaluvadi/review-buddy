@@ -34,8 +34,8 @@ object MemberEdits {
     /** Past this many cells the line comparison would be slow: the differing middle is then taken as removed and added whole. */
     private const val MAX_CELLS = 1_000_000
 
-    /** A string or char literal, a number, or a name; anything else is left as it is. */
-    private val TOKEN = Regex("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\b\\d[\\w.]*|[A-Za-z_$][\\w$]*")
+    /** A string or char literal (written as in [MapperStatements][io.github.ravivarmachaluvadi.reviewbuddy.sql.MapperStatements], for the same reason), a number, or a name; anything else is left as it is. */
+    private val TOKEN = Regex("""(['"]).*?(?<!\\)(?:\\\\)*+\1|\b\d[\w.]*|[A-Za-z_$][\w$]*""")
 
     /** Annotations whose strings are SQL (Spring Data's and MyBatis's), by simple name as written. */
     private val queryAnnotations = setOf("Query", "NativeQuery", "Select", "Insert", "Update", "Delete")

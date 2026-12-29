@@ -1,0 +1,223 @@
+package io.github.ravivarmachaluvadi.reviewbuddy.testing
+
+import com.intellij.psi.JavaPsiFacade
+import com.intellij.psi.PsiMethod
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.SpringStubs
+
+/**
+ * Which tests reach a method (phase 7a): the nearest ones, up through main code and test helpers. What a test replaces by a
+ * mock doesn't run, so it isn't reached; neither is anything by a test that is switched off.
+ */
+class TestFinderTest : LightJavaCodeInsightFixtureTestCase() {
+
+    override fun getProjectDescriptor() = SpringStubs.projectDescriptor
+
+    override fun setUp() {
+        super.setUp()
+        add("shop/PriceService.java", "public class PriceService { public int price(int n) { return tax(n) + 1; } int tax(int n) { return n; } public static int round(int n) { return n; } }")
+        add("shop/OrderService.java", "public class OrderService { PriceService prices; public OrderService(PriceService p) { prices = p; } public int place(int n) { return prices.price(n); } }")
+        add("shop/OrderController.java", "public class OrderController { OrderService orders; public int post(int n) { return orders.place(n); } }")
+    }
+
+    private fun add(path: String, body: String) {
+        myFixture.addFileToProject(path, "package shop;\n$body\n")
+    }
+
+    private fun method(cls: String, name: String): PsiMethod =
+        JavaPsiFacade.getInstance(project).findClass("shop.$cls", GlobalSearchScope.projectScope(project))!!.let { c ->
+            if (name == "new") c.constructors.single() else c.methods.first { it.name == name }
+        }
+
+    private fun found(cls: String, name: String, depth: Int = 8): String {
+        val result = TestFinder(project, depth).find(method(cls, name))
+        return if (result.found) "${result.steps}: ${result.tests.joinToString(", ") { it.display }}" else if (result.cut) "none, cut" else "none"
+    }
+
+    fun testATestThatCallsItItself() {
+        add("shop/PriceServiceTest.java", "class PriceServiceTest { @Test void prices() { new PriceService().price(1); } @ParameterizedTest void many(int n) { new PriceService().price(n); } }")
+        assertEquals("1: PriceServiceTest.many, PriceServiceTest.prices", found("PriceService", "price"))
+    }
+
+    fun testATestThatReachesItThroughMainCode() {
+        add("shop/PriceServiceTest.java", "class PriceServiceTest { @Test void prices() { new PriceService().price(1); } }")
+        assertEquals("2: PriceServiceTest.prices", found("PriceService", "tax"))
+        assertEquals("nothing calls the controller", "none", found("OrderController", "post"))
+    }
+
+    /** `new Express()` runs its parent's constructor, though no `super()` is written (phase 7e). */
+    fun testAConstructorJavaCallsByItself() {
+        add("shop/Shipping.java", "public class Shipping { public Shipping() { PriceService.round(1); } }")
+        add("shop/Express.java", "public class Express extends Shipping { public Express(int days) { } }")
+        add("shop/ExpressTest.java", "class ExpressTest { @Test void creates() { new Express(1); } }")
+        assertEquals("2: ExpressTest.creates", found("Shipping", "new"))
+        assertEquals("3: ExpressTest.creates", found("PriceService", "round"))
+    }
+
+    /** StreamPark #4475: a test that only asks for the method by its name, to look at its return type, doesn't run it. */
+    fun testAMethodOnlyLookedUpByItsNameIsNotCalled() {
+        add("shop/PriceServiceTest.java", "class PriceServiceTest { @Test void looks() throws Exception { PriceService.class.getMethod(\"price\", int.class).getReturnType(); } }")
+        assertEquals("none", found("PriceService", "price"))
+        add("shop/RoundTest.java", "class RoundTest { @Test void rounds() { java.util.function.IntUnaryOperator op = PriceService::round; } }")
+        assertEquals("a method reference is code", "1: RoundTest.rounds", found("PriceService", "round"))
+    }
+
+    /** The nearest tests say most; those further away are left out. */
+    fun testOnlyTheNearestTests() {
+        add("shop/OrderServiceTest.java", "class OrderServiceTest { @Test void places() { new OrderService(new PriceService()).place(1); } }")
+        assertEquals("2: OrderServiceTest.places", found("PriceService", "price"))
+        add("shop/PriceServiceTest.java", "class PriceServiceTest { @Test void prices() { new PriceService().price(1); } }")
+        assertEquals("1: PriceServiceTest.prices", found("PriceService", "price"))
+    }
+
+    fun testAHelperInTestCodeIsNoTestButLeadsToOne() {
+        add("shop/PricesTest.java", "class PricesTest { int help() { return new PriceService().price(1); } }")
+        assertEquals("a test class with nothing to run", "none", found("PriceService", "price"))
+        add("shop/MoreTest.java", "class MoreTest { @Test void runs() { new PricesTest().help(); } }")
+        assertEquals("2: MoreTest.runs", found("PriceService", "price"))
+    }
+
+    fun testSetUpAndFieldsOfATestClassRunWithItsTests() {
+        add("shop/OrderServiceTest.java", "class OrderServiceTest { OrderService service = new OrderService(null); PriceService prices; @BeforeEach void setUp() { new PriceService().price(1); } @Test void one() { } }")
+        assertEquals("1: OrderServiceTest.service", found("OrderService", "new"))
+        assertEquals("1: OrderServiceTest.setUp", found("PriceService", "price"))
+    }
+
+    fun testAJUnit3Test() {
+        add("shop/PriceServiceTest.java", "class PriceServiceTest extends junit.framework.TestCase { public void testPrice() { new PriceService().price(1); } public void other() { PriceService.round(1); } }")
+        assertEquals("1: PriceServiceTest.testPrice", found("PriceService", "price"))
+        assertEquals("none", found("PriceService", "round"))
+    }
+
+    fun testATestThatIsSwitchedOffReachesNothing() {
+        add("shop/PriceServiceTest.java", "class PriceServiceTest { @Test @Disabled void prices() { new PriceService().price(1); } }")
+        add("shop/OldTest.java", "@Ignore class OldTest { @Test public void prices() { new PriceService().price(1); } }")
+        assertEquals("none", found("PriceService", "price"))
+    }
+
+    fun testACallOnAMockDoesNotReachIt() {
+        add("shop/OrderControllerTest.java", "class OrderControllerTest { @Mock OrderService orders; @InjectMocks OrderController controller; @Test void posts() { when(orders.place(1)).thenReturn(2); controller.post(1); verify(orders).place(1); } }")
+        assertEquals("1: OrderControllerTest.posts", found("OrderController", "post"))
+        assertEquals("the controller calls the mock", "none", found("OrderService", "place"))
+        assertEquals("and so nothing below it runs", "none", found("PriceService", "price"))
+    }
+
+    fun testMocksMadeByHand() {
+        add("shop/ATest.java", "class ATest { @Test void a() { OrderService orders = mock(OrderService.class); orders.place(1); } }")
+        add("shop/BTest.java", "class BTest { OrderService orders; @BeforeEach void setUp() { orders = Mockito.mock(OrderService.class); } @Test void b() { this.orders.place(1); } }")
+        add("shop/CTest.java", "class CTest { OrderService orders = mock(); @Test void c() { orders.place(1); doReturn(1).when(orders).place(2); } }")
+        assertEquals("none", found("OrderService", "place"))
+    }
+
+    fun testOneTestsOwnMockSaysNothingAboutTheTestBesideIt() {
+        add("shop/DTest.java", "class DTest { @Test void mocked() { OrderService orders = mock(OrderService.class); orders.place(1); } @Test void real() { OrderService orders = new OrderService(null); orders.place(1); } }")
+        assertEquals("1: DTest.real", found("OrderService", "place"))
+    }
+
+    /** The same for a call further away, which is judged by the test's mocks. */
+    fun testAMockOfTheTestBesideItDoesNotStopOtherCode() {
+        add("shop/ETest.java", "class ETest { @Test void mocked() { OrderService orders = mock(OrderService.class); } @Test void besideIt() { new OrderController().post(1); } }")
+        assertEquals("2: ETest.besideIt", found("OrderService", "place"))
+    }
+
+    /** A mock stands in for the types it extends, not for those that extend it. */
+    fun testTheMockThatFits() {
+        add("shop/Base.java", "public class Base { public int run() { return 1; } }")
+        add("shop/Special.java", "public class Special extends Base { public int run() { return 2; } }")
+        add("shop/User.java", "public class User { Special special; int use() { return special.run(); } }")
+        add("shop/UserTest.java", "class UserTest { @Mock Base base; @Test void uses() { new User().use(); } }")
+        assertEquals("2: UserTest.uses", found("Special", "run"))
+        add("shop/Wide.java", "public class Wide { Base base; int use() { return base.run(); } }")
+        add("shop/WideTest.java", "class WideTest { @Mock Special special; @InjectMocks Wide wide; @Test void uses() { wide.use(); } }")
+        assertEquals("none", found("Base", "run"))
+    }
+
+    /** One finder serves a branch; code edited between two of its searches is read again. */
+    fun testAfterAnEditTheCallersAreFoundAgain() {
+        val finder = TestFinder(project)
+        assertFalse(finder.find(method("PriceService", "price")).found)
+        add("shop/PriceServiceTest.java", "class PriceServiceTest { @Test void prices() { new PriceService().price(1); } }")
+        assertTrue(finder.find(method("PriceService", "price")).found)
+    }
+
+    /** Mockito's own shape is needed: without it the calls after `verify(…)` lead nowhere, and nothing would be checked. */
+    fun testVerifyOnASpyIsNoCall() {
+        add("shop/Mockito.java", """
+            public class Mockito {
+                public static <T> T verify(T mock) { return mock; }
+                public static Stubber doReturn(Object value) { return null; }
+                public static <T> Then<T> then(T mock) { return null; }
+                public interface Stubber { <T> T when(T mock); }
+                public interface Then<T> { T should(); T should(int times); }
+            }
+        """.trimIndent())
+        add("shop/ATest.java", "class ATest { @Spy OrderService orders; @Test void a() { Mockito.verify(orders).place(1); } }")
+        add("shop/BTest.java", "class BTest { @Spy OrderService orders; @Test void b() { Mockito.doReturn(1).when(orders).place(1); } }")
+        add("shop/CTest.java", "class CTest { @Spy OrderService orders; @Test void c() { Mockito.then(orders).should().place(1); } }")
+        add("shop/DTest.java", "class DTest { @Spy OrderService orders; @Test void d() { Mockito.then(orders).should(2).place(1); } }")
+        assertEquals("none", found("OrderService", "place"))
+        add("shop/ETest.java", "class ETest { @Spy OrderService orders; @Test void e() { orders.place(1); } }")
+        assertEquals("a spy runs the real code", "1: ETest.e", found("OrderService", "place"))
+    }
+
+    fun testAStaticMethodReplacedByAMock() {
+        add("shop/ATest.java", "class ATest { @Test void a() { try (var m = mockStatic(PriceService.class)) { PriceService.round(1); new PriceService().price(1); } } }")
+        assertEquals("none", found("PriceService", "round"))
+        assertEquals("only its static methods are replaced", "1: ATest.a", found("PriceService", "price"))
+    }
+
+    /** The shorter way goes through a mock, a longer one doesn't. */
+    fun testAnotherWayAroundTheMock() {
+        add("shop/Desk.java", "public class Desk { OrderService orders; PriceService prices = new PriceService(); int sell() { return orders.place(1) + quote(); } int quote() { return again(); } int again() { return prices.price(1); } }")
+        add("shop/DeskTest.java", "class DeskTest { @Mock OrderService orders; @InjectMocks Desk desk; @Test void sells() { desk.sell(); } }")
+        assertEquals("4: DeskTest.sells", found("PriceService", "price"))
+        add("shop/QuoteTest.java", "class QuoteTest { @Test void quotes() { new Desk().quote(); } }")
+        assertEquals("a nearer test, found together with the one that goes around", "3: QuoteTest.quotes", found("PriceService", "price"))
+    }
+
+    /** A class around a mock of its own interface is real code. */
+    fun testAWrapperAroundAMockIsReached() {
+        add("shop/Client.java", "public interface Client { int call(); }")
+        add("shop/RealClient.java", "public class RealClient implements Client { public int call() { return 1; } }")
+        add("shop/RetryClient.java", "public class RetryClient implements Client { Client inner; RetryClient(Client c) { inner = c; } public int call() { return inner.call(); } }")
+        add("shop/RetryClientTest.java", "class RetryClientTest { @Mock Client inner; @Test void retries() { RetryClient client = new RetryClient(inner); client.call(); } }")
+        assertEquals("1: RetryClientTest.retries", found("RetryClient", "call"))
+        assertEquals("the inner one is the mock", "none", found("RealClient", "call"))
+    }
+
+    fun testACallThroughAnInterfaceReachesTheImplementation() {
+        add("shop/Client.java", "public interface Client { int call(); }")
+        add("shop/RealClient.java", "public class RealClient implements Client { public int call() { return 1; } }")
+        add("shop/ClientTest.java", "class ClientTest { Client client = new RealClient(); @Test void calls() { client.call(); } }")
+        assertEquals("1: ClientTest.calls", found("RealClient", "call"))
+    }
+
+    /** A template method runs the steps of the object a test calls it on (phase 7k). */
+    fun testATestOfOneExportDoesNotReachTheOthers() {
+        add("shop/Export.java", "public abstract class Export { public void write() { part(); } void part() { row(); } abstract void row(); }")
+        add("shop/CsvExport.java", "public class CsvExport extends Export { void row() { quote(); } void quote() { } }")
+        add("shop/XmlExport.java", "public class XmlExport extends Export { void row() { } }")
+        add("shop/CsvExportTest.java", "class CsvExportTest { @Test void writes() { new CsvExport().write(); } }")
+        assertEquals("4: CsvExportTest.writes", found("CsvExport", "quote"))
+        assertEquals("none", found("XmlExport", "row"))
+        add("shop/AnyExportTest.java", "class AnyExportTest { Export any; @Test void parts() { any.part(); } }")
+        assertEquals("on any export", "2: AnyExportTest.parts", found("XmlExport", "row"))
+        assertEquals("3: AnyExportTest.parts", found("CsvExport", "quote"))
+    }
+
+    fun testCirclesEndAndTheLimitIsSaid() {
+        add("shop/Ring.java", "public class Ring { void a() { b(); } void b() { a(); } }")
+        assertEquals("none", found("Ring", "a"))
+        add("shop/OrderServiceTest.java", "class OrderServiceTest { @Test void places() { new OrderService(new PriceService()).place(1); } }")
+        assertEquals("3: OrderServiceTest.places", found("PriceService", "tax"))
+        assertEquals("none, cut", found("PriceService", "tax", depth = 2))
+    }
+
+    /** A method called from everywhere, and by no test, doesn't hold the comparison up. */
+    fun testAMethodWithVeryManyCallersIsCutOff() {
+        add("shop/Many.java", "public class Many {\n" + (0 until 700).joinToString("\n") { "void m$it() { PriceService.round($it); }" } + "\n}")
+        add("shop/ManyUsers.java", "public class ManyUsers {\n" + (0 until 700).joinToString("\n") { "void u$it() { new Many().m$it(); }" } + "\n}")
+        assertEquals("none, cut", found("PriceService", "round"))
+    }
+}

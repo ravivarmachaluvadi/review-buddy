@@ -1,7 +1,6 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.graph
 
 import com.intellij.openapi.project.Project
-import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiJavaFile
@@ -12,6 +11,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.CallChange
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.CallRef
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedMember
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberLocator
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 
 /**
@@ -33,7 +33,6 @@ data class RemovedCall(val target: MethodNode, val deleted: Boolean)
 internal class CallMatcher(private val project: Project, map: ChangeMap) {
 
     private val scope = GlobalSearchScope.projectScope(project)
-    private val facade = JavaPsiFacade.getInstance(project)
     private val deleted: List<ChangedMember> = map.files.flatMap { it.members }.filter { it.isMethod && it.kind == ChangeKind.DELETED }
 
     /** The calls [member] no longer makes, matched; those that match nothing in the project left out. */
@@ -42,7 +41,7 @@ internal class CallMatcher(private val project: Project, map: ChangeMap) {
 
     /**
      * The keys of the methods [member]'s new calls reach, as the walk down names them: a call through an interface
-     * reaches each implementation, a library method called on a project type is keyed by that type.
+     * reaches each implementation, one of a method with code its children's versions too, a library method called on a project type is keyed by that type.
      */
     fun added(member: ChangedMember, change: CallChange): Set<String> =
         change.added.flatMap { ref -> classOf(member, ref)?.let { keys(it, ref) }.orEmpty() }.toSet()
@@ -65,8 +64,7 @@ internal class CallMatcher(private val project: Project, map: ChangeMap) {
         if (ref.isConstructor) return cls.constructors.map { CallTargets.node(it).key }
         return cls.findMethodsByName(ref.name, true).filterNot(CallTargets::isJdk).flatMap { method ->
             when {
-                isMain(method) -> listOf(CallTargets.node(method).key) +
-                    if (CallTargets.isAbstract(method)) CallTargets.implementationsOf(method).map { CallTargets.node(it).key } else emptyList()
+                isMain(method) -> listOf(CallTargets.node(method).key) + CallTargets.implementationsOf(method).map { CallTargets.node(it).key }
                 !ProjectCode.isSource(method) -> listOf(CallTargets.library(method, cls).key)
                 else -> emptyList()
             }
@@ -86,11 +84,11 @@ internal class CallMatcher(private val project: Project, map: ChangeMap) {
     /** The main-code class of this project the call is made on, or null (a library's, the JDK's, deleted, or unclear). */
     private fun classOf(from: ChangedMember, ref: CallRef): PsiClass? {
         val owner = ref.owner ?: return null
-        ref.ownerFqn?.let { fqn -> return facade.findClass(fqn, scope)?.takeIf(::isMain) }
-        val own = facade.findClass(from.classFqn, scope)
+        ref.ownerFqn?.let { fqn -> return MemberLocator.classes(project, fqn, scope).firstOrNull(::isMain) }
+        val own = MemberLocator.classes(project, from.classFqn, scope).firstOrNull()
         own?.findInnerClassByName(owner, true)?.takeIf(::isMain)?.let { return it }
         val pkg = (own?.containingFile as? PsiJavaFile)?.packageName
-        if (!pkg.isNullOrEmpty()) facade.findClass("$pkg.$owner", scope)?.takeIf(::isMain)?.let { return it }
+        if (!pkg.isNullOrEmpty()) MemberLocator.classes(project, "$pkg.$owner", scope).firstOrNull(::isMain)?.let { return it }
         return PsiShortNamesCache.getInstance(project).getClassesByName(owner, scope).filter(::isMain).singleOrNull()
     }
 

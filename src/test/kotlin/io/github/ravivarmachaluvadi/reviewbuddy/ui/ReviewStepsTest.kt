@@ -53,13 +53,13 @@ class ReviewStepsTest : LightJavaCodeInsightFixtureTestCase() {
         }
     }
 
-    fun testTheChangeMapComesFirstThenTheHintsThenFlowsThatCountThemThenTheCallers() {
+    fun testTheChangeMapComesFirstThenTheHintsThenFlowsThatCountThemThenTheCallersThenTheTests() {
         val shown = ArrayList<ReviewSnapshot>()
         ReviewSteps(project).run(repo.toPath(), null) { shown += it }
 
         val steps = shown.map { it as ReviewSnapshot.Ready }
-        assertEquals("map, then hints, then flows, then callers", 4, steps.size)
-        assertEquals(listOf(null, null, null, null), steps.map { it.hintError })
+        assertEquals("map, then hints, then flows, then callers, then tests", 5, steps.size)
+        assertEquals(listOf(null, null, null, null, null), steps.map { it.hintError })
 
         assertNull("the Overview doesn't wait for the hints", steps[0].hints)
         assertNull(steps[0].flows)
@@ -77,6 +77,23 @@ class ReviewStepsTest : LightJavaCodeInsightFixtureTestCase() {
         assertNull(steps[3].callerError)
         assertSame(steps[2].flows, steps[3].flows)
         assertSame(steps[2].hints, steps[3].hints)
+
+        // The same for its tests: "not found in the open project", never "no test"
+        assertEquals(listOf(null, null, null, null), steps.take(4).map { it.tests })
+        assertEquals(mapOf("shop.Prices#price()" to null), steps[4].tests?.methods)
+        assertSame(steps[3].callers, steps[4].callers)
+    }
+
+    /** Phase 7a: failing to find the tests leaves every other tab its data, and that tab says why. */
+    fun testWhenFindingTheTestsFailsEverythingElseStillComes() {
+        val shown = ArrayList<ReviewSnapshot>()
+        ReviewSteps(project, findTests = { _, _ -> throw IllegalStateException("tests") }).run(repo.toPath(), null) { shown += it }
+
+        val last = shown.last() as ReviewSnapshot.Ready
+        assertEquals("IllegalStateException: tests", last.testsError)
+        assertNull(last.tests)
+        assertNotNull(last.flows)
+        assertNotNull(last.callers)
     }
 
     /** Phase 4g-2: the repository's "Compare with" setting reaches the comparison, and a missing branch says what to do. */
@@ -107,7 +124,7 @@ class ReviewStepsTest : LightJavaCodeInsightFixtureTestCase() {
         ReviewSteps(project, countCallers = { throw IllegalStateException("callers") }).run(repo.toPath(), null) { shown += it }
 
         val last = shown.last() as ReviewSnapshot.Ready
-        assertEquals(4, shown.size)
+        assertEquals(5, shown.size)
         assertEquals("IllegalStateException: callers", last.callerError)
         assertNull(last.callers)
         assertNotNull(last.flows)
@@ -131,7 +148,7 @@ class ReviewStepsTest : LightJavaCodeInsightFixtureTestCase() {
         ReviewSteps(project, readTour = { _, _ -> throw IllegalStateException("tour") }).run(repo.toPath(), null) { shown += it }
 
         val last = shown.last() as ReviewSnapshot.Ready
-        assertEquals(4, shown.size)
+        assertEquals(5, shown.size)
         assertNull(last.tour)
         assertEquals(listOf(HintKind.CONFIG_KEY), last.hints?.map { it.kind })
         assertNotNull(last.flows)

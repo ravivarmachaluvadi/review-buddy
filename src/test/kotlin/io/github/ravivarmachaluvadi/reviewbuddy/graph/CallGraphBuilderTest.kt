@@ -2,6 +2,7 @@ package io.github.ravivarmachaluvadi.reviewbuddy.graph
 
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.psi.JavaPsiFacade
+import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.IdeaTestUtil
@@ -94,6 +95,75 @@ class CallGraphBuilderTest : LightJavaCodeInsightFixtureTestCase() {
             """,
         )
         assertEquals(listOf("POST /orders: OrderController.create → OrderServiceImpl.place"), walk("OrderServiceImpl.place").paths())
+    }
+
+    /** As in dolphinscheduler: each operation's delegate implements the same interface, for its own type (phase 7e). */
+    private fun addDelegates() {
+        add("shop/Delegate.java", "package shop; public interface Delegate<T> { void execute(T t); }")
+        add("shop/Pause.java", "package shop; public class Pause {}")
+        add("shop/Recover.java", "package shop; public class Recover {}")
+        add("shop/PauseDelegate.java", "package shop; public class PauseDelegate implements Delegate<Pause> { public void execute(Pause p) {} }")
+        add("shop/RecoverDelegate.java", "package shop; public class RecoverDelegate implements Delegate<Recover> { public void execute(Recover r) {} }")
+        add(
+            "shop/Api.java",
+            """
+            package shop;
+            import org.springframework.web.bind.annotation.*;
+            @RestController
+            public class Api {
+                private PauseDelegate pauses;
+                private RecoverDelegate recovers;
+                private Delegate<Pause> anyPause;
+                private Delegate<?> any;
+                @PostMapping("/pause") public void pause() { pauses.execute(new Pause()); }
+                @PostMapping("/recover") public void recover() { recovers.execute(new Recover()); }
+                @PostMapping("/held") public void held() { anyPause.execute(null); }
+                @PostMapping("/any") public void any() { any.execute(null); }
+            }
+            """,
+        )
+    }
+
+    /** `pauses.execute(..)` never runs RecoverDelegate, nor does a call on a `Delegate<Pause>`; one on a `Delegate<?>` may. */
+    fun testACallToAnotherImplementationIsNoWay() {
+        addDelegates()
+        assertEquals(listOf("POST /any: Api.any → RecoverDelegate.execute", "POST /recover: Api.recover → RecoverDelegate.execute"), walk("RecoverDelegate.execute").paths())
+        assertEquals(
+            listOf("POST /any: Api.any → PauseDelegate.execute", "POST /held: Api.held → PauseDelegate.execute", "POST /pause: Api.pause → PauseDelegate.execute"),
+            walk("PauseDelegate.execute").paths(),
+        )
+        // The interface's own method has no code: it is read with what implements it, so calls to those count (phase 4i-3)
+        assertEquals(
+            listOf("any", "held", "pause", "recover").map { "POST /$it: Api.$it → Delegate.execute" },
+            walk("Delegate.execute").paths(),
+        )
+    }
+
+    /** Seen on spring-framework #37277: a jar in the project holds the same class, and the call resolves to that copy (phase 7e). */
+    fun testACallThatResolvesToAJarsCopyOfTheClassCounts() {
+        val copy = "package org.springframework.kafka.core; public class KafkaTemplate<K, V> { public Object sendDefault(V data) { return null; } }"
+        val method = (myFixture.addFileToProject("org/springframework/kafka/core/KafkaTemplate.java", copy) as PsiJavaFile).classes.single().methods.single()
+        add("shop/Run.java", "package shop; public class Run { static org.springframework.kafka.core.KafkaTemplate<String, String> t; public static void main(String[] a) { if (a.length > 0) t.sendDefault(a[0]); } }")
+        val graph = CallGraphBuilder(project)
+        assertEquals(listOf("main Run: Run.main → KafkaTemplate.sendDefault"), graph.callersUp(method).paths())
+        assertEquals(listOf("if a.length > 0"), graph.conditions.values.single().flatten().map { it.label })
+        assertEquals(listOf("main Run > Run.main > sendDefault"), WayFinder(project).find(method).rows())
+    }
+
+    /** The same on the way down: what a call may run, and "one of these runs" only names those. */
+    fun testACallRunsOnlyTheImplementationsOfItsType() {
+        addDelegates()
+        val graph = CallGraphBuilder(project)
+        fun down(name: String) = graph.calleesDown(method(name)).map { it.method.display }.sorted()
+        assertEquals(listOf("PauseDelegate.execute"), down("Api.held"))
+        assertEquals(listOf("PauseDelegate.execute", "RecoverDelegate.execute"), down("Api.any"))
+        fun under(from: String, to: String) = graph.conditions.entries.single { from in it.key.first && to in it.key.second }.value.flatten().map { it.full }
+        assertEquals(emptyList<String>(), under("#held", "PauseDelegate#"))
+        assertEquals(listOf("one of these runs: PauseDelegate, RecoverDelegate"), under("#any", "PauseDelegate#"))
+        // Read from below, the same call says the same
+        val up = CallGraphBuilder(project).also { it.callersUp(method("PauseDelegate.execute")) }
+        assertEquals(emptyList<Condition>(), up.conditions.entries.single { "#held" in it.key.first }.value.flatten())
+        assertEquals("another type, other names", listOf("one of these runs: PauseDelegate, RecoverDelegate"), up.conditions.entries.single { "#any" in it.key.first }.value.flatten().map { it.full })
     }
 
     fun testCallsOnALibraryInterfaceAreNotCallers() {
@@ -774,6 +844,16 @@ class CallGraphBuilderTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("a test's own", emptyList<String>(), walk("FakeReconciler.reconcile").paths())
     }
 
+    /** A class only a test creates counts as created by nothing, as a method only a test calls counts as called by nothing. */
+    fun testAClassOnlyATestCreates() {
+        add("shop/Rules.java", "package shop; public class Rules { static int load() { return 1; } }")
+        add("shop/Basket.java", "package shop; public class Basket { int size = Rules.load(); }")
+        add("src/test/java/shop/BasketTest.java", "package shop; class BasketTest { void fills() { new Basket(); } }")
+        val walk = walk("Rules.load")
+        assertEquals(emptyList<String>(), walk.tops())
+        assertEquals(listOf("Basket"), walk.uncreated)
+    }
+
     /** Java's own interfaces and what every object has say nothing about where work enters: "may be called dynamically". */
     fun testJavasOwnMethodsAreNotALibrarysEntryPoints() {
         add(
@@ -789,10 +869,17 @@ class CallGraphBuilderTest : LightJavaCodeInsightFixtureTestCase() {
             }
             """,
         )
-        for (name in listOf("compareTo", "run", "toString", "unused")) {
+        fun why(name: String) = NoEntryPoint.why(listOf(walk("Price.$name")), callerDepth = 8)
+        for ((name, declared) in listOf("compareTo" to "Comparable", "run" to "Runnable", "toString" to "Object", "unused" to null)) {
             val walk = walk("Price.$name")
             assertEquals(emptyList<String>(), walk.paths())
             assertEquals(listOf("Price.$name"), walk.tops())
+            // Phase 7m: `comparable.compareTo(x)` may stand in the code and run it, so "nothing calls it" isn't known
+            assertEquals(
+                if (declared == null) "may be called dynamically (nothing in the code calls Price.$name)"
+                else "may be called through $declared.$name, whose calls aren't followed (Price.$name)",
+                why(name),
+            )
         }
         assertEquals(listOf("Named Price.label: Price.label"), walk("Price.label").paths())
     }

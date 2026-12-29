@@ -4,7 +4,6 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.JavaTokenType
-import com.intellij.psi.PsiBinaryExpression
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiClassInitializer
 import com.intellij.psi.PsiClassType
@@ -24,9 +23,7 @@ import com.intellij.psi.PsiMethodCallExpression
 import com.intellij.psi.PsiMethodReferenceExpression
 import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiNewExpression
-import com.intellij.psi.PsiParenthesizedExpression
 import com.intellij.psi.PsiPolyadicExpression
-import com.intellij.psi.PsiPrefixExpression
 import com.intellij.psi.PsiReferenceExpression
 import com.intellij.psi.PsiSwitchBlock
 import com.intellij.psi.PsiSwitchLabelStatement
@@ -54,6 +51,9 @@ data class CallSite(val filePath: String?, val line: Int?, val column: Int? = nu
  * @param setup a setup step of a client chain ([ClientChains.isSetupStep]): "Flow from here" draws it only with simple
  *   calls shown (phase 4i-1)
  * @param remote the call crosses the network ([ClientChains.isRemote]): drawn as a dashed "RPC" arrow (phase 4i-1)
+ * @param under the conditions it runs under inside the calling method, outer first ([Conditions]), for the flowchart's arrows (phase 7d)
+ * @param message not a call: a message is sent, and [method] listens to it (phase 7c)
+ * @param more [method] calls more of the project's code, below the depth setting (phase 7k)
  */
 data class SeqCall(
     val method: MethodNode,
@@ -64,7 +64,13 @@ data class SeqCall(
     val inner: List<SeqEvent>,
     val setup: Boolean = false,
     val remote: Boolean = false,
+    val under: List<Condition> = emptyList(),
+    val message: MessageName? = null,
+    val more: Boolean = false,
 ) : SeqEvent
+
+/** A message to no listener that is known (phase 7c). */
+data class SeqSend(val callerClass: String, val site: CallSite, val send: UnlinkedSend) : SeqEvent
 
 enum class BlockKind { ALT, OPT, LOOP }
 
@@ -89,11 +95,13 @@ data class CallSequence(val start: MethodNode, val events: List<SeqEvent>, val t
  *   A block with no calls in it isn't kept. `a || b()` and `a && b()` put `b()` in an `opt` "only when …" (phase 4i-1).
  * - **Client chains** (phase 4i-1, [ClientChains]): each call says whether it is a setup step of a chain and whether it
  *   crosses the network. Only "Flow from here" draws differently for them; the Flows tab's order reads every call.
- * - **Which method:** resolved as the walk down does ([CallTargets]): a call through an interface goes to the project's
- *   implementation; with two or more it is an `alt` "one of these runs"; a library method called on a project type is a
+ * - **Which method:** resolved as the walk down does ([CallTargets.runs]): a call through an interface goes to the project's
+ *   implementation, one of a method with code to it or a child's version; with two or more it is an `alt` "one of these runs"; a library method called on a project type is a
  *   last step; the JDK's own methods aren't drawn.
  * - **Lambdas:** a lambda, method reference or anonymous class handed to a call runs when that call runs it, so its
  *   calls come right after that call. One handed off for later (an executor) is still drawn there.
+ * - **Messages** (phase 7c, [MessageLinks]): a listener of the project comes right after the call that sends to it, as a call
+ *   with [SeqCall.message]; when none is known a [SeqSend] stands there.
  * - **Limits:** [depth] levels of calls (1 = only the calls the method itself makes); a method already being run further
  *   up is drawn once, not expanded; the walk stops after [MAX_CALLS] calls.
  * - Started in main code, test code is never walked into; started in a test, the test's helpers are.
@@ -101,13 +109,18 @@ data class CallSequence(val start: MethodNode, val events: List<SeqEvent>, val t
  *   { … }` and `X::new` of a project class with no constructor written are calls to the constructor Java writes for it
  *   ([CallTargets.defaultConstructor]), which runs X's field initializers. Off, they resolve to nothing and aren't drawn.
  *
+ * - [messages]: null follows none; nor does a walk that starts in a test, which has no broker.
+ *
  * Call [build] inside a read action, in smart mode. One builder walks one method at a time.
  */
-class CallSequenceBuilder(
+class CallSequenceBuilder internal constructor(
     private val project: Project,
-    private val depth: Int = DEFAULT_DEPTH,
-    private val javaWrittenConstructors: Boolean = false,
+    private val depth: Int,
+    private val javaWrittenConstructors: Boolean,
+    private val messages: MessageLinks?,
 ) {
+
+    constructor(project: Project, depth: Int = DEFAULT_DEPTH, javaWrittenConstructors: Boolean = false) : this(project, depth, javaWrittenConstructors, MessageLinks(project))
 
     private var calls = 0
     private var truncated = false
@@ -122,7 +135,7 @@ class CallSequenceBuilder(
         truncated = false
         includeTests = ProjectCode.isTest(method)
         val start = CallTargets.node(method)
-        val events = Walk(level = 1, stack = setOf(start.key), callerClass = classOf(start)).events(method.body)
+        val events = Walk(level = 1, stack = listOf(start.key to ""), callerClass = classOf(start), within = method).all(method)
         return CallSequence(start, events, truncated)
     }
 
@@ -136,11 +149,17 @@ class CallSequenceBuilder(
         includeTests = ProjectCode.isTest(owner)
         val ownerKey = (owner as? PsiMethod)?.let { CallTargets.node(it).key }
         val cls = owner.containingClass?.let { it.qualifiedName ?: it.name }.orEmpty()
-        return Walk(level = 1, stack = setOfNotNull(ownerKey), callerClass = cls).events(code)
+        return Walk(level = 1, stack = listOfNotNull(ownerKey?.let { it to "" }), callerClass = cls, within = owner).events(code)
     }
 
-    /** The calls one method makes, at [level] (1 = the method drawn from), with [stack] the methods being run above. */
-    private inner class Walk(private val level: Int, private val stack: Set<String>, private val callerClass: String) {
+    /** The calls one method makes ([within]), at [level] (1 = the method drawn from), with [stack] the methods being run above and their objects, on [self]. */
+    private inner class Walk(private val level: Int, private val stack: List<Pair<String, String>>, private val callerClass: String, private val within: PsiMember, private val self: Receivers.Self? = null) {
+
+        /** All of a method: a constructor's parent's first, when Java runs that by itself (phase 7k). */
+        fun all(method: PsiMethod): List<SeqEvent> = ArrayList<SeqEvent>().also { out ->
+            CallTargets.impliedConstructor(method)?.let { record(it, null, method, method, out) }
+            visit(method.body, out)
+        }
 
         fun events(element: PsiElement?): List<SeqEvent> = ArrayList<SeqEvent>().also { visit(element, it) }
 
@@ -152,21 +171,21 @@ class CallSequenceBuilder(
                 is PsiSwitchBlock -> switch(element, out)
                 is PsiForeachStatement -> {
                     visit(element.iteratedValue, out)
-                    loop("for each ${element.iterationParameter.name} in ${text(element.iteratedValue)}", out) { visit(element.body, it) }
+                    loop(Conditions.loop(element), out) { visit(element.body, it) }
                 }
                 is PsiForStatement -> {
                     visit(element.initialization, out)
-                    loop("for ${element.condition?.let(::text) ?: "ever"}", out) {
+                    loop(Conditions.loop(element), out) {
                         visit(element.condition, it)
                         visit(element.body, it)
                         visit(element.update, it)
                     }
                 }
-                is PsiWhileStatement -> loop("while ${text(element.condition)}", out) {
+                is PsiWhileStatement -> loop(Conditions.loop(element), out) {
                     visit(element.condition, it)
                     visit(element.body, it)
                 }
-                is PsiDoWhileStatement -> loop("do … while ${text(element.condition)}", out) {
+                is PsiDoWhileStatement -> loop(Conditions.loop(element), out) {
                     visit(element.body, it)
                     visit(element.condition, it)
                 }
@@ -185,7 +204,8 @@ class CallSequenceBuilder(
                     val later = arguments(element.argumentList, out)
                     val target = element.resolveMethod()
                     val marks = if (target == null) Marks() else Marks(setup = ClientChains.isSetupStep(element), remote = ClientChains.isRemote(target))
-                    record(target, target?.let { CallTargets.ownerOf(qualifier, it, element) }, element.methodExpression.referenceNameElement ?: element, out, marks)
+                    record(target, target?.let { CallTargets.ownerOf(qualifier, it, element) }, element, element.methodExpression.referenceNameElement ?: element, out, marks)
+                    if (!includeTests) messages?.sent(element)?.let { sent(it, element.methodExpression.referenceNameElement ?: element, out) }
                     later.forEach { visit(it, out) }
                 }
                 is PsiNewExpression -> {
@@ -195,7 +215,7 @@ class CallSequenceBuilder(
                     val later = element.argumentList?.let { arguments(it, out) }.orEmpty()
                     val constructor = element.resolveConstructor()
                     if (constructor != null) {
-                        record(constructor, null, element, out)
+                        record(constructor, null, element, element, out)
                     } else {
                         javaWritten(element.anonymousClass?.baseClassType?.resolve() ?: element.classReference?.resolve() as? PsiClass, element, out)
                     }
@@ -209,7 +229,7 @@ class CallSequenceBuilder(
                     if (target == null && element.isConstructor) {
                         javaWritten((qualifier as? PsiReferenceExpression)?.resolve() as? PsiClass ?: (element.qualifierType?.type as? PsiClassType)?.resolve(), element, out)
                     } else {
-                        record(target, target?.let { CallTargets.ownerOf(qualifier, it, element) }, element.referenceNameElement ?: element, out)
+                        record(target, target?.let { CallTargets.ownerOf(qualifier, it, element) }, element, element.referenceNameElement ?: element, out)
                     }
                 }
                 is PsiLambdaExpression -> visit(element.body, out)
@@ -237,7 +257,7 @@ class CallSequenceBuilder(
         private fun shortCircuit(expression: PsiPolyadicExpression, out: MutableList<SeqEvent>) {
             val operands = expression.operands
             val or = expression.operationTokenType == JavaTokenType.OROR
-            fun condition(operand: PsiExpression) = if (or) negated(operand) else text(unwrap(operand))
+            fun condition(operand: PsiExpression) = if (or) Conditions.negated(operand) else text(unwrap(operand))
             fun rest(index: Int, conditions: List<String>, into: MutableList<SeqEvent>) {
                 if (index >= operands.size) return
                 val found = events(operands[index])
@@ -247,7 +267,7 @@ class CallSequenceBuilder(
                 }
                 val inside = ArrayList(found)
                 rest(index + 1, listOf(condition(operands[index])), inside)
-                block(BlockKind.OPT, listOf(SeqBranch(label("only when " + conditions.joinToString(" and ")), inside)), into)
+                block(BlockKind.OPT, listOf(SeqBranch(label(Conditions.onlyWhen(conditions)), inside)), into)
             }
             visit(operands[0], out)
             rest(1, listOf(condition(operands[0])), out)
@@ -308,7 +328,7 @@ class CallSequenceBuilder(
             var found = ArrayList<SeqEvent>()
             var hasCode = false
             fun close() {
-                if (labels.isNotEmpty()) branches += SeqBranch(caseLabel(labels), found)
+                if (labels.isNotEmpty()) branches += SeqBranch(label(Conditions.cases(labels)), found)
                 labels.clear()
                 found = ArrayList()
                 hasCode = false
@@ -317,7 +337,7 @@ class CallSequenceBuilder(
                 when (statement) {
                     is PsiSwitchLabeledRuleStatement -> {
                         close()
-                        branches += SeqBranch(caseLabel(listOf(statement)), events(statement.body))
+                        branches += SeqBranch(label(Conditions.cases(listOf(statement))), events(statement.body))
                     }
                     is PsiSwitchLabelStatement -> {
                         if (hasCode) close()
@@ -336,8 +356,12 @@ class CallSequenceBuilder(
         private fun tryStatement(statement: PsiTryStatement, out: MutableList<SeqEvent>) {
             visit(statement.resourceList, out)
             visit(statement.tryBlock, out)
+            // Closed in the other order, before a `catch` runs
+            for (resource in statement.resourceList?.toList().orEmpty().asReversed()) {
+                CallTargets.closer(resource)?.let { record(it, (resource.type as? PsiClassType)?.resolve(), resource, resource, out) }
+            }
             val catches = statement.catchSections.map { section ->
-                SeqBranch(label("on ${squash(section.parameter?.typeElement?.text ?: "an error")}"), events(section.catchBlock))
+                SeqBranch(label(Conditions.caught(section)), events(section.catchBlock))
             }
             if (catches.isNotEmpty()) block(if (catches.size == 1) BlockKind.OPT else BlockKind.ALT, catches, out)
             visit(statement.finallyBlock, out)
@@ -353,25 +377,41 @@ class CallSequenceBuilder(
         }
 
         /**
-         * A call to [target]: a project method, one of its implementations, or a library method on a project type [owner].
+         * A call to [target], as [written]: a project method, one of its versions, or a library method on a project type [owner].
          * [marks] are the call's, so every implementation it may reach carries them.
          */
-        private fun record(target: PsiMethod?, owner: PsiClass?, site: PsiElement, out: MutableList<SeqEvent>, marks: Marks = Marks()) {
+        private fun record(target: PsiMethod?, owner: PsiClass?, written: PsiElement, site: PsiElement, out: MutableList<SeqEvent>, marks: Marks = Marks()) {
             if (target == null) return
             if (ProjectCode.isSource(target)) {
                 if (!includeTests && ProjectCode.isTest(target)) return
-                val implementations = if (CallTargets.isAbstract(target)) CallTargets.implementationsOf(target, includeTests) else emptyList()
-                if (implementations.size < 2) {
-                    call(implementations.singleOrNull() ?: target, CallTargets.callee(implementations.singleOrNull() ?: target), site, marks)?.let(out::add)
+                val usual = CallTargets.runs(written, target, includeTests)
+                val versions = Receivers.below(written, target, within.containingClass, self, usual, includeTests)
+                val names = CallTargets.names(target, versions.map { it.first })
+                if (names.size < 2) {
+                    versions.singleOrNull()?.let { (version, on) -> call(version, CallTargets.callee(version), site, marks, on = on) }?.let(out::add)
                     return
                 }
-                val branches = implementations.mapIndexed { i, implementation ->
-                    val name = implementation.containingClass?.name ?: "?"
-                    SeqBranch(if (i == 0) "$ONE_OF$name" else name, listOfNotNull(call(implementation, CallTargets.callee(implementation), site, marks)))
+                val oneOf = Conditions.oneOf(names)
+                val branches = names.mapIndexed { i, name ->
+                    val (version, on) = versions.getOrNull(i) ?: (null to null)
+                    SeqBranch(if (i == 0) "$ONE_OF$name" else name, listOfNotNull(version?.let { call(it, CallTargets.callee(it), site, marks, oneOf, on) }))
                 }
                 block(BlockKind.ALT, branches, out)
             } else if (owner != null && ProjectCode.isSource(owner) && !CallTargets.isJdk(target)) {
                 call(null, CallTargets.library(target, owner), site, marks)?.let(out::add)
+            }
+        }
+
+        /** Who gets a message, in place of what the library does with it; several handlers of one class are "one of these runs". */
+        private fun sent(sent: Sent, site: PsiElement, out: MutableList<SeqEvent>) {
+            sent.unlinked()?.let { out += SeqSend(callerClass, siteOf(site), it) }
+            fun call(listener: PsiMethod) = call(listener, CallTargets.node(listener), site, Marks(message = sent.message), sent.conditions[listener])
+            for (listeners in sent.listeners.groupBy { sent.conditions[it] ?: it }.values) {
+                if (listeners.size == 1) {
+                    call(listeners.single())?.let(out::add)
+                    continue
+                }
+                block(BlockKind.ALT, listeners.mapIndexed { i, it -> SeqBranch((if (i == 0) ONE_OF else "") + CallTargets.node(it).display, listOfNotNull(call(it))) }, out)
             }
         }
 
@@ -383,47 +423,20 @@ class CallSequenceBuilder(
         }
 
         /** [psi] is the project method to walk into, null for a library method. Null once the walk has hit its limit. */
-        private fun call(psi: PsiMethod?, node: MethodNode, site: PsiElement, marks: Marks = Marks()): SeqCall? {
+        private fun call(psi: PsiMethod?, node: MethodNode, site: PsiElement, marks: Marks = Marks(), oneOf: Condition? = null, on: Receivers.Self? = null): SeqCall? {
             if (calls >= MAX_CALLS) {
                 truncated = true
                 return null
             }
             calls++
-            val recursive = node.key in stack
-            val inner = if (psi != null && !recursive && level < depth) Walk(level + 1, stack + node.key, classOf(node)).events(psi.body) else emptyList()
-            return SeqCall(node, callerClass, siteOf(site), psi?.hasModifierProperty(PsiModifier.PRIVATE) == true, recursive, inner, marks.setup, marks.remote)
+            val recursive = Receivers.goesRound(stack, node.key, on?.id.orEmpty())
+            val inner = if (psi != null && !recursive && level < depth) Walk(level + 1, stack + (node.key to on?.id.orEmpty()), classOf(node), psi, on).all(psi) else emptyList()
+            return SeqCall(node, callerClass, siteOf(site), psi?.hasModifierProperty(PsiModifier.PRIVATE) == true, recursive, inner, marks.setup, marks.remote, Conditions.of(site, within) + listOfNotNull(oneOf), marks.message, more = level == depth && psi != null && !recursive && CallTargets.callsMore(psi))
         }
     }
 
-    /** What [ClientChains] says about one call (phase 4i-1). */
-    private data class Marks(val setup: Boolean = false, val remote: Boolean = false)
-
-    /**
-     * [operand] negated, as written for "only when …": `!x` is `x`, `a == b` is `a != b` and the other way round; anything
-     * else is `not (…)`.
-     */
-    private fun negated(operand: PsiExpression): String {
-        val bare = unwrap(operand)
-        if (bare is PsiPrefixExpression && bare.operationTokenType == JavaTokenType.EXCL) bare.operand?.let { return text(unwrap(it)) }
-        if (bare is PsiBinaryExpression) {
-            val right = bare.rOperand
-            val flipped = when (bare.operationTokenType) {
-                JavaTokenType.EQEQ -> "!="
-                JavaTokenType.NE -> "=="
-                else -> null
-            }
-            if (flipped != null && right != null) return "${text(bare.lOperand)} $flipped ${text(right)}"
-        }
-        return "not (${text(bare)})"
-    }
-
-    private fun siteOf(element: PsiElement): CallSite {
-        val file = element.containingFile ?: return CallSite(null, null)
-        val text = file.viewProvider.contents
-        val offset = element.textOffset
-        val line = StringUtil.offsetToLineNumber(text, offset)
-        return CallSite(file.virtualFile?.path, line, offset - StringUtil.lineColToOffset(text, line, 0))
-    }
+    /** What [ClientChains] says about one call (phase 4i-1), or the message that is sent instead of one (phase 7c). */
+    private data class Marks(val setup: Boolean = false, val remote: Boolean = false, val message: MessageName? = null)
 
     companion object {
         const val DEFAULT_DEPTH = 3
@@ -432,30 +445,22 @@ class CallSequenceBuilder(
         /** Starts the first branch's label of a call through an interface with 2+ implementations. */
         const val ONE_OF = "one of these runs: "
 
-        /** Longest block label; a longer condition is cut and ends in "…". */
-        private const val MAX_LABEL = 48
-
         /** The class a method belongs to, by full name, from its key (`shop.order.OrderService#placeOrder(Order)`). */
         fun classOf(method: MethodNode): String = method.key.substringBefore('#')
 
-        /** A block label, cut at 48 characters. */
-        internal fun label(text: String): String = if (text.length <= MAX_LABEL) text else text.take(MAX_LABEL).trimEnd() + "…"
-
-        private fun text(element: PsiElement?): String = squash(element?.text.orEmpty())
-
-        private fun squash(text: String): String = text.replace(Regex("\\s+"), " ").trim()
-
-        /** "case 1, 2", "default", or "case null, default" when a case and the default share their code. */
-        private fun caseLabel(labels: List<PsiSwitchLabelStatementBase>): String {
-            val cases = labels.filterNot { it.isDefaultCase }.flatMap { label -> label.caseLabelElementList?.elements.orEmpty().map { squash(it.text) } }
-            val parts = listOfNotNull(cases.takeIf { it.isNotEmpty() }?.let { "case " + it.joinToString(", ") }, "default".takeIf { labels.any { it.isDefaultCase } })
-            return label(parts.joinToString(", "))
+        /** Where [element], the name of a called method, is written. Inside a read action. */
+        internal fun siteOf(element: PsiElement): CallSite {
+            val file = element.containingFile ?: return CallSite(null, null)
+            val text = file.viewProvider.contents
+            val offset = element.textOffset
+            val line = StringUtil.offsetToLineNumber(text, offset)
+            return CallSite(file.virtualFile?.path, line, offset - StringUtil.lineColToOffset(text, line, 0))
         }
 
-        private fun unwrap(expression: PsiExpression): PsiExpression {
-            var current = expression
-            while (current is PsiParenthesizedExpression) current = current.expression ?: break
-            return current
-        }
+        internal fun label(text: String): String = Conditions.label(text)
+
+        private fun text(element: PsiElement?): String = Conditions.text(element)
+
+        private fun unwrap(expression: PsiExpression): PsiExpression = Conditions.unwrap(expression)
     }
 }
