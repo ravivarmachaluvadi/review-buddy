@@ -59,6 +59,50 @@ class ConfigKeyRuleTest : HintTestCase() {
         )
     }
 
+    /** Phase 7p: from a field to the constructor, or to a field with another name: the application asked for that key before. */
+    fun testAKeyThatMovesInsideItsClassIsNotNew() {
+        val base = """
+            package shop;
+            import org.springframework.beans.factory.annotation.Value;
+            public class OrderService {
+                @Value("${'$'}{order.retries:3}")
+                private int retries;
+                @Value("${'$'}{pricing.url}")
+                private String pricingUrl;
+            }
+        """
+        val branch = """
+            package shop;
+            import org.springframework.beans.factory.annotation.Value;
+            public class OrderService {
+                @Value("${'$'}{order.retries:3}")
+                private int tries;
+                private final String pricingUrl;
+                public OrderService(@Value("${'$'}{pricing.url}") String pricingUrl, @Value("${'$'}{pricing.key}") String pricingKey) {
+                    this.pricingUrl = pricingUrl;
+                }
+            }
+        """
+        assertEquals(
+            listOf("7: new OrderService(String, String) reads new key pricing.key (no default: the app won't start where it isn't set)"),
+            run(changed("src/main/java/shop/OrderService.java", base, branch)),
+        )
+    }
+
+    /** Phase 7p: the key in a default is only asked for when the other one isn't set, so it is said there and not as a key of its own. */
+    fun testAKeyInsideAnotherKeysDefault() {
+        fun read(value: String): List<String> {
+            val base = "package shop;\npublic class OrderService {\n    private String url;\n}\n"
+            return run(changed("src/main/java/shop/OrderService.java", base, base.edit("    private String url;", "    @org.springframework.beans.factory.annotation.Value(\"$value\") private String url;")))
+        }
+        assertEquals(listOf("3: OrderService.url reads new key pricing.url (default ${'$'}{base.url}/prices)"), read("${'$'}{pricing.url:${'$'}{base.url}/prices}"))
+        assertEquals(listOf("3: OrderService.url reads new key pricing.${'$'}{region}.url (no default: the app won't start where it isn't set)"), read("${'$'}{pricing.${'$'}{region}.url}"))
+        assertEquals(listOf("3: OrderService.url reads new key a (default ${'$'}{b:${'$'}{c}})"), read("${'$'}{a:${'$'}{b:${'$'}{c}}}"))
+        assertEquals(listOf("3: OrderService.url reads new key pricing.url (default #{null})"), read("${'$'}{pricing.url:#{null}}"))
+        assertEquals(listOf("3: OrderService.url reads new key pricing.url (default empty)"), read("${'$'}{pricing.url:}"))
+        assertEquals(listOf("3: OrderService.url reads new key host (default localhost)", "3: OrderService.url reads new key port (no default: the app won't start where it isn't set)"), read("http://${'$'}{host:localhost}:${'$'}{port}"))
+    }
+
     fun testChangedValueIsQuiet() {
         assertEquals(emptyList<String>(), run(changed(yml, baseYml, baseYml.replace("port: 8080", "port: 9090"))))
     }
