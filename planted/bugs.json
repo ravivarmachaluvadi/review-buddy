@@ -1,0 +1,543 @@
+[
+{
+"name": "7q library steps count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "if (!method.outsideProject && !method.sql) method.filePath",
+"new": "if (!method.sql) (method.filePath ?: \"Orders.java\")",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q broken files count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "            if (saidElsewhere.any { path.endsWith(\"/$it\") }) continue\n",
+"new": "",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q broken files: any of that end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "path.endsWith(\"/$it\")",
+"new": "path.endsWith(it.takeLast(5))",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q names in any order",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }",
+"new": "compareBy<Map.Entry<String, Int>> { it.key.length }",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q classes counted, not calls",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "\"${needing(classes.values.sum())} ${classes(it)}",
+"new": "\"${needing(classes.size)} ${classes(it)}",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q only one cause is said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "lombok.takeIf { it > 0 }",
+"new": "lombok.takeIf { it > 0 && named.isEmpty() && unexplained > 99 }",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q unexplained not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "unexplained.takeIf { it > 0 }",
+"new": "unexplained.takeIf { it > 10 }",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q numbers in the computers language",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "\"%,d\".format(Locale.ENGLISH, count)",
+"new": "\"%,d\".format(count)",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q the last unexplained",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "if (firstUnexplained == null) firstUnexplained = call.at",
+"new": "firstUnexplained = call.at",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q all methods of the file",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "nodeOf(member)?.takeIf { it.key in keys } ?: continue",
+"new": "nodeOf(member) ?: continue",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q arrays count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "if ((it as? PsiNewExpression)?.isArrayCreation != true) found",
+"new": "found",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q one inside another twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "found.map { (call, at) -> if",
+"new": "(found.entries + found.entries.filter { it.value == \"Known.run\" }).map { (call, at) -> if",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q file by name only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": ".firstOrNull { it.path == path }",
+"new": ".firstOrNull()",
+"test": [
+"UnknownCallsTest",
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7q fields not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "PsiMethod::class.java, PsiField::class.java, PsiClassInitializer::class.java)) {\n            val node",
+"new": "PsiMethod::class.java, PsiClassInitializer::class.java)) {\n            val node",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q initializers not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "PsiMethod::class.java, PsiField::class.java, PsiClassInitializer::class.java)) {\n            val node",
+"new": "PsiMethod::class.java, PsiField::class.java)) {\n            val node",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q super() is unknown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "call.resolveMethod() != null || isUnwritten(call)",
+"new": "call.resolveMethod() != null",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q super() of a missing class is known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "constructors?.isEmpty() == true && missingAbove(cls) == null",
+"new": "constructors?.isEmpty() == true",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q super() of any class is known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "cls.superClass?.constructors?.isEmpty() == true && missingAbove(cls) == null",
+"new": "missingAbove(cls) == null",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q a class without a constructor is unknown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "(call.resolveConstructor() != null || made.constructors.isEmpty() && call.argumentList?.isEmpty != false)",
+"new": "call.resolveConstructor() != null",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q any constructor is known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "made.constructors.isEmpty() && call.argumentList?.isEmpty != false",
+"new": "made.constructors.isEmpty()",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q String[]::new is unknown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "call.resolve() != null || call.isConstructor && call.multiResolve(false).isNotEmpty()",
+"new": "call.resolve() != null",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q one of two references is known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "call.resolve() != null || call.isConstructor && call.multiResolve(false).isNotEmpty()",
+"new": "call.multiResolve(false).isNotEmpty()",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q parents of parents not seen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "sequenceOf(cls) + InheritanceUtil.getSuperClasses(cls)",
+"new": "sequenceOf(cls)",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q anonymous classes have no parent",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "                listOfNotNull((type as? PsiAnonymousClass)?.baseClassReference) + ",
+"new": "                ",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q interfaces above not seen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "listOfNotNull(type.extendsList, type.implementsList)",
+"new": "listOfNotNull(type.implementsList)",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q Lombok for any name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "(name in LOMBOKS_OWN || type.fields.any { isNamedAfter(it, name) }) && annotations",
+"new": "annotations",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q Lombok without an annotation",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": " && annotations.any(::isLomboks)",
+"new": "",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q Lombok on a field not seen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "type.annotations.asSequence() + type.fields.asSequence().flatMap { it.annotations.asSequence() }",
+"new": "type.annotations.asSequence()",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q Lombok: only get",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "(?:get|is|set|with)(",
+"new": "(?:get)(",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q Lombok: isPaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": " || what.equals(field.name.removePrefix(\"is\"), ignoreCase = true)",
+"new": "",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q Lombok: resolved by its short name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "(written.resolve() as? PsiClass)?.let { return it.qualifiedName.orEmpty().startsWith(\"lombok.\") }",
+"new": "(written.resolve() as? PsiClass)?.let { return false }",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q Lombok: full name unseen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "if (written.isQualified) return written.qualifiedName.startsWith(\"lombok.\")",
+"new": "if (written.isQualified) return false",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q Lombok: a file that is not open",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "annotation.containingFile as? PsiJavaFile",
+"new": "written.containingFile as? PsiJavaFile",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q Lombok: one import unseen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "JavaMembers.importedNames(file)[written.referenceName]?.startsWith(\"lombok.\")\n                ?: file",
+"new": "null ?: file",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q Lombok: import lombok.* unseen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "it.isOnDemand && it.qualifiedName.orEmpty()",
+"new": "!it.isOnDemand && it.qualifiedName.orEmpty()",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q goes round for ever",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "if (element == null || !seen.add(element)) return null",
+"new": "if (element == null) return null",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q the returned class not seen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "of(method.returnTypeElement) ?: of(called.qualifierExpression)",
+"new": "of(called.qualifierExpression)",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q what it is called on not seen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "of(method.returnTypeElement) ?: of(called.qualifierExpression)",
+"new": "of(method.returnTypeElement)",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q arguments not seen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "of(called.qualifierExpression)) ?: of(element.argumentList)",
+"new": "of(called.qualifierExpression))",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q reference: the call it is handed to",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "            is PsiExpressionList -> around.parent\n",
+"new": "",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q reference: the variable",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "            is PsiVariable -> around.typeElement\n",
+"new": "",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q new Order(1): Lombok not named",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "if (lombokWrites(it, \"<init>\")) LOMBOK else missingAbove",
+"new": "missingAbove",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q var not followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "variable is PsiLocalVariable -> of(variable.initializer)",
+"new": "variable is PsiLocalVariable -> null",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q for var not followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "around is PsiForeachStatement -> of(around.iteratedValue)",
+"new": "around is PsiForeachStatement -> null",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q lambda parameter not followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "of((call as? PsiMethodCallExpression)?.methodExpression?.qualifierExpression) ?: of(call)",
+"new": "null",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q super(1): Lombok not named",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "if (it == \"super\" || it == \"this\") \"<init>\" else it",
+"new": "it",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q static import of one not seen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "on == null -> staticallyImported(reference, name) ?: ",
+"new": "on == null -> ",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q static import of all not seen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": " ?: staticallyImported(reference, null)\n",
+"new": "\n",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q this.close(): not seen",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "on is PsiQualifiedExpression -> ",
+"new": "on is PsiQualifiedExpression -> null ?: ",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q only the class itself, not those around",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "classesAround(reference).firstNotNullOfOrNull",
+"new": "classesAround(reference).take(1).firstNotNullOfOrNull",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q parameters of a class not known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": " ?: cls.findMethodsByName(name, true).firstNotNullOfOrNull { of(it.parameterList) }",
+"new": "",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q any static import",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "it.referenceName == name }.firstOrNull",
+"new": "it.referenceName != \"\" }.firstOrNull",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q static import: a class that is there",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": ".firstOrNull { it.resolveTargetClass() == null }",
+"new": ".firstOrNull()",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q Engine.Part is Part",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "            if (on != null && holder == null) nameOf(on)?.let { return it }\n",
+"new": "",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q a package is a class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "?.takeIf { it.first().isUpperCase() }",
+"new": "",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q OrderBuilder is a class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/UnknownCalls.kt",
+"old": "            if (holder is PsiClass && reference.referenceName == \"${holder.name}Builder\" && lombokWrites(holder, \"builder\")) return LOMBOK\n",
+"new": "",
+"test": [
+"UnknownCallsTest"
+]
+},
+{
+"name": "7q methods on no flow not counted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/FlowBuilder.kt",
+"old": "lines(flows.map { it.root } + offFlow.values, saidElsewhere",
+"new": "lines(flows.map { it.root }, saidElsewhere",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7q flows not counted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/FlowBuilder.kt",
+"old": "lines(flows.map { it.root } + offFlow.values, saidElsewhere",
+"new": "lines(offFlow.values, saidElsewhere",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7q syntax errors said twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/FlowBuilder.kt",
+"old": ", saidElsewhere = broken)",
+"new": ")",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7c circle downwards",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "            if (Receivers.goesRound(onPath, node.key, on?.id.orEmpty())) return\n",
+"new": "",
+"test": [
+"CallGraphBuilderTest"
+]
+}
+]

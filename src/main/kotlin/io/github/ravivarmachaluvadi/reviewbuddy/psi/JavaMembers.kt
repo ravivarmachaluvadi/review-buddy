@@ -4,16 +4,26 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
+import com.intellij.psi.JavaTokenType
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiComment
+import com.intellij.psi.PsiCompiledElement
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiField
 import com.intellij.psi.PsiJavaFile
+import com.intellij.psi.PsiJavaToken
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
+import com.intellij.psi.PsiModifierList
 import com.intellij.psi.PsiModifierListOwner
+import com.intellij.psi.PsiParameter
 import com.intellij.psi.PsiTypeElement
 import com.intellij.psi.PsiWhiteSpace
+import com.intellij.psi.javadoc.PsiDocComment
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
+import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import java.util.concurrent.Callable
 
@@ -49,7 +59,8 @@ internal object JavaMembers {
     /** Named classes, outer before inner. Anonymous and local classes are part of the method that contains them. */
     fun classes(file: PsiJavaFile): List<PsiClass> = file.classes.flatMap(::withInnerClasses).filter { it.qualifiedName != null }
 
-    private fun withInnerClasses(cls: PsiClass): List<PsiClass> = listOf(cls) + cls.innerClasses.flatMap(::withInnerClasses)
+    /** The inner classes written in [cls], not those another plugin adds (`innerClasses` has the one Lombok makes for `@Builder`). */
+    private fun withInnerClasses(cls: PsiClass): List<PsiClass> = listOf(cls) + PsiTreeUtil.getChildrenOfTypeAsList(cls, PsiClass::class.java).flatMap(::withInnerClasses)
 
     /** Methods and constructors written in this class (not inherited, not generated, not inside inner classes). */
     fun methods(cls: PsiClass): List<PsiMethod> = PsiTreeUtil.getChildrenOfTypeAsList(cls, PsiMethod::class.java)
@@ -59,13 +70,49 @@ internal object JavaMembers {
 
     fun classKey(cls: PsiClass): String = cls.qualifiedName!!
 
-    /** e.g. `shop.OrderService#findAll(Map,int[])`: erased simple type names, so `java.util.Map<K, V>` and `Map` agree. */
-    fun methodKey(classFqn: String, method: PsiMethod): String =
-        "$classFqn#${method.name}(${method.parameterList.parameters.joinToString(",") { typeKey(it.typeElement) }})"
+    /**
+     * e.g. `shop.OrderService#findAll(Map,int[])`: erased simple type names, so `java.util.Map<K, V>` and `Map` agree. Only where two methods
+     * of the class would be called the same do their types stand in full: `of(shop.model.Order)` beside `of(stock.Order)` (phase 7p).
+     */
+    fun methodKey(classFqn: String, method: PsiMethod): String = "$classFqn#${method.name}(${types(method).joinToString(",")})"
 
     /** e.g. `findAll(Map, int[])`: what the reviewer sees. */
-    fun methodSignature(method: PsiMethod): String =
-        "${method.name}(${method.parameterList.parameters.joinToString(", ") { typeKey(it.typeElement) }})"
+    fun methodSignature(method: PsiMethod): String = "${method.name}(${types(method).joinToString(", ")})"
+
+    private fun types(method: PsiMethod): List<String> {
+        val simple = simpleTypes(method)
+        val isShared = sameNamed(method).any { it != method && simpleTypes(it) == simple }
+        return if (isShared) fullTypes(method) else simple
+    }
+
+    /**
+     * What to pair the methods of two versions of a class by. One version alone may have two that would be called the same, so [methodKey],
+     * which looks at one version, can give a method another name in the other.
+     */
+    fun pairingKeys(before: List<PsiMethod>, after: List<PsiMethod>): (PsiMethod) -> List<String> {
+        fun simple(method: PsiMethod) = listOf(method.name) + simpleTypes(method)
+        val shared = listOf(before, after).flatMap { methods -> methods.groupingBy(::simple).eachCount().filterValues { it > 1 }.keys }.toSet()
+        return { method -> simple(method).let { if (it in shared) listOf(method.name) + fullTypes(method) else it } }
+    }
+
+    /** The method that [method], of another version of the class, is in [cls]. */
+    fun sameIn(cls: PsiClass, method: PsiMethod): PsiMethod? {
+        val candidates = overloads(cls, method.name)
+        val key = pairingKeys(candidates, sameNamed(method))
+        return candidates.firstOrNull { key(it) == key(method) }
+    }
+
+    /** Whether another method, or constructor, written in its class is called the same. */
+    fun isOneOfSeveral(method: PsiMethod): Boolean = sameNamed(method).size > 1
+
+    private fun sameNamed(method: PsiMethod): List<PsiMethod> = method.containingClass?.let { overloads(it, method.name) } ?: listOf(method)
+
+    /** The methods called [name] that are written in [cls]. Not those another plugin adds: only one of two versions has them. */
+    private fun overloads(cls: PsiClass, name: String): List<PsiMethod> =
+        if (cls is PsiCompiledElement) cls.findMethodsByName(name, false).toList()
+        else CachedValuesManager.getCachedValue(cls) {
+            CachedValueProvider.Result.create(methods(cls).groupBy { it.name }, PsiModificationTracker.MODIFICATION_COUNT)
+        }[name].orEmpty()
 
     fun fieldKey(classFqn: String, field: PsiField): String = "$classFqn#${field.name}"
 
@@ -107,9 +154,20 @@ internal object JavaMembers {
         return out
     }
 
-    /** The class's own code: its annotations, declaration, initializers and braces, without its members. */
-    fun ownTokens(cls: PsiClass): List<String> =
-        tokens(cls) { it.parent == cls && (it is PsiMethod || it is PsiField || it is PsiClass) }
+    /** The class's own code: its annotations, declaration, initializers and braces, without its members, what stands between them, and the comments [but] these. */
+    fun ownTokens(cls: PsiClass, but: Set<String> = emptySet()): List<String> =
+        tokens(cls) { it.parent == cls && (it is PsiMethod || it is PsiField || it is PsiClass || isSeparator(it) || it is PsiComment && it.text in but) }
+
+    /** The comma after an enum's constant or a field, and the semicolon after the last one: a new constant changes no other and not the enum (phase 7p). */
+    private fun isSeparator(element: PsiElement): Boolean = element is PsiJavaToken && (element.tokenType == JavaTokenType.COMMA || element.tokenType == JavaTokenType.SEMICOLON)
+
+    /** A field's code in parts: its modifiers, its type and the rest. In `int a = 1, b = 2;` only the first one has the two in its own text (phase 7p). */
+    fun fieldCode(field: PsiField): List<PsiElement> =
+        listOfNotNull(field.modifierList, field.typeElement) + field.children.filterNot { it is PsiModifierList || it is PsiTypeElement || isSeparator(it) || it is PsiWhiteSpace }
+
+    /** The comments above [member] that are no Javadoc; IntelliJ counts them as part of it. */
+    fun commentsAbove(member: PsiMember): List<PsiComment> =
+        generateSequence(member.firstChild) { it.nextSibling }.takeWhile { it is PsiWhiteSpace || it is PsiComment }.filterIsInstance<PsiComment>().filter { it !is PsiDocComment }.toList()
 
     /** Annotation names as written (`Service`, `RestController`), from the file's top-level classes. */
     fun classAnnotations(file: PsiJavaFile): Set<String> =
@@ -130,14 +188,36 @@ internal object JavaMembers {
     private fun visibility(owner: PsiModifierListOwner): String =
         listOf(PsiModifier.PUBLIC, PsiModifier.PROTECTED, PsiModifier.PRIVATE).firstOrNull(owner::hasModifierProperty) ?: "package"
 
-    /** A type as written, without annotations, generics or package: `java.util.Map<K, V>` → `Map`, `String...` → `String[]`. */
-    fun typeKey(type: PsiTypeElement?): String {
-        val written = type?.text ?: return "?"
-        val withoutAnnotations = written.replace(Regex("@[\\w.]+(\\([^)]*\\))?"), "")
-        return squash(stripGenerics(withoutAnnotations))
-            .replace("...", "[]")
-            .replace(Regex("([\\w$]+\\.)+"), "")
+    private fun simpleTypes(method: PsiMethod): List<String> = method.parameterList.parameters.map { withoutPackage(erased(it)) }
+
+    /** The types with their package where the code or an import names it, and a type parameter with its bound. */
+    private fun fullTypes(method: PsiMethod): List<String> {
+        val imported = (method.containingFile as? PsiJavaFile)?.takeIf { it !is PsiCompiledElement }?.let(::importedNames).orEmpty()
+        return method.parameterList.parameters.map { parameter ->
+            val type = erased(parameter)
+            val first = type.takeWhile(Char::isJavaIdentifierPart)
+            val full = method.typeParameters.firstOrNull { it.name == first }?.let { withoutAnnotations(it.text).trim().replace(Regex("\\s+"), " ") } ?: imported[first] ?: first
+            full + type.removePrefix(first)
+        }
     }
+
+    /**
+     * [parameter]'s type as written, without annotations and generics; `byte b[]` is a `byte[]`. A record's short constructor
+     * (`Range { … }`) writes no parameters: it takes the record's values.
+     */
+    private fun erased(parameter: PsiParameter): String {
+        val behind = generateSequence(parameter.nameIdentifier?.nextSibling) { it.nextSibling }.count { it is PsiJavaToken && it.tokenType == JavaTokenType.LBRACKET }
+        return erased(parameter.typeElement?.text ?: parameter.type.presentableText) + "[]".repeat(behind)
+    }
+
+    /** A type as written, without annotations, generics or package: `java.util.Map<K, V>` → `Map`, `String...` → `String[]`. */
+    fun typeKey(type: PsiTypeElement?): String = withoutPackage(erased(type?.text ?: return "?"))
+
+    private fun erased(type: String): String = squash(stripGenerics(withoutAnnotations(type))).replace("...", "[]")
+
+    private fun withoutAnnotations(type: String): String = type.replace(Regex("@[\\w.]+(\\([^)]*\\))?"), "")
+
+    private fun withoutPackage(type: String): String = type.replace(Regex("([\\w$]+\\.)+"), "")
 
     private fun stripGenerics(text: String): String = buildString {
         var depth = 0

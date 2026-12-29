@@ -50,7 +50,7 @@ intellijPlatform {
 
     pluginVerification {
         ides {
-            // The newest when 1.0.0 was made; JetBrains checks an upload against it too. The oldest we claim to support
+            // The newest when 1.1.0 was made; JetBrains checks an upload against it too. The oldest we claim to support
             // (2025.2.6) and 2026.2.5 are checked in ai/build.gradle.kts, for both plugins at once: all in one process took
             // over ten minutes
             create(IntelliJPlatformType.IntellijIdea, "2026.3.2")
