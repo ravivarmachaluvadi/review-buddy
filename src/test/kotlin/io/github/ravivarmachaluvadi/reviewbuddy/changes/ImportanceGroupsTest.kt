@@ -61,6 +61,16 @@ class ImportanceGroupsTest {
         assertEquals(TESTS, group("src/main/webapp/app/order/order.component.spec.ts"))
     }
 
+    /** Phase 7m, gravitee-api-management #25185: under `src/main/java` a folder is a package, and one called `tests` ships with the app. */
+    @Test
+    fun aPackageCalledTestsIsMainCode() {
+        assertEquals(CORE_LOGIC, group("sdk/src/main/java/io/gravitee/gateway/tests/sdk/Runner.java"))
+        assertEquals(CORE_LOGIC, group("src/main/kotlin/lab/tests/BloodTests.kt"))
+        assertEquals("the folder is above the sources", TESTS, group("tests/load/src/main/java/shop/Load.java"))
+        assertEquals("no package", TESTS, group("src/main/webapp/tests/cart.js"))
+        assertEquals(TESTS, group("src/test/java/shop/tests/OrderChecks.java"))
+    }
+
     /** Only the exact folder names and the `.test.` / `.spec.` part count, not any word with "test" in it. */
     @Test
     fun wordsThatOnlyContainTestAreNotTests() {
