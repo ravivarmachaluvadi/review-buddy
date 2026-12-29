@@ -7,12 +7,12 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
-import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallGraphBuilder
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallSequenceBuilder
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.DemoShop
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowStep
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.RpcShop
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SpringStubs
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.WayFinder
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 
 /**
@@ -244,6 +244,35 @@ class FlowFromHereTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("depth 1 draws nothing under a call", false, "activate" in draw("shop.Store.restock", FromHereOptions(depth = 1)).diagram.source)
     }
 
+    /**
+     * A class without a full name of its own stands at the top as the rest of the window names it, never by its key (`Rules$@380`): an enum
+     * constant's, an anonymous one, one inside a method. Two of one name say where they stand (phase 7p).
+     */
+    fun testAPartWithoutAClassNameSaysWhatItIs() {
+        add("shop/Rule.java", "package shop; public interface Rule { boolean ok(); }")
+        add("shop/Size.java", "package shop; public enum Size implements Rule { SMALL { public boolean ok() { return hashCode() > 3; } } }")
+        add(
+            "shop/Rules.java",
+            """
+            package shop;
+            public class Rules {
+                void one() { Size.SMALL.ok(); }
+                void all(Rule rule) { rule.ok(); }
+                Rule first() { return new Rule() { public boolean ok() { return a(); } }; }
+                Rule second() { return new Rule() { public boolean ok() { return a(); } }; }
+                Rule third() { class Late implements Rule { public boolean ok() { return a(); } } return new Late(); }
+                boolean a() { return hashCode() > 1; }
+            }
+            """,
+        )
+        fun parts(name: String) = draw(name).diagram.source.lines().map(String::trim).filter { it.startsWith("participant") }.map { it.substringAfter(" as ") }
+        assertEquals(listOf("Rules", "Size.SMALL"), parts("shop.Rules.one"))
+        assertEquals(
+            listOf("Late", "Rules", "Size.SMALL", "anonymous Rule (Rules, line 5)", "anonymous Rule (Rules, line 6)"),
+            parts("shop.Rules.all").sorted(),
+        )
+    }
+
     fun testSimpleCallsShowWhenAsked() {
         val drawn = draw("shop.order.OrderService.placeOrder", FromHereOptions(simpleCalls = true), demoChanges())
         assertEquals(
@@ -401,6 +430,15 @@ class FlowFromHereTest : LightJavaCodeInsightFixtureTestCase() {
     fun testARecursiveCallSaysItIsNotExpanded() {
         add("shop/Echo.java", "package shop; public class Echo { public void ping(int n) { if (n > 0) ping(n - 1); } }")
         assertEquals(listOf("p1->>p1: ping · recursive, not expanded"), messages(draw("shop.Echo.ping").diagram.source))
+    }
+
+    /** Phase 7k: past the chosen level nothing is drawn, and the line says how many methods that is; not for one with only simple calls. */
+    fun testTheChosenLevelSaysWhatIsLeftOutBelowIt() {
+        add("shop/Deep.java", "package shop; public class Deep { int n; void a() { b(); b(); c(); d(); e(1); } void b() { e(2); } void c() { d(); } void d() { getN(); } int getN() { return n; } void e(int i) { if (i > 0) e(i - 1); } }")
+        assertEquals("5 calls across 1 class · 2 methods call more below level 1", draw("shop.Deep.a", FromHereOptions(depth = 1)).size)
+        assertEquals("9 calls across 1 class", draw("shop.Deep.a", FromHereOptions(depth = 2)).size)
+        add("shop/One.java", "package shop; public class One { void a() { b(); } void b() { c(); } void c() { int x = 1; } }")
+        assertEquals("1 call across 1 class · 1 method calls more below level 1", draw("shop.One.a", FromHereOptions(depth = 1)).size)
     }
 
     fun testAWalkThatHitTheCallLimitSaysSo() {
@@ -660,7 +698,7 @@ class FlowFromHereTest : LightJavaCodeInsightFixtureTestCase() {
 
     // ---- the line above the diagram ----
 
-    private fun reachedFrom(name: String, isTest: Boolean = false) = FlowFromHere.reachedFrom(CallGraphBuilder(project).callersUp(method(name)), isTest)
+    private fun reachedFrom(name: String, isTest: Boolean = false) = FlowFromHere.reachedFrom(WayFinder(project).find(method(name)), isTest)
 
     fun testTheLineAboveSaysWhereTheMethodIsReachedFrom() {
         demoChanges()

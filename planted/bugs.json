@@ -1,0 +1,1112 @@
+[
+{
+"name": "7o 1 mapper names only plain letters",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlShape.kt",
+"old": "Regex(\"\"\"[\\p{L}_][\\p{L}\\p{M}\\p{Nd}_$]*(?:",
+"new": "Regex(\"\"\"[A-Za-z_][\\p{L}\\p{M}\\p{Nd}_$]*(?:",
+"test": "SqlShapeTest"
+},
+{
+"name": "7o 1 mapper numbers only plain digits",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlShape.kt",
+"old": "\\p{Nd}+(?:\\.\\p{Nd}+)?",
+"new": "\\d+(?:\\.\\d+)?",
+"test": "SqlShapeTest"
+},
+{
+"name": "7o 1 mapper entities are characters",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/SqlShape.kt",
+"old": "?: entity.matchAt(text, i)?.value",
+"new": "",
+"test": "SqlShapeTest"
+},
+{
+"name": "7o 9 any class of its interface",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/RepositoryParts.kt",
+"old": "part.name in names && ",
+"new": "",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 parts of what is no repository",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/RepositoryParts.kt",
+"old": "ProjectCode.isSource(cls) && InheritanceUtil.isInheritor(cls, REPOSITORY)",
+"new": "ProjectCode.isSource(cls)",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 the older name forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/RepositoryParts.kt",
+"old": "(cls.interfaces.toList() + cls).mapTo",
+"new": "(cls.interfaces.toList()).mapTo",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 the walk up forgets the part",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": " + RepositoryParts.declared(method))",
+"new": ")",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 a repository can not hand over",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "RepositoryParts.handsOver(held, substitutor, target, version)",
+"new": "false",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 the brackets of the repository ignored",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/RepositoryParts.kt",
+"old": "(types == null || CallTargets.typesFit(held, types, repository))",
+"new": "true",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 the interface stays beside its part",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "on.outside.filterNot { RepositoryParts.replaces(it, called) }",
+"new": "on.outside",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 the part gets all calls",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/RepositoryParts.kt",
+"old": "|| repository in given(repository.project))",
+"new": "|| true)",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 by hand not known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/RepositoryParts.kt",
+"old": "|| repository in given(repository.project))",
+"new": ")",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 the class named after the repository gets only what its interface has",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/RepositoryParts.kt",
+"old": "(part.name == \"${repository.name}Impl\" ||",
+"new": "(",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 getRepository of the class alone counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/RepositoryParts.kt",
+"old": "arguments.size > 1",
+"new": "arguments.size > 0",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 the library beside the part",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "on.classes.filterNot { RepositoryParts.replaces(it, called) }",
+"new": "on.classes",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7o 9 library calls of a repository, up",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": " + RepositoryParts.repositories(child).flatMap { InheritanceUtil.getSuperClasses(it) + it }",
+"new": "",
+"test": "RepositoryPartsTest"
+},
+{
+"name": "7m kotlin forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "mapOf(\"kt\" to \"Kotlin\", ",
+"new": "mapOf(",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7m broken callers forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "?.let(::hasSyntaxErrors) == true",
+"new": "?.let { false } == true",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7m every file is broken",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "?.let(::hasSyntaxErrors) == true",
+"new": "?.let { true } == true",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7m changed broken files not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/psi/ChangedSymbolMapper.kt",
+"old": "syntaxErrors = branch != null &&",
+"new": "syntaxErrors = false &&",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7m files outside not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "!index.isInSourceContent(it)",
+"new": "false",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7m binary not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "it.file.binary && it.isJava",
+"new": "false",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7m 15 files outside forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "!index.isInSourceContent(it) }",
+"new": "false }",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7m 15 every file counts as outside",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "&& !index.isInSourceContent(it) }",
+"new": "}",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7m 15 tests outside count as callers",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "\"/src/main/java/\" in it.path) &&",
+"new": "true) &&",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7m 15 words kept after an edit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "if (stamp == file.modificationStamp) return words",
+"new": "return words",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7m 15 only plain letters",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "[\\\\p{L}\\\\p{N}_$]+",
+"new": "[A-Za-z0-9_$]+",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7m 15 any file outside is a caller",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "word in words ||",
+"new": "true ||",
+"test": "StrangeProjectsTest"
+},
+{
+"name": "7k thirty-commits",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewPanel.kt",
+"old": "            if (commits.size == BranchDiffService.LATEST) addSeparator(\"older ones aren't listed\")",
+"new": "",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "7m broken callers forgotten (2)",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "?.let(::hasSyntaxErrors) == true",
+"new": "?.let { false } == true",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7m every file is broken (2)",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "?.let(::hasSyntaxErrors) == true",
+"new": "?.let { true } == true",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7m changed broken files not said (2)",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/psi/ChangedSymbolMapper.kt",
+"old": "syntaxErrors = branch != null &&",
+"new": "syntaxErrors = false &&",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7m files outside not said (2)",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "!index.isInSourceContent(it)",
+"new": "false",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7m binary not said (2)",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "it.file.binary && it.isJava",
+"new": "false",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7m 15 files outside forgotten (2)",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "!index.isInSourceContent(it) }",
+"new": "false }",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7m 15 every file counts as outside (2)",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "&& !index.isInSourceContent(it) }",
+"new": "}",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7m 15 tests outside count as callers (2)",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "\"/src/main/java/\" in it.path) &&",
+"new": "true) &&",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7m 15 words kept after an edit (2)",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "if (stamp == file.modificationStamp) return words",
+"new": "return words",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7m 15 only plain letters (2)",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "[\\\\p{L}\\\\p{N}_$]+",
+"new": "[A-Za-z0-9_$]+",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7m 15 any file outside is a caller (2)",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NotRead.kt",
+"old": "word in words ||",
+"new": "true ||",
+"test": [
+"StrangeProjectsTest"
+]
+},
+{
+"name": "7p 41 repository: any that is called so",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/RepositoryQueryRule.kt",
+"old": "if (above.any { names -> names.any { name -> springData.any(name::startsWith) } }) return made",
+"new": "if (above.isNotEmpty()) return made",
+"test": [
+"RepositoryQueryRuleTest"
+]
+},
+{
+"name": "7p 41 repository: parents of the project not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/ParentClasses.kt",
+"old": "names.firstNotNullOfOrNull(::find)?.let(inside::add) ?: outside.add(names)",
+"new": "outside.add(names)",
+"test": [
+"RepositoryQueryRuleTest"
+]
+},
+{
+"name": "7p 41 repository: Micronaut Data forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/RepositoryQueryRule.kt",
+"old": ", \"io.micronaut.data.\"",
+"new": "",
+"test": [
+"RepositoryQueryRuleTest"
+]
+},
+{
+"name": "7p 41 repository: other parts of Spring count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/RepositoryQueryRule.kt",
+"old": "names -> names.none { it.startsWith(\"org.springframework.\") }",
+"new": "_ -> true",
+"test": [
+"RepositoryQueryRuleTest"
+]
+},
+{
+"name": "7p 41 annotation: any of that name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/RepositoryQueryRule.kt",
+"old": "&& ParentClasses.names(reference!!).none { name -> entryPoints.any(name::startsWith) }",
+"new": "",
+"test": [
+"RepositoryQueryRuleTest"
+]
+},
+{
+"name": "7p 41 annotation: GraphQL forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/RepositoryQueryRule.kt",
+"old": ", \"org.eclipse.microprofile.graphql.\"",
+"new": "",
+"test": [
+"RepositoryQueryRuleTest"
+]
+},
+{
+"name": "7p 41 interface: the mark alone is enough",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/RepositoryQueryRule.kt",
+"old": "setOf(\"RepositoryDefinition\")",
+"new": "setOf(\"RepositoryDefinition\", \"Repository\")",
+"test": [
+"RepositoryQueryRuleTest"
+]
+},
+{
+"name": "7p 41 interface: the definition forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/RepositoryQueryRule.kt",
+"old": "if (Code.annotation(cls, setOf(\"RepositoryDefinition\")) != null) return made",
+"new": "",
+"test": [
+"RepositoryQueryRuleTest"
+]
+},
+{
+"name": "7p 41 class: always an interface",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/RepositoryQueryRule.kt",
+"old": "if (cls.isInterface) \"interface\"",
+"new": "if (true) \"interface\"",
+"test": [
+"RepositoryQueryRuleTest"
+]
+},
+{
+"name": "7p 41 names: a star forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/ParentClasses.kt",
+"old": " + imports.filter { it.first }.map { it.second }",
+"new": "",
+"test": [
+"RepositoryQueryRuleTest"
+]
+},
+{
+"name": "51 index: the hints always wait for it",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/HintEngine.kt",
+"old": "if (found.any(::counts)) beforeCounting()",
+"new": "beforeCounting()",
+"test": [
+"ReviewStepsTest"
+]
+},
+{
+"name": "51 index: the count comes first",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/HintEngine.kt",
+"old": "if (found.any(::counts)) beforeCounting()",
+"new": "",
+"test": [
+"ReviewStepsTest"
+]
+},
+{
+"name": "wide: 47 kept: the same for every class around the call",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "}.getOrPut(listOf(called, home, tests)) { receiver(call, called, home, null, tests) }",
+"new": "}.getOrPut(listOf(called, tests)) { receiver(call, called, home, null, tests) }",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7k jar-copy",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "findVersion(cls, called)?.let(::written)",
+"new": "findVersion(cls, called)",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7m many versions: any call of the name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "named.filter { it.first().isReferenceTo(target) }.flatten()",
+"new": "named.flatten()",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7o 10 always the written types",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/psi/JavaMembers.kt",
+"old": "if (it in shared) listOf(method.name) + fullTypes(method) else it",
+"new": "listOf(method.name) + fullTypes(method)",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ChangedSymbolMapperTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7o 16 a type nothing fills has nothing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "?: return@getOrPut true",
+"new": "?: return@getOrPut false",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7p 17 bound: an interface fits every class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "if (if (exact) !up || !down else !up && !down) return false",
+"new": "if (if (exact) !up || !down else !up && !down) return a.isInterface || b.isInterface",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7p 24 array: fits everything",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "named(there)?.let { return !exact && it.qualifiedName in ABOVE_ARRAYS }",
+"new": "named(there)?.let { return true }",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7p 40 both: a lambda is none",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "?.none { isAll(it, every) } == true",
+"new": "?.none { !it.isInterface && isAll(it, every) } == true",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7p 9 catch: down, every child of the common parent",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "        if (type is PsiDisjunctionType) return caught(type).flatMapTo(LinkedHashSet()) { possible(it, tests) ?: return null }\n",
+"new": "",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7q a class two modules have: along the way",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "isOne(version(it, called), version)",
+"new": "(version(it, called) == version)",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7q a class two modules have: its own code",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "isOne(it, method) }) return true",
+"new": "it == method }) return true",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7q a class two modules have: super",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "isOne(it as? PsiMethod, method)",
+"new": "it == method",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7q a library's method: any child says its brackets",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "(mine?.classes ?: running(call, cls, tests))",
+"new": "(mine?.classes ?: possible(cls, tests))",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7q an abstract class nobody extends never counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": " || abstract.any(::has) && others.none(::canBeThere)",
+"new": "",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7q brackets, going down: any child of the caller",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "?: if (below) running(call, cls, tests)?.let { Self(it) } else null",
+"new": "?: if (below) possible(cls, tests)?.let { Self(it) } else null",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7q the maker runs on any child",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "InheritanceUtil.isInheritorOrSelf(it, at, true) && (here == null || it in here) }",
+"new": "InheritanceUtil.isInheritorOrSelf(it, at, true) }",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "wide: 7q two types in an object's brackets, up",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "only?.keys ?: RepositoryParts.with(it)) }, on.every)",
+"new": "only?.keys ?: RepositoryParts.with(it)) }, emptyList())",
+"test": [
+"BothRulesTest",
+"CallChangesTest",
+"CallGraphBuilderTest",
+"CallSequenceTest",
+"CallerCounterTest",
+"ComplexFlowKindsTest",
+"ConditionsTest",
+"EffortScoreTest",
+"EntryPointDetectorTest",
+"EntryPointKindsTest",
+"EntryPointModulesTest",
+"FlowBuilderTest",
+"FlowCodeTest",
+"FlowConditionsTest",
+"FlowTextTest",
+"InheritedEntryPointsTest",
+"KindsOfCallsTest",
+"KindsWithVersionsTest",
+"LargeFlowsTest",
+"LibraryMethodsTest",
+"MessageFlowsTest",
+"MessageLinksTest",
+"MessageLinksWithoutLibraryTest",
+"MixedFlowsTest",
+"ProjectEntryPointsTest",
+"ReadingStepsTest",
+"RepeatedFlowsTest",
+"RepositoryPartsTest",
+"RunOrderTest",
+"TrivialCallsTest",
+"UnusualCodeTest",
+"WayFinderTest",
+"WhichMethodRunsTest"
+]
+}
+]

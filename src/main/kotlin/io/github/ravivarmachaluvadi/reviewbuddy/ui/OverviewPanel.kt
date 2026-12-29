@@ -20,6 +20,7 @@ import com.intellij.ui.EditorNotificationPanel
 import com.intellij.ui.InlineBanner
 import com.intellij.ui.components.labels.LinkLabel
 import git4idea.repo.GitRepositoryManager
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiffService
 import io.github.ravivarmachaluvadi.reviewbuddy.settings.CompareSettings
 import java.nio.file.Path
 import com.intellij.util.ui.UIUtil
@@ -28,29 +29,22 @@ import java.util.concurrent.Future
 import javax.swing.JComponent
 import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.ui.ColoredTreeCellRenderer
-import com.intellij.ui.DoubleClickListener
-import com.intellij.ui.OnePixelSplitter
 import com.intellij.ui.ScrollPaneFactory
-import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.SimpleTextAttributes
-import com.intellij.ui.components.JBLabel
 import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.tree.TreeUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.FileReview
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ImportanceGroup
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.OverviewText
-import io.github.ravivarmachaluvadi.reviewbuddy.changes.ShortPath
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchCommit
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowText
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedMember
 import java.awt.BorderLayout
-import java.awt.event.KeyAdapter
-import java.awt.event.KeyEvent
-import java.awt.event.MouseEvent
 import javax.swing.JPanel
-import javax.swing.JTree
+import javax.swing.ToolTipManager
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 import javax.swing.tree.TreePath
@@ -64,6 +58,11 @@ internal object PickList {
      */
     fun item(name: String, selected: Boolean, pick: () -> Unit): AnAction =
         object : DumbAwareAction(name, null, if (selected) AllIcons.Actions.Checked else EmptyIcon.ICON_16) {
+            init {
+                // As written: IntelliJ takes an underscore out of a name and underlines the letter after it
+                templatePresentation.setText(name, false)
+            }
+
             override fun actionPerformed(e: AnActionEvent) {
                 if (!selected) pick()
             }
@@ -78,14 +77,25 @@ internal object PickList {
 }
 
 /**
- * The Overview tab: a header with the branch, base and counts; a walkthrough table (one row per changed file); and a
- * tree of importance group → file → class → changed member. Double-click or Enter opens the code; Diff shows it
- * against the branch point. The data comes from [BranchReviewModel], shared with the Flows tab.
+ * The Overview tab, in two sections that open and close (phase 7f): "Summary", the branch, its size, methods, entry points and
+ * commits as labelled rows; and "Changed files", a tree of importance group → file → class → changed member. Double-click or
+ * Enter opens the code; Diff shows it against the branch point. The data comes from [BranchReviewModel], shared with the Flows tab.
+ *
+ * @param go where a row goes; by default the editor or the change view (tests pass their own)
  */
-class OverviewPanel(private val project: Project, private val model: BranchReviewModel) : SimpleToolWindowPanel(true, true), Disposable {
+class OverviewPanel(
+    private val project: Project,
+    private val model: BranchReviewModel,
+    private val go: ((Go, FileReview, ChangedMember?) -> Unit)? = null,
+) : SimpleToolWindowPanel(true, true), Disposable {
 
-    // A plain label: a "copyable" JBLabel drew its HTML in black on the dark theme, so the header was invisible
-    private val header = JBLabel().apply { border = JBUI.Borders.empty(6, 8) }
+    enum class Go { OPEN, DIFF }
+
+    private val rows = SummaryRows()
+
+    /** The titles of the two sections. */
+    internal val summaryTitle = SectionTitle("Summary", OverviewSections.SUMMARY.isOpen(project)) { toggled(OverviewSections.SUMMARY, it) }
+    internal val filesTitle = SectionTitle("Changed files", OverviewSections.FILES.isOpen(project)) { toggled(OverviewSections.FILES, it) }
 
     /** Holds the yellow "origin/master is ahead" line when the comparison found one, else nothing. */
     private val remoteAheadHolder = JPanel(BorderLayout()).apply {
@@ -96,18 +106,16 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
     private var remoteAheadShown: String? = null
     private var remoteAheadAction: LinkLabel<*>? = null
 
-    private val table = OverviewTable().apply {
-        emptyText.text = ReviewBuddyToolWindowFactory.emptyStateText()
-    }
     private val treeRoot = DefaultMutableTreeNode()
     private val treeModel = DefaultTreeModel(treeRoot)
     private val tree = Tree(treeModel).apply {
         isRootVisible = false
         showsRootHandles = true
         toggleClickCount = 0 // double-click opens code; groups toggle in our own handler
-        cellRenderer = NodeRenderer()
-        emptyText.text = ""
+        emptyText.text = ReviewBuddyToolWindowFactory.emptyStateText()
     }
+    private val files = ScrollPaneFactory.createScrollPane(tree, true)
+    private val body = OverviewBody(summaryTitle, rows, filesTitle, files)
 
     private val actionToolbar = ActionManager.getInstance().createActionToolbar("ReviewBuddy.Overview", toolbarActions(), true).also {
         it.targetComponent = this
@@ -118,25 +126,20 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
 
     private val navigator = CodeNavigator(project)
     private var loaded: ReviewSnapshot.Ready? = null
-    private var treeSelectedLast = false
+
+    /** The commits to pick from, of the repository compared last: also while a commit that is gone shows only a message. */
+    private var offered: Pair<Path, List<BranchCommit>>? = null
 
     init {
-        val splitter = OnePixelSplitter(true, 0.45f).apply {
-            firstComponent = ScrollPaneFactory.createScrollPane(table)
-            secondComponent = ScrollPaneFactory.createScrollPane(tree)
-        }
+        WrappingTreeRenderer.install(tree, files.viewport, ::describe)
+        ToolTipManager.sharedInstance().registerComponent(tree)
+        body.changed()
         setContent(JPanel(BorderLayout()).apply {
-            add(JPanel(BorderLayout()).apply {
-                isOpaque = false
-                add(remoteAheadHolder, BorderLayout.NORTH)
-                add(header, BorderLayout.CENTER)
-            }, BorderLayout.NORTH)
-            add(splitter, BorderLayout.CENTER)
+            add(remoteAheadHolder, BorderLayout.NORTH)
+            add(body, BorderLayout.CENTER)
         })
         toolbar = actionToolbar.component
 
-        table.selectionModel.addListSelectionListener { if (table.selectedObject != null) treeSelectedLast = false }
-        tree.addTreeSelectionListener { if (tree.selectionPath != null) treeSelectedLast = true }
         installOpenGestures()
 
         model.addListener(this, ::show)
@@ -144,15 +147,23 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
 
     override fun dispose() = Unit
 
+    private fun toggled(section: OverviewSections, open: Boolean) {
+        section.setOpen(project, open)
+        body.changed()
+    }
+
     /** The yellow line's text while it shows, else null. */
     internal fun remoteAheadText(): String? = remoteAheadShown
+
+    /** The same line as the banner draws it. */
+    internal fun remoteAheadHtml(): String? = remoteAheadShown?.let(StringUtil::escapeXmlEntities)
 
     /** The yellow line's "Compare with origin/master" link while it shows, else null. */
     internal fun remoteAheadLink(): LinkLabel<*>? = remoteAheadAction
 
-    /** The lines above the table, as HTML. */
+    /** The summary as text, "Size: 3 files changed", open or closed. */
     @get:TestOnly
-    internal val headerText: String get() = header.text
+    internal val headerText: String get() = rows.text()
 
     /** The latest toolbar refresh this panel asked for, for a test to wait on. */
     @get:TestOnly
@@ -162,13 +173,21 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
     @TestOnly
     internal fun compareWithText(): String? =
         UIUtil.findComponentsOfType(actionToolbar.component, ComboBoxAction.ComboBoxButton::class.java)
-            .map { it.text }.firstOrNull { it.startsWith("Compare with") }
+            .map { it.text }.firstOrNull { !it.startsWith("Repository") }
+
+    /** What "Compare with" offers besides the branches, the one shown in brackets. */
+    @TestOnly
+    internal fun scopeChoices(): List<String> {
+        val root = loaded?.root ?: return emptyList()
+        fun shown(action: AnAction) = if (action is Separator) action.text else action.templatePresentation.let { if (it.icon == AllIcons.Actions.Checked) "[${it.text}]" else it.text }
+        return scopeActions(root).map { action ->
+            if (action is DefaultActionGroup) "${action.templatePresentation.text}: ${action.childActionsOrStubs.joinToString(", ", transform = ::shown)}" else shown(action)
+        }
+    }
 
     /** Every tree row, folded or not, as the tree draws it. */
-    internal fun drawnRows(): List<DrawnRow> = DrawnRows.of(tree, treeRoot) { it as SimpleColoredComponent }
-
-    /** The table, for tests that lay it out at a given width. */
-    internal fun tableForTests(): OverviewTable = table
+    internal fun drawnRows(): List<DrawnRow> =
+        treeRoot.preorderEnumeration().toList().drop(1).mapNotNull(::describe).map { DrawnRow(it.text, it.icon) }
 
     private fun show(snapshot: ReviewSnapshot) {
         showSnapshot(snapshot)
@@ -179,23 +198,23 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
 
     private fun showSnapshot(snapshot: ReviewSnapshot) {
         when (snapshot) {
-            is ReviewSnapshot.Comparing -> header.text = "Comparing with the base branch…"
+            is ReviewSnapshot.Comparing -> notice("Comparing with the base branch…")
             is ReviewSnapshot.Message -> showMessage(snapshot.title, snapshot.detail)
             is ReviewSnapshot.Ready -> if (snapshot.map !== loaded?.map) showMap(snapshot) else showHeader(snapshot)
         }
     }
 
-    /** A new change map: header, table and tree. When only the flows arrive, just the header changes. */
+    /** A new change map: summary and tree. When only the flows arrive, just the summary changes. */
     private fun showMap(ready: ReviewSnapshot.Ready) {
         val map = ready.map
         loaded = ready
+        offered = ready.root to map.diff.offered
         showHeader(ready)
         showRemoteAhead(ready)
 
-        val ordered = map.files.sortedWith(compareBy({ it.group.ordinal }, { it.file.path }))
-        val grouped = map.sameEdits.flatMap { group -> group.members.map { it.member.key } }.toSet()
-        table.show(ordered, grouped, map.shortPaths)
-        table.emptyText.text = if (map.files.isEmpty()) OverviewText.counts(map) else ""
+        val count = map.files.size
+        filesTitle.detail = if (count == 0) "" else "$count ${OverviewText.plural(count, "file")}"
+        tree.emptyText.text = if (map.files.isEmpty()) OverviewText.counts(map) else ""
 
         treeRoot.removeAllChildren()
         OverviewTree.build(map).forEach { treeRoot.add(treeNode(it)) }
@@ -209,29 +228,28 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
     }
 
     private fun treeNode(row: OverviewRow): DefaultMutableTreeNode =
-        DefaultMutableTreeNode(row.node).apply { row.children.forEach { add(treeNode(it)) } }
+        RowNode(row.node).apply { row.children.forEach { add(treeNode(it)) } }
 
     /**
-     * Branch and base; the branch's own commits (what it is for, in its authors' words); git's counts, changed methods and
-     * where they are (main code or tests), and the entry points that reach them once the flows are found. The tooltip
-     * lists every commit with its hash.
+     * The summary's rows ([OverviewSummary]), again when the flows arrive with the entry points. The tooltip lists every
+     * commit with its hash.
      */
     private fun showHeader(ready: ReviewSnapshot.Ready) {
         loaded = ready
-        val map = ready.map
-        val entryPoints = when {
-            map.diff.files.isEmpty() -> ""
-            ready.flows != null -> FlowText.entryPoints(ready.flows, importing = ready.importing)
-            ready.flowError != null -> ready.flowError
-            else -> "Finding entry points…"
+        rows.show(OverviewSummary.rows(ready))
+        summaryTitle.detail = OverviewSummary.closed(ready)
+        rows.toolTipText = OverviewText.commitTooltip(ready.map.diff).takeIf { it.isNotEmpty() }?.let { commits ->
+            "<html>${commits.joinToString("<br>") { StringUtil.escapeXmlEntities(it) }}</html>"
         }
-        val lines = (listOf(OverviewText.title(map.diff)) + OverviewText.commits(map.diff) +
-            listOf(OverviewText.counts(map), OverviewText.methodCounts(map), OverviewText.methodSplit(map), entryPoints))
-            .filter(String::isNotEmpty)
-        header.text = "<html><b>${esc(lines[0])}</b><br>${lines.drop(1).joinToString("<br>") { esc(it) }}</html>"
-        header.toolTipText = OverviewText.commitTooltip(map.diff).takeIf { it.isNotEmpty() }?.let { commits ->
-            "<html>${commits.joinToString("<br>") { esc(it) }}</html>"
-        }
+        body.changed()
+    }
+
+    /** Instead of the summary: what is going on, or why there is nothing to show. A closed summary shows its [title]. */
+    private fun notice(title: String, detail: String = "") {
+        rows.show(listOf(title, detail).filter(String::isNotEmpty).map { SummaryRow("", listOf(it)) })
+        rows.toolTipText = null
+        summaryTitle.detail = title
+        body.changed()
     }
 
     /**
@@ -246,10 +264,10 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
         val ahead = diff?.remoteAhead
         if (ready != null && ahead != null) {
             val text = OverviewText.remoteAhead(ahead, diff.base)
-            val banner = InlineBanner(text, EditorNotificationPanel.Status.Warning).showCloseButton(false)
+            remoteAheadShown = text
+            val banner = InlineBanner(remoteAheadHtml().orEmpty(), EditorNotificationPanel.Status.Warning).showCloseButton(false)
             remoteAheadAction = banner.addAction("Compare with ${ahead.remote}", null) { model.compareWith(ready.root, ahead.remote) }
             remoteAheadHolder.add(banner, BorderLayout.CENTER)
-            remoteAheadShown = text
         }
         remoteAheadHolder.isVisible = remoteAheadShown != null
         remoteAheadHolder.revalidate()
@@ -259,10 +277,9 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
     private fun showMessage(title: String, detail: String) {
         showRemoteAhead(null)
         loaded = null
-        header.text = "<html><b>${esc(title)}</b><br>${esc(detail)}</html>"
-        header.toolTipText = null
-        table.show(emptyList(), emptySet(), emptyMap())
-        table.emptyText.text = title
+        notice(title, detail)
+        filesTitle.detail = ""
+        tree.emptyText.text = title
         treeRoot.removeAllChildren()
         treeModel.reload()
     }
@@ -273,7 +290,7 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
 
     private fun selectedTarget(): Target? {
         val node = (tree.lastSelectedPathComponent as? DefaultMutableTreeNode)?.userObject
-        val fromTree = when (node) {
+        return when (node) {
             is OverviewNode.File -> Target(node.review, null)
             is OverviewNode.Type -> Target(node.review, node.classMember ?: node.review.members.firstOrNull { it.classFqn == node.classFqn })
             is OverviewNode.Member -> Target(node.review, node.member)
@@ -282,44 +299,23 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
             is OverviewNode.SameEdit -> loaded?.map?.files?.firstOrNull { it.file.path == node.lead.path }?.let { Target(it, node.lead.member) }
             else -> null
         }
-        val fromTable = table.selectedObject?.let { Target(it, null) }
-        return if (treeSelectedLast) fromTree ?: fromTable else fromTable ?: fromTree
     }
 
     private fun open(target: Target) {
-        loaded?.let { navigator.open(it, target.review, target.member) }
+        loaded?.let { go?.invoke(Go.OPEN, target.review, target.member) ?: navigator.open(it, target.review, target.member) }
     }
 
     private fun showDiff(target: Target) {
-        loaded?.let { navigator.showDiff(it, target.review, target.member) }
+        loaded?.let { go?.invoke(Go.DIFF, target.review, target.member) ?: navigator.showDiff(it, target.review, target.member) }
     }
 
     private fun installOpenGestures() {
-        object : DoubleClickListener() {
-            override fun onDoubleClick(event: MouseEvent): Boolean {
-                selectedTarget()?.let(::open) ?: return false
-                return true
-            }
-        }.installOn(table)
-        object : DoubleClickListener() {
-            override fun onDoubleClick(event: MouseEvent): Boolean {
-                val path = tree.getPathForLocation(event.x, event.y) ?: return false
-                val node = (path.lastPathComponent as DefaultMutableTreeNode).userObject
-                if (node is OverviewNode.Group || node is OverviewNode.SameEdit) {
-                    if (tree.isExpanded(path)) tree.collapsePath(path) else tree.expandPath(path)
-                    return true
-                }
-                selectedTarget()?.let(::open) ?: return false
-                return true
-            }
-        }.installOn(tree)
-        val enterOpens = object : KeyAdapter() {
-            override fun keyPressed(e: KeyEvent) {
-                if (e.keyCode == KeyEvent.VK_ENTER) selectedTarget()?.let { open(it); e.consume() }
-            }
-        }
-        table.addKeyListener(enterOpens)
-        tree.addKeyListener(enterOpens)
+        fun openSelected() = selectedTarget()?.let(::open) != null
+        TreeTabs.openWith(
+            tree,
+            doubleClick = { node -> node.userObject !is OverviewNode.Group && node.userObject !is OverviewNode.SameEdit && openSelected() },
+            enter = { openSelected() },
+        )
     }
 
     private fun toolbarActions() = DefaultActionGroup(
@@ -353,7 +349,8 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
 
     /**
      * "Compare with: master ▾": Automatic (the first of master, main, origin/master, origin/main), or any local or remote
-     * branch, saved for the repository being compared. Type to search a long list.
+     * branch, saved for the repository being compared. Type to search a long list. Above them, only a part of the branch
+     * (phase 7b): what isn't committed yet, or one commit. Picking a branch shows the whole branch again.
      */
     private inner class CompareWithAction : ComboBoxAction(), DumbAware {
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
@@ -362,23 +359,53 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
             val root = model.comparedRoot ?: loaded?.root
             e.presentation.isEnabledAndVisible = root != null
             val chosen = root?.let { CompareSettings.getInstance(project).compareWith(it) }
-            val base = chosen ?: loaded?.map?.diff?.base
-            e.presentation.text = "Compare with: ${base ?: "…"}"
-            e.presentation.description = if (chosen == null) "Automatic: $AUTOMATIC" else "Chosen for this repository"
+            when (val scope = shownScope(root)) {
+                CompareScope.Branch -> {
+                    val base = chosen ?: loaded?.map?.diff?.takeIf { it.scope == CompareScope.Branch }?.base
+                    e.presentation.setText("Compare with: ${base ?: "…"}", false)
+                    e.presentation.description = if (chosen == null) "Automatic: $AUTOMATIC" else "Chosen for this repository"
+                }
+                CompareScope.Uncommitted -> e.presentation.setText("Only what isn't committed", false)
+                is CompareScope.Commit -> e.presentation.setText("Only commit ${scope.sha.take(7)}", false)
+            }
+            if (shownScope(root) != CompareScope.Branch) e.presentation.description = "Pick a branch to see the whole branch again"
         }
 
         override fun createPopupActionGroup(button: JComponent, dataContext: DataContext): DefaultActionGroup {
             val group = DefaultActionGroup()
             val root = model.comparedRoot ?: loaded?.root ?: return group
+            val whole = shownScope(root) == CompareScope.Branch
             val chosen = CompareSettings.getInstance(project).compareWith(root)
-            group.add(choice("Automatic ($AUTOMATIC)", chosen == null) { model.compareWith(root, null) })
+            scopeActions(root).forEach(group::add)
+            group.addSeparator("The whole branch")
+            group.add(choice("Automatic ($AUTOMATIC)", whole && chosen == null) { model.compareWith(root, null) })
             val (local, remote) = branchNames(root)
             if (local.isNotEmpty()) group.addSeparator("Local branches")
-            local.forEach { name -> group.add(choice(name, name == chosen) { model.compareWith(root, name) }) }
+            local.forEach { name -> group.add(choice(name, whole && name == chosen) { model.compareWith(root, name) }) }
             if (remote.isNotEmpty()) group.addSeparator("Remote branches")
-            remote.forEach { name -> group.add(choice(name, name == chosen) { model.compareWith(root, name) }) }
+            remote.forEach { name -> group.add(choice(name, whole && name == chosen) { model.compareWith(root, name) }) }
             return group
         }
+    }
+
+    /** What the tabs show, or after a commit that is gone, what was asked for. */
+    private fun shownScope(root: Path?): CompareScope =
+        loaded?.takeIf { it.root == root }?.map?.diff?.scope ?: root?.let { CompareSettings.getInstance(project).scope(it) } ?: CompareScope.Branch
+
+    /** "Not committed yet" and "One commit ▸" (phase 7b), above the branches. */
+    private fun scopeActions(root: Path): List<AnAction> {
+        val shown = shownScope(root)
+        val commits = offered?.takeIf { it.first == root }?.second.orEmpty()
+        val one = DefaultActionGroup("One commit", true).apply {
+            templatePresentation.icon = if (shown is CompareScope.Commit) AllIcons.Actions.Checked else EmptyIcon.ICON_16
+            for (commit in commits.take(MAX_OFFERED)) {
+                val name = "${commit.sha}  ${StringUtil.shortenTextWithEllipsis(commit.subject, 80, 0)}${if (commit.parents > 1) " (merge)" else ""}"
+                add(choice(name, shown == CompareScope.Commit(commit.id)) { model.show(root, CompareScope.Commit(commit.id)) })
+            }
+            if (commits.size > MAX_OFFERED) addSeparator("and ${commits.size - MAX_OFFERED} older ones")
+            if (commits.size == BranchDiffService.LATEST) addSeparator("older ones aren't listed")
+        }
+        return listOf(choice("Not committed yet", shown == CompareScope.Uncommitted) { model.show(root, CompareScope.Uncommitted) }) + listOfNotNull(one.takeIf { commits.isNotEmpty() })
     }
 
     /** "Repository: billing ▾", only in a project with several git roots; the choice is kept across restarts. */
@@ -411,58 +438,77 @@ class OverviewPanel(private val project: Project, private val model: BranchRevie
 
     // ---- tree nodes and rendering ----
 
-    private class NodeRenderer : ColoredTreeCellRenderer() {
-        override fun customizeCellRenderer(tree: JTree, value: Any?, selected: Boolean, expanded: Boolean, leaf: Boolean, row: Int, hasFocus: Boolean) {
-            when (val node = (value as? DefaultMutableTreeNode)?.userObject) {
-                is OverviewNode.Group -> {
-                    append(node.group.title, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES)
-                    append("  ${node.files} ${if (node.files == 1) "file" else "files"}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
-                }
-                is OverviewNode.SameEdit -> {
-                    icon = AllIcons.Actions.GroupBy
-                    append(node.group.title, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES)
-                    append("  ${node.group.summary}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
-                    toolTipText = plainTooltip("${node.group.title}: ${node.group.summary}")
-                }
-                is OverviewNode.GroupMember -> {
-                    val member = node.member.member
-                    icon = ChangeStyle.icon(member)
-                    append(FlowText.describe(member), attributes(member.kind))
-                    append("  ${member.kind.label}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
-                    if (!node.member.identical) append(" · ${FlowsTree.OTHER_NAMES}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
-                    toolTipText = plainTooltip(node.member.path)
-                }
-                is OverviewNode.File -> {
-                    val file = node.review.file
-                    val short = node.short
-                    icon = FileTypeManager.getInstance().getFileTypeByFileName(short.name).icon
-                    append(short.name, SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, OverviewTable.statusColor(node.review)))
-                    if (short.place.isNotEmpty()) append("  ${short.place}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
-                    append("  ${OverviewTree.lines(node.review)}", SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES)
-                    toolTipText = plainTooltip(file.path)
-                }
-                is OverviewNode.Type -> {
-                    // A mapper XML file's statements are listed under the interface its namespace names
-                    icon = if (node.review.mapper) AllIcons.Nodes.Interface else AllIcons.Nodes.Class
-                    append(node.classFqn.substringAfterLast('.'), node.classMember?.let { attributes(it.kind) } ?: SimpleTextAttributes.REGULAR_ATTRIBUTES)
-                    node.classMember?.let { append("  ${it.kind.label}", SimpleTextAttributes.GRAYED_ATTRIBUTES) }
-                }
-                is OverviewNode.Member -> {
-                    icon = ChangeStyle.icon(node.member)
-                    append(node.member.signature, attributes(node.member.kind))
-                    append("  ${node.member.kind.label}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
-                    node.sameEdit?.let { append(" · ${OverviewTree.sameEditMark(it)}", SimpleTextAttributes.GRAYED_ATTRIBUTES) }
-                }
-                is OverviewNode.Info -> append(node.text, SimpleTextAttributes.GRAYED_ITALIC_ATTRIBUTES)
-            }
+    /** Copied, or read by a program, a row is its text. */
+    private class RowNode(node: OverviewNode) : DefaultMutableTreeNode(node) {
+        override fun toString() = OverviewTree.text(userObject as OverviewNode)
+    }
+
+    private fun describe(value: Any?): TreeRowText? = when (val node = (value as? DefaultMutableTreeNode)?.userObject) {
+        is OverviewNode.Group -> TreeRowText(
+            null, listOf(TextPiece(node.group.title, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES), grey("  ${node.files} ${OverviewText.plural(node.files, "file")}")),
+        )
+        is OverviewNode.SameEdit -> TreeRowText(
+            AllIcons.Actions.GroupBy, listOf(TextPiece(node.group.title, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES), grey("  ${StringUtil.shortenTextWithEllipsis(node.group.summary, LONGEST, 0, true)}")),
+            "${node.group.title}: ${node.group.summary}",
+        )
+        is OverviewNode.GroupMember -> {
+            val member = node.member.member
+            TreeRowText(
+                ChangeStyle.icon(member),
+                listOfNotNull(
+                    TextPiece(FlowText.describe(member), attributes(member.kind)), grey("  ${member.kind.label}"),
+                    grey(" · ${FlowsTree.OTHER_NAMES}").takeUnless { node.member.identical },
+                ),
+                node.member.path,
+            )
         }
+        is OverviewNode.File -> fileText(node)
+        is OverviewNode.Type -> TreeRowText(
+            // A mapper XML file's statements are listed under the interface its namespace names
+            if (node.review.mapper) AllIcons.Nodes.Interface else AllIcons.Nodes.Class,
+            listOfNotNull(
+                TextPiece(node.classFqn.substringAfterLast('.'), node.classMember?.let { attributes(it.kind) } ?: SimpleTextAttributes.REGULAR_ATTRIBUTES),
+                node.classMember?.let { grey("  ${it.kind.label}") },
+            ),
+        )
+        is OverviewNode.Member -> TreeRowText(
+            ChangeStyle.icon(node.member),
+            listOfNotNull(
+                TextPiece(node.member.signature, attributes(node.member.kind)), grey("  ${node.member.kind.label}"),
+                node.sameEdit?.let { grey(" · ${OverviewTree.sameEditMark(it)}") },
+            ),
+        )
+        is OverviewNode.Info -> TreeRowText(null, listOf(TextPiece(node.text, SimpleTextAttributes.GRAYED_ITALIC_ATTRIBUTES)))
+        else -> null
+    }
+
+    /** Name and place, then what the table said until phase 7f: the change, the lines, and how many methods. The full path is in the tooltip. */
+    private fun fileText(node: OverviewNode.File): TreeRowText {
+        val review = node.review
+        val was = OverviewTree.was(review)
+        val plain = SimpleTextAttributes.REGULAR_ATTRIBUTES
+        return TreeRowText(
+            FileTypeManager.getInstance().getFileTypeByFileName(node.short.name).icon,
+            listOf(
+                TextPiece(node.short.name, SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, ChangeStyle.statusColor(review))),
+                grey("  ${node.short.place}"), TextPiece("  ${OverviewTree.change(review)}", plain),
+                TextPiece("  ${OverviewTree.lines(review)}", plain), TextPiece("  ${node.methods}", plain), grey("  $was"),
+            ).filter { it.text.isNotBlank() },
+            review.file.path + if (was.isEmpty()) "" else " ($was)",
+        )
     }
 
     private companion object {
+        /** More would make the list slow to draw; an older commit is hardly looked for by scrolling. */
+        const val MAX_OFFERED = 200
+
+        /** One endless line of code would fill the window, now that rows wrap; the tooltip has it whole. */
+        const val LONGEST = 400
+
         const val AUTOMATIC = "master, else main, origin/master, origin/main"
 
         fun attributes(kind: ChangeKind): SimpleTextAttributes = ChangeStyle.attributes(kind)
 
-        fun esc(text: String): String = StringUtil.escapeXmlEntities(text)
+        fun grey(text: String) = TextPiece(text, SimpleTextAttributes.GRAYED_ATTRIBUTES)
     }
 }
