@@ -100,6 +100,13 @@ class TransactionalRuleTest : HintTestCase() {
         )
     }
 
+    /** A method of that name that takes another number of values isn't the one with the `@Transactional`. */
+    fun testCallWithAnotherNumberOfValuesIsQuiet() {
+        val base = this.base.edit("            void audit(Order order) {", "            void save(Order order, int times) {\n            }\n            void audit(Order order) {")
+        val branch = base.edit("                audit(order);\n", "                save(order, 2);\n")
+        assertEquals(emptyList<String>(), run(branch, base))
+    }
+
     fun testBodyEditInsideATransactionalMethodIsQuiet() {
         val branch = base.edit("store.save(order);", "store.save(order);\n                store.flush();")
         assertEquals(emptyList<String>(), run(branch))

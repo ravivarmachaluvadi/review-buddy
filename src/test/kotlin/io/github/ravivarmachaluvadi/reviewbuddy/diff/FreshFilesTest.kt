@@ -7,12 +7,14 @@ import com.intellij.openapi.file.exclude.OverrideFileTypeManager
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.VirtualFileWithId
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.NewVirtualFile
+import com.intellij.openapi.vfs.newvfs.RefreshQueueImpl
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
@@ -24,6 +26,7 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.FileBasedIndexImpl
 import io.github.ravivarmachaluvadi.reviewbuddy.GitFolder
@@ -33,6 +36,10 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.readPsiInSmartMode
 import io.github.ravivarmachaluvadi.reviewbuddy.ui.ReviewSnapshot
 import io.github.ravivarmachaluvadi.reviewbuddy.ui.ReviewSteps
 import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Phase 7p's test IDE: a branch switched while it was closed. Right after a start IntelliJ holds few folders in memory, and
@@ -75,6 +82,38 @@ class FreshFilesTest : LightJavaCodeInsightFixtureTestCase() {
         })
         FreshFiles.repository(project, repo.root)
         assertEquals(listOf("gone Old.java", "new New.java"), events.sorted())
+    }
+
+    /**
+     * IntelliJ refreshes files by itself, too, for example when its window gets the focus. One that is just running takes along
+     * what [FreshFiles] marks, so ours finds nothing left to do; it mustn't come back before that change is applied.
+     */
+    fun testARefreshOfIntelliJsOwnAtTheSameTime() {
+        repo.write("src/A.java", "class A { }")
+        val file = known("src/A.java")
+        assertEquals("class A { }", VfsUtilCore.loadText(file))
+        repo.write("src/A.java", "class Changed { }")
+
+        val held = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        RefreshQueueImpl.setTestListener {
+            held.countDown()
+            goOn.await(10, TimeUnit.SECONDS)
+        }
+        val slow = AtomicBoolean(true)
+        VirtualFileManager.getInstance().addAsyncFileListener({ if (slow.getAndSet(false)) Thread.sleep(700); null }, testRootDisposable)
+        try {
+            VfsUtil.markDirtyAndRefresh(true, true, false, known(""))
+            assertTrue("IntelliJ's own refresh runs", held.await(10, TimeUnit.SECONDS))
+            val ours = CompletableFuture.runAsync({ FreshFiles.repository(project, repo.root) }, AppExecutorUtil.getAppExecutorService())
+            Thread.sleep(500) // ours has marked the files and waits for its turn
+            goOn.countDown()
+            ours.get(10, TimeUnit.SECONDS)
+            assertEquals("class Changed { }", VfsUtilCore.loadText(file))
+        } finally {
+            RefreshQueueImpl.setTestListener(null)
+            goOn.countDown()
+        }
     }
 
     /** A project of two repositories: the other one's code may call the compared one's. */

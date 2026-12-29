@@ -78,7 +78,7 @@ internal object FreshFiles {
         }
         if (files.isNotEmpty()) VfsUtil.markDirtyAndRefresh(false, false, false, *files.toTypedArray())
         if (folders.isNotEmpty()) VfsUtil.markDirtyAndRefresh(false, false, true, *folders.toTypedArray())
-        if (deepFolders.isNotEmpty()) VfsUtil.markDirtyAndRefresh(false, true, true, *deepFolders.toTypedArray())
+        if (deepFolders.isNotEmpty()) allLevels(deepFolders)
     }
 
     /**
@@ -89,8 +89,16 @@ internal object FreshFiles {
     fun repository(project: Project, root: Path) {
         val folders = folders(project, root)
         folders.forEach { forEachKnown(it) { } }
-        VfsUtil.markDirtyAndRefresh(false, true, true, *folders.toTypedArray())
+        allLevels(folders)
     }
+
+    /**
+     * Twice, because IntelliJ refreshes files by itself, too (when it opens a project, or its window gets the focus). One that
+     * is just running takes along what is marked here; ours, next in line, finds nothing marked any more and is back before
+     * the changes the other one found are applied, so the old files would be compared (phase 7p). By the second time the
+     * other one has looked at everything: a change still waiting is found again, and waited for.
+     */
+    private fun allLevels(folders: Collection<VirtualFile>) = repeat(2) { VfsUtil.markDirtyAndRefresh(false, true, true, *folders.toTypedArray()) }
 
     /** The repository, and the project's folders that lie outside it (another repository, whose code may call this one's). */
     private fun folders(project: Project, root: Path): List<VirtualFile> {
