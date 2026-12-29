@@ -54,8 +54,11 @@ object MapperStatements {
         return FileMapping(members, mechanical, classAnnotations = emptySet(), edits = edits)
     }
 
-    /** A word, a quoted literal (its spaces kept) or one other character. */
-    private val token = Regex("""[\w$#@.]+|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\S""")
+    /**
+     * A word, a quoted literal (its spaces kept; it ends at a quote with an even number of backslashes before it) or one other character.
+     * Never `(a|b)*`: Java's matcher goes one call deeper per character there, and an odd apostrophe makes a literal of thousands (phase 7m).
+     */
+    private val token = Regex("""[\w$#@.]+|(['"])[\s\S]*?(?<!\\)(?:\\\\)*+\1|\S""")
 
     /**
      * The text's tokens, whitespace between them left out: two texts with equal tokens differ only in layout (the

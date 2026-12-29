@@ -214,8 +214,9 @@ class ClaudeSettingsTest : BasePlatformTestCase() {
         assertFalse("the variable's address isn't copied: a change there must count", "127.0.0.1" in file)
         val marker = "marker-${System.nanoTime()}"
         com.intellij.openapi.diagnostic.logger<ClaudeSettingsTest>().info(marker)
-        val log = Files.readString(TestLoggerFactory.getTestLogDir().resolve("idea.log"))
-        assertTrue("the log is read", marker in log)
+        // IntelliJ writes its log in the background, line after line: with the marker everything before it is there
+        var log = ""
+        PlatformTestUtil.waitWithEventsDispatching("the marker isn't in the log", { log = Files.readString(TestLoggerFactory.getTestLogDir().resolve("idea.log")); marker in log }, 20)
         assertFalse(fromEnvironment in log)
         assertFalse("code-under-review" in log)
     }
