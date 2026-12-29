@@ -14,6 +14,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedSymbolMapper
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.JavaMembers
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.readPsi
 import io.github.ravivarmachaluvadi.reviewbuddy.sql.MapperXml
+import java.io.IOException
 import java.nio.file.Path
 
 /**
@@ -91,11 +92,26 @@ object FlowCode {
     }
 
     private fun stepsBetween(step: FlowStep, changedAbove: Boolean): List<MethodNode> =
-        listOfNotNull(step.method.takeIf { changedAbove && step.change == null && !it.outsideProject && step.leadsToChange() }) +
+        listOfNotNull(step.method.takeIf { changedAbove && step.change == null && !it.outsideProject && step.hasChange() }) +
             step.children.flatMap { stepsBetween(it, changedAbove || step.change != null) }
 
-    private fun inRepository(root: Path, file: String?): String? =
-        file?.let { FileUtil.getRelativePath(root.toString().replace('\\', '/'), it.replace('\\', '/'), '/') }?.takeUnless { it == ".." || it.startsWith("../") }
+    /**
+     * [file] relative to the repository at [root], or null when it is outside it. The same folder can be written in two ways
+     * (`C:\PROGRA~1` and its long name, a link), so when the names say outside, the folder's own name is tried.
+     */
+    internal fun inRepository(root: Path, file: String?): String? {
+        if (file == null) return null
+        relative(root, file)?.let { return it }
+        val real = try {
+            root.toRealPath()
+        } catch (_: IOException) {
+            return null
+        }
+        return if (real == root) null else relative(real, file)
+    }
+
+    private fun relative(root: Path, file: String): String? =
+        FileUtil.getRelativePath(root.toString().replace('\\', '/'), file.replace('\\', '/'), '/')?.takeUnless { it == ".." || it.startsWith("../") }
 
     /** By its key: it didn't change, so the project's file and the branch's name it alike, unless it has uncommitted edits. */
     private fun unchanged(project: Project, path: String, text: String, key: String): String? = readPsi {
