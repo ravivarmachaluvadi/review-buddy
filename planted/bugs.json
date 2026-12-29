@@ -1,0 +1,221 @@
+[
+{
+"name": "47 kept: the same for every class around the call",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "}.getOrPut(listOf(called, home, tests)) { receiver(call, called, home, null, tests) }",
+"new": "}.getOrPut(listOf(called, tests)) { receiver(call, called, home, null, tests) }",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"name": "7k jar-copy",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "findVersion(cls, called)?.let(::written)",
+"new": "findVersion(cls, called)",
+"test": [
+"KindsOfCallsTest",
+"MixedFlowsTest"
+]
+},
+{
+"name": "7m many versions: any call of the name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "named.filter { isOfTarget(it.first()) }.flatten()",
+"new": "named.flatten()",
+"test": [
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7o 10 always the written types",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/psi/JavaMembers.kt",
+"old": "if (it in shared) listOf(method.name) + fullTypes(method) else it",
+"new": "listOf(method.name) + fullTypes(method)",
+"test": [
+"ChangedSymbolMapperTest"
+]
+},
+{
+"name": "7p 17 bound: an interface fits every class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "if (if (exact) !up || !down else !up && !down) return false",
+"new": "if (if (exact) !up || !down else !up && !down) return a.isInterface || b.isInterface",
+"test": [
+"UnusualCodeTest",
+"BothRulesTest",
+"KindsWithVersionsTest"
+]
+},
+{
+"name": "7p 24 array: fits everything",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "named(there)?.let { return !exact && it.qualifiedName in ABOVE_ARRAYS }",
+"new": "named(there)?.let { return true }",
+"test": [
+"UnusualCodeTest",
+"WhichMethodRunsTest",
+"KindsWithVersionsTest"
+]
+},
+{
+"name": "7p 40 both: a lambda is none",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "?.none { isAll(it, every) } == true",
+"new": "?.none { !it.isInterface && isAll(it, every) } == true",
+"test": [
+"UnusualCodeTest",
+"BothRulesTest"
+]
+},
+{
+"name": "7p 9 catch: down, every child of the common parent",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "        if (type is PsiDisjunctionType) return caught(type).flatMapTo(LinkedHashSet()) { possible(it, tests) ?: return null }\n",
+"new": "",
+"test": [
+"UnusualCodeTest",
+"BothRulesTest"
+]
+},
+{
+"name": "7q a class two modules have: along the way",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "isOne(version(it, called), version)",
+"new": "(version(it, called) == version)",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7q a class two modules have: its own code",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "isOne(it, method) }) return true",
+"new": "it == method }) return true",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7q a class two modules have: super",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "isOne(it as? PsiMethod, method)",
+"new": "it == method",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7q a library's method: any child says its brackets",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "(mine?.classes ?: running(call, cls, tests))",
+"new": "(mine?.classes ?: possible(cls, tests))",
+"test": [
+"BothRulesTest"
+]
+},
+{
+"name": "7q an abstract class nobody extends never counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": " || abstract.any(::has) && others.none(::canBeThere)",
+"new": "",
+"test": [
+"BothRulesTest",
+"UnusualCodeTest",
+"KindsWithVersionsTest",
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7q brackets, going down: any child of the caller",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "?: if (below) running(call, cls, tests)?.let { Self(it) } else null",
+"new": "?: if (below) possible(cls, tests)?.let { Self(it) } else null",
+"test": [
+"BothRulesTest",
+"UnusualCodeTest"
+]
+},
+{
+"name": "7q the maker runs on any child",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "InheritanceUtil.isInheritorOrSelf(it, at, true) && (here == null || it in here) }",
+"new": "InheritanceUtil.isInheritorOrSelf(it, at, true) }",
+"test": [
+"BothRulesTest"
+]
+},
+{
+"name": "7q two types in an object's brackets, up",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "only?.keys ?: RepositoryParts.with(it)) }, on.every)",
+"new": "only?.keys ?: RepositoryParts.with(it)) }, emptyList())",
+"test": [
+"BothRulesTest"
+]
+},
+{
+"name": "7q many versions: calls of what implements it forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "implemented && (one.resolve()",
+"new": "false && (one.resolve()",
+"test": [
+"WhichMethodRunsTest"
+]
+},
+{
+"name": "7q the other copy of a class hasn't the method, so nothing has",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "?: called.takeIf { both == cls }",
+"new": "",
+"test": [
+"EntryPointModulesTest",
+"KindsOfCallsTest"
+]
+},
+{
+"name": "7q a call in the other copy of its class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": ".firstOrNull { it.qualifiedName == name } ?: home",
+"new": ".firstOrNull { it == home } ?: home",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7q a class two modules have: only the one IntelliJ takes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "Receivers.isOne(Receivers.version(one, version), version)",
+"new": "(Receivers.version(one, version) == version)",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7q a class two modules have: up",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Receivers.kt",
+"old": "isOne(version(cls, called), version)",
+"new": "(version(cls, called) == version)",
+"test": [
+"EntryPointModulesTest"
+]
+},
+{
+"name": "7k thirty-commits",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/OverviewPanel.kt",
+"old": "            if (commits.size == BranchDiffService.LATEST) addSeparator(\"older ones aren't listed\")",
+"new": "",
+"test": [
+"ScopeTabsTest"
+]
+},
+{
+"name": "51 index: the hints always wait for it",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/HintEngine.kt",
+"old": "if (found.any(::counts)) beforeCounting()",
+"new": "beforeCounting()",
+"test": [
+"ReviewStepsTest"
+]
+}
+]
