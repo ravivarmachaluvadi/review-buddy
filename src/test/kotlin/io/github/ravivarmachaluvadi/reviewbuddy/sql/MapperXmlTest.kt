@@ -83,4 +83,24 @@ class MapperXmlTest {
         assertEquals(listOf("select a"), file.statements.map { it.label })
         assertEquals("<select id=\"a\">select 1</select>", file.statement("a")!!.text)
     }
+
+    /** MyBatis takes the version written for the database it runs on (`databaseId`), so a mapper has one statement several times. */
+    @Test
+    fun aStatementWrittenOncePerDatabaseIsOneForEach() {
+        val file = MapperXml.parse(
+            """
+            <mapper namespace="shop.M">
+            <select id="a" databaseId="mysql">select 1</select>
+            <select databaseId='oracle' id="a">select 1 from dual</select>
+            <select id="a">select 2</select>
+            <select id="a" databaseId="oracle">select 3</select>
+            </mapper>
+            """.trimIndent(),
+        )!!
+        assertEquals(listOf("select a (mysql) 1", "select a (oracle) 2", "select a 3"), file.statements.map { "${it.label} ${it.line}" })
+        assertEquals(listOf("a", "a", "a"), file.statements.map { it.id })
+        assertEquals("<select id=\"a\">select 2</select>", file.statement("a")!!.text)
+        assertEquals(2, file.statement("a (oracle)")!!.line)
+        assertNull(file.statement("a (h2)"))
+    }
 }

@@ -1,0 +1,293 @@
+package io.github.ravivarmachaluvadi.reviewbuddy.graph
+
+import com.intellij.psi.JavaPsiFacade
+import com.intellij.psi.PsiMethod
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+
+/** Phase 8a: which methods hear an event that code of the same application publishes, by its type. */
+class EventLinksTest : LightJavaCodeInsightFixtureTestCase() {
+
+    override fun getProjectDescriptor() = SpringStubs.projectDescriptor
+
+    private val imports = """
+        import org.springframework.context.*;
+        import org.springframework.context.event.*;
+        import org.springframework.core.ResolvableTypeProvider;
+        import org.springframework.core.annotation.AliasFor;
+        import org.springframework.modulith.events.*;
+        import org.springframework.scheduling.annotation.Async;
+        import org.springframework.transaction.event.*;
+        import java.util.*;
+    """.trimIndent()
+
+    /** Each a class, an interface or an annotation of its own file in the package shop. */
+    private fun add(vararg types: String, folder: String = "shop", imports: String = this.imports) = types.forEach { text ->
+        val name = Regex("(?:class|interface|enum|record) (\\w+)").find(text)!!.groupValues[1]
+        myFixture.addFileToProject("$folder/$name.java", "package shop;\n$imports\n$text")
+    }
+
+    /** What `Out.out` publishes with [code]; [more]: fields and methods beside it, [parameters]: what it is given. */
+    private fun out(code: String, more: String = "", parameters: String = "") =
+        add("public class Out { ApplicationEventPublisher publisher; $more public void out($parameters) { $code } }")
+
+    private fun listener(name: String, method: String, before: String = "@EventListener", on: String = "public") = add("$on class $name { $before public void $method { int x = 1; } }")
+
+    private fun method(name: String): PsiMethod =
+        JavaPsiFacade.getInstance(project).findClass("shop." + name.substringBeforeLast('.'), GlobalSearchScope.projectScope(project))!!.methods.single { it.name == name.substringAfterLast('.') }
+
+    private fun told(sent: Sent): String =
+        sent.message.sends() + sent.listeners.joinToString("") { " → ${CallTargets.node(it).display}${sent.to(it).how}${sent.conditions[it]?.let { only -> " (${only.label})" }.orEmpty()}" } +
+            sent.why?.let { " · $it" }.orEmpty()
+
+    private fun sent(name: String = "Out.out"): List<String> = MessageLinks(project).sends(method(name)).map(::told)
+
+    private val nobody = "no listener in this project"
+
+    // ---- which listener ----
+
+    fun testAPublishedEventReachesItsListener() {
+        add("public class Paid { }", "public class Shipped { }")
+        listener("Bills", "on(Paid paid)")
+        listener("Mails", "on(Shipped shipped)")
+        out("publisher.publishEvent(new Paid());")
+        assertEquals(listOf("publishes event Paid → Bills.on"), sent())
+    }
+
+    fun testAnEventWithoutAListener() {
+        add("public class Paid { }")
+        out("publisher.publishEvent(new Paid()); publisher.publishEvent(new java.util.Date());")
+        assertEquals(listOf("publishes event Paid · $nobody", "publishes event Date · $nobody, but a library may have one"), sent())
+    }
+
+    fun testAListenerOfTheParentTypeHearsIt() {
+        add("public class Placed implements Known { }", "public interface Known { }", "public class Online extends Placed { }")
+        listener("Every", "on(Known known)")
+        listener("Some", "on(Placed placed)")
+        out("publisher.publishEvent(new Online());")
+        assertEquals(listOf("publishes event Online → Every.on → Some.on"), sent())
+    }
+
+    /** A variable of the parent's type can hold a child; `new` of the parent can't, nor what a variable got once with `new`. */
+    fun testAListenerOfAChildHearsItOnlyWhenItIsOne() {
+        add("public class Placed { }", "public class Online extends Placed { }", "public class Phoned extends Placed { }")
+        listener("Net", "on(Online online)")
+        add("public class Both { @EventListener({Online.class, Phoned.class}) public void on(Placed placed) { } }")
+        add("public class Any { @EventListener({Online.class, Placed.class}) public void on(Placed placed) { } }")
+        out("publisher.publishEvent(placed); publisher.publishEvent(new Placed()); final Placed made = new Placed(); publisher.publishEvent(made);", parameters = "Placed placed")
+        assertEquals(
+            listOf(
+                "publishes event Placed → Any.on → Both.on (if the event is Online or Phoned) → Net.on (if the event is Online)",
+                "publishes event Placed → Any.on",
+                "publishes event Placed → Any.on",
+            ),
+            sent(),
+        )
+    }
+
+    /** `new Changed<Order>()` says nothing of `Order` when it runs, so Spring gives it to every listener of a `Changed`. */
+    fun testBracketsDontCountForAnObjectThatHasForgottenThem() {
+        add("public class Order { }", "public class Client { }", "public class Changed<T> { }", "public class OrderChanged extends Changed<Order> { }")
+        listener("Orders", "on(Changed<Order> changed)")
+        listener("Clients", "on(Changed<Client> changed)")
+        listener("All", "on(Changed<?> changed)")
+        out("publisher.publishEvent(new Changed<Order>()); publisher.publishEvent(new OrderChanged());")
+        assertEquals(listOf("publishes event Changed<Order> → All.on → Clients.on → Orders.on", "publishes event OrderChanged → All.on → Orders.on"), sent())
+    }
+
+    /** `ResolvableTypeProvider`: the object says what is in its brackets. */
+    fun testBracketsCountForAnObjectThatTellsThem() {
+        add("public class Entity { }", "public class Order extends Entity { }", "public class Client extends Entity { }")
+        add("public class Changed<T> implements ResolvableTypeProvider { }")
+        listener("Orders", "on(Changed<Order> changed)")
+        listener("Clients", "on(Changed<Client> changed)")
+        listener("Below", "on(Changed<? extends Entity> changed)")
+        out("publisher.publishEvent(new Changed<Order>()); publisher.publishEvent(any);", parameters = "Changed<Entity> any")
+        assertEquals(listOf("publishes event Changed<Order> → Below.on → Orders.on", "publishes event Changed<Entity> → Below.on → Clients.on → Orders.on"), sent())
+    }
+
+    fun testTheClassesOfTheAnnotationWin() {
+        add("public class Paid { }", "public class Shipped { }", "public class Other { }")
+        listener("Named", "on(Object event)", "@EventListener({Paid.class, Shipped.class})")
+        listener("Told", "on()", "@EventListener(classes = Paid.class)")
+        out("publisher.publishEvent(new Paid()); publisher.publishEvent(new Shipped()); publisher.publishEvent(new Other());")
+        assertEquals(listOf("publishes event Paid → Named.on → Told.on", "publishes event Shipped → Named.on", "publishes event Other · $nobody"), sent())
+    }
+
+    fun testAClassThatIsAnApplicationListener() {
+        add("public class Paid extends ApplicationEvent { }", "public class Shipped extends ApplicationEvent { }")
+        add("public class Bills implements ApplicationListener<Paid> { public void onApplicationEvent(Paid paid) { } }")
+        add("public abstract class Base<E extends ApplicationEvent> implements ApplicationListener<E> { public void onApplicationEvent(E event) { take(event); } abstract void take(E event); }")
+        add("public class Boxes extends Base<Shipped> { void take(Shipped shipped) { } }", "public class Again extends Bills { }")
+        out("publisher.publishEvent(new Paid()); publisher.publishEvent(new Shipped());")
+        assertEquals(listOf("publishes event Paid → Bills.onApplicationEvent", "publishes event Shipped → Base.onApplicationEvent"), sent())
+    }
+
+    /** Spring wraps an object that isn't one of its own events: both ways to write its listener hear it. */
+    fun testTheWrappedEvent() {
+        add("public class Paid { }", "public class Shipped extends ApplicationEvent { }")
+        listener("Wrapped", "on(PayloadApplicationEvent<Paid> paid)")
+        listener("AnyWrapped", "on(PayloadApplicationEvent paid)")
+        out("publisher.publishEvent(new Paid()); publisher.publishEvent(new Shipped());")
+        assertEquals(listOf("publishes event Paid → AnyWrapped.on → Wrapped.on", "publishes event Shipped · $nobody"), sent())
+    }
+
+    fun testAnAnnotationOfTheTeamsOwn() {
+        add("public class Paid { }", "public class Shipped { }")
+        add("@TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT) public @interface Hears { @AliasFor(annotation = EventListener.class, attribute = \"classes\") Class<?>[] types() default {}; }")
+        add("@Hears public @interface HearsPaid { @AliasFor(annotation = Hears.class, attribute = \"types\") Class<?>[] only() default {}; }")
+        listener("Bills", "on(Paid paid)", "@Hears")
+        listener("Named", "on(Object event)", "@Hears(types = Paid.class)")
+        listener("Twice", "on(Object event)", "@HearsPaid(only = Shipped.class)")
+        out("publisher.publishEvent(new Paid()); publisher.publishEvent(new Shipped());")
+        assertEquals(
+            listOf("publishes event Paid → Bills.on, before the commit → Named.on, before the commit", "publishes event Shipped → Twice.on, before the commit"),
+            sent(),
+        )
+    }
+
+    /** Spring finds the annotation on the interface too; what runs is the method that replaces it. */
+    fun testAnAnnotationOnTheInterface() {
+        add("public class Paid { }", "public interface Hearer { @EventListener void on(Paid paid); }", "public class Bills implements Hearer { public void on(Paid paid) { int x = 1; } }")
+        add("public abstract class Waits { @EventListener public abstract void later(Paid paid); }")
+        out("publisher.publishEvent(new Paid());")
+        assertEquals(listOf("publishes event Paid → Bills.on → Waits.later"), sent())
+    }
+
+    fun testListenersInTestCodeArentAsked() {
+        add("public class Paid { }")
+        com.intellij.testFramework.PsiTestUtil.addSourceRoot(module, myFixture.tempDirFixture.findOrCreateDir("checks"), true)
+        try {
+            add("public class Probe { @EventListener public void on(Paid paid) { } }", folder = "checks/shop")
+            out("publisher.publishEvent(new Paid());")
+            assertEquals(listOf("publishes event Paid · $nobody"), sent())
+        } finally {
+            com.intellij.testFramework.PsiTestUtil.removeSourceRoot(module, myFixture.tempDirFixture.findOrCreateDir("checks"))
+        }
+    }
+
+    // ---- when and how ----
+
+    fun testThePhaseIsSaid() {
+        add("public class Paid { }")
+        listOf("A" to "", "B" to "(phase = TransactionPhase.BEFORE_COMMIT)", "C" to "(phase = TransactionPhase.AFTER_ROLLBACK)", "D" to "(phase = TransactionPhase.AFTER_COMPLETION)", "E" to "(phase = TransactionPhase.AFTER_COMMIT)")
+            .forEach { (name, how) -> listener(name, "on(Paid paid)", "@TransactionalEventListener$how") }
+        out("publisher.publishEvent(new Paid());")
+        assertEquals(
+            listOf("publishes event Paid → A.on, after the commit → B.on, before the commit → C.on, after a rollback → D.on, after the transaction → E.on, after the commit"),
+            sent(),
+        )
+    }
+
+    fun testAnotherThreadIsSaid() {
+        add("public class Paid { }", "@Async public @interface Later { }")
+        listener("A", "on(Paid paid)", "@EventListener @Async")
+        listener("B", "on(Paid paid)", on = "@Async public")
+        listener("C", "on(Paid paid)", "@TransactionalEventListener @Later")
+        listener("D", "on(Paid paid)", "@ApplicationModuleListener")
+        listener("E", "on(Paid paid)")
+        out("publisher.publishEvent(new Paid());")
+        assertEquals(
+            listOf("publishes event Paid → A.on, in another thread → B.on, in another thread → C.on, after the commit, in another thread → D.on, after the commit, in another thread → E.on"),
+            sent(),
+        )
+    }
+
+    fun testTheAnnotationsCondition() {
+        add("public class Placed { }", "public class Online extends Placed { }")
+        listener("Big", "on(Placed placed)", "@EventListener(condition = \"#placed.total > 100\")")
+        listener("Net", "on(Online online)", "@TransactionalEventListener(condition = \"#online.paid\")")
+        out("publisher.publishEvent(placed);", parameters = "Placed placed")
+        assertEquals(listOf("publishes event Placed → Big.on (if #placed.total > 100) → Net.on, after the commit (if the event is Online and #online.paid)"), sent())
+    }
+
+    // ---- what can't be followed is said ----
+
+    /** An arrow to them from each event would say nothing: it is said once with the event, by name. */
+    fun testAListenerOfEveryEventIsNamedNotFollowed() {
+        add("public class Paid { }", "public class Shipped { }")
+        listener("Log", "all(Object event)")
+        listener("Bills", "on(Paid paid)")
+        add("public class Spring implements ApplicationListener<ApplicationEvent> { public void onApplicationEvent(ApplicationEvent event) { } }")
+        add("public class Picky implements SmartApplicationListener { public boolean supportsEventType(Class<? extends ApplicationEvent> type) { return false; } public void onApplicationEvent(ApplicationEvent event) { } }")
+        out("publisher.publishEvent(new Paid()); publisher.publishEvent(new Shipped());")
+        val every = "Log.all, Spring.onApplicationEvent hear every event; Picky.onApplicationEvent decides in its own code which events to hear"
+        assertEquals(listOf("publishes event Paid → Bills.on · $every", "publishes event Shipped · $nobody; $every"), sent())
+        assertEquals(emptyList<Sent>(), MessageLinks(project).sendersOf(method("Log.all")))
+    }
+
+    fun testATypeThatIsntKnownIsSaid() {
+        add("public class Paid { }")
+        listener("Bills", "on(Paid paid)")
+        out("publisher.publishEvent(event); publisher.publishEvent(made()); publisher.publishEvent(spring);", "Object made() { return null; }", "Object event, ApplicationEvent spring")
+        assertEquals(listOf("publishes an event · the one its caller hands in", "publishes an event · its type isn't known here", "publishes an event · the one its caller hands in"), sent())
+    }
+
+    fun testATypeParameterWithALimit() {
+        add("public class Placed { }", "public class Online extends Placed { }")
+        listener("All", "on(Placed placed)")
+        listener("Net", "on(Online online)")
+        add("public class Bus { ApplicationEventPublisher publisher; public <T extends Placed> void send(T event) { publisher.publishEvent(event); } public <T> void any(T event) { publisher.publishEvent(event); } }")
+        assertEquals(listOf("publishes event Placed → All.on → Net.on (if the event is Online)"), sent("Bus.send"))
+        assertEquals(listOf("publishes an event · the one its caller hands in"), sent("Bus.any"))
+    }
+
+    fun testAnEventThatGoesOutOfTheApplication() {
+        add("@Externalized(\"orders::#{#this.id}\") public class Paid { }", "@Externalized(target = \"boxes\") public class Shipped { }", "@Externalized public class Closed { }", "public class PaidTwice extends Paid { }")
+        listener("Boxes", "on(Shipped shipped)")
+        out("publisher.publishEvent(new Paid()); publisher.publishEvent(new Shipped()); publisher.publishEvent(new Closed()); publisher.publishEvent(new PaidTwice());")
+        assertEquals(
+            listOf(
+                "publishes event Paid · goes out of the application to orders (@Externalized)",
+                "publishes event Shipped → Boxes.on · goes out of the application to boxes (@Externalized)",
+                "publishes event Closed · goes out of the application (@Externalized)",
+                "publishes event PaidTwice · goes out of the application to orders (@Externalized)",
+            ),
+            sent(),
+        )
+    }
+
+    // ---- the side that publishes ----
+
+    fun testOnlySpringsPublishEvent() {
+        add("public class Paid { }", "public class Bus { public void publishEvent(Object event) { } }")
+        listener("Bills", "on(Paid paid)")
+        add("public class Out { Bus bus; public void out() { bus.publishEvent(new Paid()); publishEvent(new Paid()); } void publishEvent(Object event) { } }")
+        assertEquals(emptyList<String>(), sent())
+    }
+
+    fun testTheContextPublishesToo() {
+        add("public class Paid { }")
+        listener("Bills", "on(Paid paid)")
+        out("context.publishEvent(new Paid()); this.publisher.publishEvent(new Paid());", "ApplicationContext context;")
+        assertEquals(listOf("publishes event Paid → Bills.on", "publishes event Paid → Bills.on"), sent())
+    }
+
+    fun testAMethodReferencePublishes() {
+        add("public class Placed { }", "public class Online extends Placed { }")
+        listener("All", "on(Placed placed)")
+        listener("Net", "on(Online online)")
+        out("all.forEach(publisher::publishEvent); one.ifPresent(publisher::publishEvent); any.forEach(publisher::publishEvent);", parameters = "List<Placed> all, Optional<Online> one, List<?> any")
+        assertEquals(
+            listOf("publishes event Placed → All.on → Net.on (if the event is Online)", "publishes event Online → All.on → Net.on", "publishes an event · its type isn't known here"),
+            sent(),
+        )
+    }
+
+    fun testWhoPublishesWhatAListenerHears() {
+        add("public class Placed { }", "public class Online extends Placed { }")
+        listener("Net", "on(Online online)")
+        out("publisher.publishEvent(new Online()); if (placed != null) publisher.publishEvent(placed);", parameters = "Placed placed")
+        val links = MessageLinks(project)
+        assertEquals(2, links.sendersOf(method("Net.on")).size)
+        assertEquals(listOf("Out.out"), links.sendersOf(method("Net.on")).map { CallGraphBuilder(project).enclosingCode(it.call)?.node?.display }.distinct())
+    }
+
+    /** The project's libraries aren't loaded, or not yet: names from the imports have to do. */
+    fun testWithoutTheClassOfTheEvent() {
+        add("public class Bills { @EventListener public void on(com.acme.Paid paid) { } @EventListener public void other(com.acme.Gone gone) { } }", imports = "import org.springframework.context.event.*;")
+        add("public class Mails { @EventListener public void on(Paid paid) { } }", imports = "import com.acme.Paid;\nimport org.springframework.context.event.*;")
+        add("public class Out { org.springframework.context.ApplicationEventPublisher publisher; public void out(Paid paid) { publisher.publishEvent(paid); } }", imports = "import com.acme.Paid;")
+        assertEquals(listOf("publishes event Paid → Mails.on"), sent())
+    }
+}

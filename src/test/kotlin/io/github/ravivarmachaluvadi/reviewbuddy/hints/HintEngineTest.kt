@@ -66,7 +66,7 @@ class HintEngineTest : HintTestCase() {
                 "PUBLIC_SIGNATURE src/main/java/shop/OrderService.java:7 OrderService.placeOrder(Order, String): parameters changed, was placeOrder(Order) · callers not counted (not found in the open project)",
                 "PUBLIC_METHOD_DELETED src/main/java/shop/OrderService.java: OrderService.cancel(Order) deleted",
                 "REPOSITORY_QUERY src/main/java/shop/OrderRepository.java:6 OrderRepository.findByCode(String) added: query made from the method name",
-                "MIGRATION src/main/resources/db/migration/V2__add_discount.sql: V2__add_discount.sql added: runs once on every database at the next deploy",
+                "MIGRATION src/main/resources/db/migration/V2__add_discount.sql: V2__add_discount.sql added: runs once on every database at the next deploy. It changes orders",
                 "EMPTY_CATCH src/main/java/shop/OrderService.java:10 OrderService.placeOrder(Order, String): empty catch (IllegalArgumentException e) swallows the error",
                 "CONFIG_KEY src/main/resources/application.yml:4 application.yml: new key discount.max-percent",
                 "CONFIG_KEY_REMOVED src/main/resources/application.yml: application.yml: key legacy.coupons removed",
