@@ -26,7 +26,6 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
-import com.intellij.ui.ColorUtil
 import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.DoubleClickListener
 import com.intellij.ui.ScrollPaneFactory
@@ -38,7 +37,6 @@ import com.intellij.ui.components.JBTextArea
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.FileReview
-import io.github.ravivarmachaluvadi.reviewbuddy.changes.ShortPath
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowText
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.ReadingItem
 import io.github.ravivarmachaluvadi.reviewbuddy.tour.Tour
@@ -262,7 +260,7 @@ class TourPanel(
             }
         }
         if (tour.unmatched.isNotEmpty()) {
-            out += "Notes that match no step"
+            out += TourText.unmatched(tour)
             tour.unmatched.forEach { out += "  ${it.label}: ${it.text}" }
         }
         return out
@@ -453,7 +451,7 @@ class TourPanel(
             if (step.group != null) step.items.forEach { listModel.addElement(Row.Member(i, it, !step.identical(it))) }
         }
         if (built.unmatched.isNotEmpty()) {
-            listModel.addElement(Row.Heading("Notes that match no step (renamed or removed since?)"))
+            listModel.addElement(Row.Heading(TourText.unmatched(built) + if (built.part) "" else " (renamed or removed since?)"))
             built.unmatched.forEach { listModel.addElement(Row.Lost(it)) }
         }
         updatingList = false
@@ -504,9 +502,7 @@ class TourPanel(
 
     private fun setHeader(title: String, detail: String) {
         this.title = title
-        val grey = ColorUtil.toHex(UIUtil.getContextHelpForeground())
-        val second = if (detail.isEmpty()) "" else "<br><span style='color:#$grey'>${StringUtil.escapeXmlEntities(detail)}</span>"
-        header.text = "<html><b>${StringUtil.escapeXmlEntities(title)}</b>$second</html>"
+        header.text = TreeTabs.header(title, detail)
     }
 
     /**
