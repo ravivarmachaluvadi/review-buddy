@@ -1,0 +1,77 @@
+[
+ {
+  "name": "MapperStatementsTest",
+  "test": "MapperStatementsTest"
+ },
+ {
+  "name": "StatementFlowsTest",
+  "test": "StatementFlowsTest"
+ },
+ {
+  "name": "HintEngineTest",
+  "test": "HintEngineTest"
+ },
+ {
+  "name": "bug: flow looks for the method by the whole name",
+  "test": "StatementFlowsTest",
+  "bug": {
+   "file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/FlowBuilder.kt",
+   "old": "listOf(MapperStatement.id(member.name) to listOf(own))",
+   "new": "listOf(member.name to listOf(own))"
+  }
+ },
+ {
+  "name": "bug: unchanged step without its database",
+  "test": "StatementFlowsTest",
+  "bug": {
+   "file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperLinks.kt",
+   "old": "MapperStatements.key(namespace, statement.name)",
+   "new": "MapperStatements.key(namespace, statement.id)"
+  }
+ },
+ {
+  "name": "bug: same text not preferred",
+  "test": "MapperStatementsTest",
+  "bug": {
+   "file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperStatements.kt",
+   "old": "for (sameText in listOf(true, false))",
+   "new": "for (sameText in listOf(false))"
+  }
+ },
+ {
+  "name": "bug: new database is another statement",
+  "test": "MapperStatementsTest",
+  "bug": {
+   "file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperStatements.kt",
+   "old": "val added = after.values.filter { it.name !in before }",
+   "new": "val added = emptyList<MapperStatement>()"
+  }
+ },
+ {
+  "name": "bug: any statement of another name",
+  "test": "MapperStatementsTest",
+  "bug": {
+   "file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperStatements.kt",
+   "old": "it.id == old.id && it.name !in found",
+   "new": "it.name !in found"
+  }
+ },
+ {
+  "name": "bug: second version dropped, as in 1.0.0",
+  "test": "MapperStatementsTest",
+  "bug": {
+   "file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/MapperXml.kt",
+   "old": "database.find(match.groupValues[2])?.groupValues?.get(1),",
+   "new": "null,"
+  }
+ },
+ {
+  "name": "bug: no migration file is read",
+  "test": "HintEngineTest",
+  "bug": {
+   "file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/MigrationRule.kt",
+   "old": "isLiquibase(it, name) || isFlyway(it, name) || isUpgradeScript(it, name) }\n    }\n\n    override fun check",
+   "new": "false }\n    }\n\n    override fun check"
+  }
+ }
+]
