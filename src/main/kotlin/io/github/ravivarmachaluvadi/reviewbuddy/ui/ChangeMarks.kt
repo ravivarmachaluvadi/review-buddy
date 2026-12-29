@@ -4,7 +4,8 @@ import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.io.FileUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.FileReview
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ImportanceGroups
-import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowStep
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.changedKeys
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowText
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.CallerCount
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.ReadingSteps
@@ -61,12 +62,18 @@ data class ChangeMarks(val root: Path, val byFile: Map<String, Map<String, Chang
                     if (!member.isMethod || member.kind == ChangeKind.DELETED || member.kind == ChangeKind.MECHANICAL) continue
                     val entryPoints = reachedFrom[member.key].orEmpty()
                     val place = readingOrder.indexOfFirst { it.member.key == member.key && it.path == review.file.path }
+                    val change = member.kind.label + when (val scope = ready.map.diff.scope) {
+                        CompareScope.Branch -> ""
+                        CompareScope.Uncommitted -> ", not committed yet"
+                        is CompareScope.Commit -> " in commit ${scope.sha.take(7)}"
+                    }
                     val text = if (isTest) {
-                        "${member.kind.label} · test code"
+                        "$change · test code"
                     } else {
-                        "${member.kind.label} · ${callers(ready, member)} · ${where(ready, member, entryPoints, readingOrder.getOrNull(place)?.note)}"
+                        "$change · ${callers(ready, member)} · ${where(ready, entryPoints, readingOrder.getOrNull(place)?.note)}"
                     }
                     val details = listOfNotNull(
+                        "This file is different today than in that commit".takeIf { review.file.path in ready.map.diff.since },
                         entryPoints.takeIf { it.isNotEmpty() }?.let { "Reached from: ${listed(it)}" },
                         stepOf[member.key]?.let { (index, step) ->
                             "Reading order: ${index + 1} of ${steps.size}" + step.group?.let { " (${OverviewTree.sameEditMark(it)})" }.orEmpty()
@@ -79,19 +86,19 @@ data class ChangeMarks(val root: Path, val byFile: Map<String, Map<String, Chang
             return ChangeMarks(ready.root, byFile)
         }
 
-        /** The same words as the Hints tab, or why there is no count yet. */
+        /** The same words as the Hints tab, or why there is no count yet. Where others may be follows in [where]. */
         private fun callers(ready: ReviewSnapshot.Ready, member: ChangedMember): String {
             val counts = ready.callers
             return when {
                 ready.callerError != null -> "callers not counted"
                 counts == null -> "counting callers…"
                 member.key !in counts -> "callers not counted"
-                else -> CallerCount.words(counts[member.key])
+                else -> CallerCount.words(counts[member.key], reason = false)
             }
         }
 
         /** Which entry points reach it, or why none does (the reason the Flows tab gives). */
-        private fun where(ready: ReviewSnapshot.Ready, member: ChangedMember, entryPoints: List<String>, note: String?): String = when {
+        private fun where(ready: ReviewSnapshot.Ready, entryPoints: List<String>, note: String?): String = when {
             ready.flowError != null -> "flows not found"
             ready.flows == null -> "finding flows…"
             entryPoints.size == 1 -> "in ${entryPoints[0]}"
@@ -105,11 +112,7 @@ data class ChangeMarks(val root: Path, val byFile: Map<String, Map<String, Chang
         private fun reachedFrom(ready: ReviewSnapshot.Ready): Map<String, List<String>> {
             val labels = LinkedHashMap<String, LinkedHashSet<String>>()
             for (flow in ready.flows?.flows.orEmpty()) {
-                fun visit(step: FlowStep) {
-                    if (step.change != null) labels.getOrPut(step.method.key) { LinkedHashSet() } += flow.entryPoint.label
-                    step.children.forEach(::visit)
-                }
-                visit(flow.root)
+                flow.root.changedKeys().forEach { labels.getOrPut(it) { LinkedHashSet() } += flow.entryPoint.label }
             }
             return labels.mapValues { it.value.toList() }
         }

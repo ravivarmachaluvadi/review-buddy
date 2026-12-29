@@ -24,7 +24,8 @@ class MigrationRuleTest : HintTestCase() {
         assertEquals(listOf(message), run(changed("src/main/resources/db/migration/h2/B200__current_schema.sql", null, sql)))
         assertEquals("known by its name in any folder", listOf(message), run(changed("sql/B200__current_schema.sql", null, sql)))
         assertEquals(
-            listOf("B200__current_schema.sql edited: databases that already ran it fail Flyway's checksum check"),
+            "Flyway never runs it again and accepts another text (phase 7p)",
+            listOf("B200__current_schema.sql edited: a Flyway baseline, runs only on a new database; existing ones don't get this change"),
             run(changed("src/main/resources/db/migration/h2/B200__current_schema.sql", "$sql ", sql)),
         )
     }
@@ -50,6 +51,39 @@ class MigrationRuleTest : HintTestCase() {
         )
     }
 
+    /** Phase 7p: Flyway itself (12.4.0) accepts a file in another folder, as long as its name and its text are the same. */
+    fun testMovedFlywayMigration() {
+        fun moved(name: String) = run(changed("src/main/resources/db/migration/h2/$name", sql, sql, basePath = "src/main/resources/db/migration/$name"))
+        val from = "moved from src/main/resources/db/migration: Flyway goes by the name, not the folder;"
+        assertEquals(listOf("V1__a.sql $from databases that already ran it fail only if its text changed too"), moved("V1__a.sql"))
+        assertEquals(listOf("R__views.sql $from it runs again only if its text changed too"), moved("R__views.sql"))
+    }
+
+    fun testRenamedBaselineAndRepeatable() {
+        fun renamed(from: String, to: String) = run(changed("src/main/resources/db/migration/$to", sql, sql, basePath = "src/main/resources/db/migration/$from")).single()
+        assertEquals("B2__all.sql renamed from B2__schema.sql: a Flyway baseline, runs only on a new database; existing ones skip it", renamed("B2__schema.sql", "B2__all.sql"))
+        assertEquals("B3__schema.sql renamed from B2__schema.sql: databases that already ran it fail Flyway's validation", renamed("B2__schema.sql", "B3__schema.sql"))
+        assertEquals("R__v.sql renamed from R__w.sql: databases that already ran it fail Flyway's validation", renamed("R__w.sql", "R__v.sql"))
+        assertEquals("nobody ran it under a name that Flyway skips", "V2__init.sql renamed from init.sql: runs once on every database at the next deploy", renamed("init.sql", "V2__init.sql"))
+    }
+
+    /** Phase 7p: an undo script, a callback and a name without a version don't run once at the next deploy, and Flyway doesn't check their text. */
+    fun testFilesThatFlywayDoesNotRunOnce() {
+        val folder = "src/main/resources/db/migration"
+        val undo = "a Flyway undo script, runs only when somebody starts Flyway's undo"
+        assertEquals(listOf("U1__a.sql added: $undo"), run(changed("$folder/U1__a.sql", null, sql)))
+        assertEquals(listOf("U1__a.sql edited: $undo"), run(changed("$folder/U1__a.sql", "$sql ", sql)))
+        assertEquals(listOf("U1__a.sql deleted: $undo"), run(changed("$folder/U1__a.sql", sql, null)))
+        val callback = "a Flyway callback, runs each time Flyway gets to that step, not once"
+        assertEquals(listOf("afterMigrate.sql added: $callback"), run(changed("$folder/afterMigrate.sql", null, sql)))
+        assertEquals(listOf("beforeEachMigrate__log.sql edited: $callback"), run(changed("$folder/beforeEachMigrate__log.sql", "$sql ", sql)))
+        val skipped = "Flyway skips a file with such a name (it wants V2__name.sql), unless the project has set other names"
+        assertEquals(listOf("V2_add.sql added: $skipped"), run(changed("$folder/V2_add.sql", null, sql)))
+        assertEquals(listOf("init.sql edited: $skipped"), run(changed("$folder/init.sql", "$sql ", sql)))
+        assertEquals("a helper class of the migrations", emptyList<String>(), run(changed("src/main/java/db/migration/Tables.java", null, "package db.migration; class Tables { }")))
+        assertEquals(listOf("V2__add.SQL added: runs once on every database at the next deploy"), run(changed("$folder/V2__add.SQL", null, sql)))
+    }
+
     /** Flyway runs a repeatable migration again whenever it changes: expected, but it still runs at deploy. */
     fun testChangedRepeatableMigration() {
         assertEquals(
@@ -62,6 +96,13 @@ class MigrationRuleTest : HintTestCase() {
         assertEquals(
             listOf("db.changelog-master.yaml edited: Liquibase fails on any changeSet that already ran and was changed"),
             run(changed("src/main/resources/db/changelog/db.changelog-master.yaml", "databaseChangeLog: []", "databaseChangeLog:\n  - include: {file: a.sql}")),
+        )
+    }
+
+    fun testMovedLiquibaseChangelog() {
+        assertEquals(
+            listOf("orders.xml moved from src/main/resources/db/changelog: Liquibase knows a changeSet by its file path, so it runs them all again"),
+            run(changed("src/main/resources/db/changelog/v2/orders.xml", "<databaseChangeLog/>", "<databaseChangeLog/>", basePath = "src/main/resources/db/changelog/orders.xml")),
         )
     }
 
