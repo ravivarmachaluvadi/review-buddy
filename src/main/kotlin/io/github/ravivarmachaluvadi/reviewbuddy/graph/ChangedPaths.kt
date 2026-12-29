@@ -8,6 +8,4 @@ package io.github.ravivarmachaluvadi.reviewbuddy.graph
  * without what the new call itself calls unless that leads to a change. Calls no longer made ([FlowStep.removed]) stay:
  * they are changes too. The entry method always stays.
  */
-fun FlowStep.changedPathsOnly(): FlowStep = copy(children = children.filter { it.leadsToChange() || it.newCall }.map { it.changedPathsOnly() })
-
-internal fun FlowStep.leadsToChange(): Boolean = change != null || children.any { it.leadsToChange() }
+fun FlowStep.changedPathsOnly(): FlowStep = copy(children = children.filter { it.hasChange() || it.newCall }.map { it.changedPathsOnly() })

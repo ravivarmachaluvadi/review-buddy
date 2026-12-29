@@ -1,0 +1,219 @@
+[
+{
+"name": "8a hand: no source above",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "listOf(method) + EntryPointDetector.overridden(method).filter(ProjectCode::isSource)",
+"new": "listOf(method)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: its own calls count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "isMain(it) && PsiTreeUtil.getParentOfType(it, PsiMethod::class.java) != method }",
+"new": "isMain(it) }",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: tests call it",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": ".filter { isMain(it) && PsiTreeUtil",
+"new": ".filter { PsiTreeUtil",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: nobody calls it",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (calls.isEmpty()) continue\n",
+"new": "",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: one deep",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "calls.mapNotNullTo(open) { handedIn(it, at) }",
+"new": "",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: certain class too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": " || !isOpen(method.parameterList.parameters[at].type, method)) continue",
+"new": ") continue",
+"test": [
+"EventLinksTest",
+"EventFlowsTest"
+]
+},
+{
+"name": "8a hand: interface is certain",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "it.isInterface || it.hasModifierProperty(PsiModifier.ABSTRACT)",
+"new": "it.hasModifierProperty(PsiModifier.ABSTRACT)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: abstract is certain",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "it.isInterface || it.hasModifierProperty(PsiModifier.ABSTRACT)",
+"new": "it.isInterface",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: any object is certain",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "return kind.name in EVERY || kind.cls?.let",
+"new": "return kind.cls?.let",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: several too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (parameter.isVarArgs) null else method to",
+"new": "method to",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: first parameter always",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "val at = through?.let(handing::getValue) ?: 0",
+"new": "val at = 0",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: reference: first always",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "handed(by, at) else given?.type",
+"new": "handed(by, 0) else given?.type",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: any method of the name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "?.takeIf { it in handing } ?: return null",
+"new": " ?: return null",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: said twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "return if (through != null) null else Sent(",
+"new": "return Sent(",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: its type isnt named",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "MessageName(if (isKnown) event.type.presentableText else \"\", event = true), emptyList(), HANDED_IN)",
+"new": "MessageName(\"\", event = true), emptyList(), HANDED_IN)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: guesses all the same",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (from != null && handing[from.first] == from.second) {",
+"new": "if (false && from != null && handing[from.first] == from.second) {",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: not said that it is handed in",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (from != null) HANDED_IN else \"its type isn't known here\"",
+"new": "\"its type isn't known here\"",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: only names of Spring",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "handing.keys.map { it.name }.toSet() + PUBLISHES",
+"new": "setOf(PUBLISHES)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: pattern: no spaces",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "$PUBLISHES\\\\s*\\\\(\\\\s*\\\\(*\\\\w+\\\\s*\\\\)",
+"new": "$PUBLISHES\\\\(x\\\\)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: not searched for",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "for (name in SENDING + events.publishing) {",
+"new": "for (name in SENDING) {",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: broker first, then nothing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/MessageLinks.kt",
+"old": "?.let(::link) ?: if (name in events.publishing) events.published(call) else null",
+"new": "?.let(::link)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8a hand: commit: the method that hands it on",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "then == null || then.sent(sender, listener) && sent.through?.let { then.sent(it, null) } != false",
+"new": "then == null || then.sent(sender, listener)",
+"test": [
+"CommitInTodaysCodeTest"
+]
+},
+{
+"name": "8a hand: texts only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"old": "(UsageSearchContext.IN_STRINGS.toInt() or UsageSearchContext.IN_PLAIN_TEXT.toInt()).toShort()",
+"new": "UsageSearchContext.IN_STRINGS",
+"test": [
+"TableUsesTest"
+]
+},
+{
+"name": "8a hand: menu order",
+"file": "src/main/resources/META-INF/plugin.xml",
+"old": "relative-to-action=\"ReviewBuddy.FlowFromHere\"",
+"new": "relative-to-action=\"FindUsages\"",
+"test": [
+"FlowFromHereActionTest"
+]
+}
+]

@@ -4,12 +4,15 @@ import com.intellij.diff.comparison.ComparisonManager
 import com.intellij.diff.comparison.ComparisonPolicy
 import com.intellij.diff.comparison.DiffTooBigException
 import com.intellij.openapi.progress.EmptyProgressIndicator
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
+import io.github.ravivarmachaluvadi.reviewbuddy.changes.OverviewText
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiff
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPointKind
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.Flow
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowStep
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowText
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.MemberCode
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.MessageName
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.UnchangedCode
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.GuideItem
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.ReviewGuide
@@ -126,12 +129,14 @@ data class FlowQuestion(val text: String, val included: List<String>, val leftOu
             diff: BranchDiff, flow: Flow, changed: List<Section>, unchanged: List<Section>, unreadable: List<String>, kept: List<Section>, reachedFrom: String?, guide: ReviewGuide?,
         ): String = buildString {
             val picked = flow.entryPoint.kind == EntryPointKind.METHOD
-            appendLine("Branch: ${diff.branch}, compared with ${diff.base} (branched at ${diff.mergeBase.take(7)})")
+            appendLine(if (diff.scope == CompareScope.Branch) "Branch: ${diff.branch}, compared with ${diff.base} (branched at ${diff.mergeBase.take(7)})" else "Only a part of the branch: ${OverviewText.what(diff)}")
             appendLine(if (picked) "Flow: the calls ${flow.entryPoint.label} makes" else "Flow: ${flow.entryPoint.label}")
             reachedFrom?.let { appendLine(wrapped(it)) }
             appendLine()
             appendLine("## Steps")
             appendLine("Each step is called by the one it is indented under.")
+            if (sends(flow.root) { !it.event }) appendLine("A step \"by message\" isn't called: it gets the message that one sends, after it was sent.")
+            if (sends(flow.root) { it.event }) appendLine("A step \"by event\" isn't called: it hears the event that one publishes, inside the same application.")
             appendLine()
             if (!picked) appendLine("- ${flow.entryPoint.label}")
             steps(flow.root, if (picked) 0 else 1, changed.associate { it.key to it.name })
@@ -187,13 +192,16 @@ data class FlowQuestion(val text: String, val included: List<String>, val leftOu
             item.children.forEach { points(it, depth + 1) }
         }
 
+        private fun sends(step: FlowStep, kind: (MessageName) -> Boolean): Boolean = step.byMessage?.let(kind) == true || step.children.any { sends(it, kind) }
+
         /** [names]: a changed step's full name and what changed, by its key. */
         private fun StringBuilder.steps(step: FlowStep, depth: Int, names: Map<String, String>) {
             val name = names[step.method.key] ?: listOfNotNull(step.method.display, step.change?.label).joinToString(" · ")
-            line(depth, name, "new call".takeIf { step.newCall }, "SQL".takeIf { step.method.sql }, OUTSIDE.takeIf { step.method.outsideProject })
+            line(depth, name, step.byMessage?.let(AgentText::byMessage), "new call".takeIf { step.newCall }, "SQL".takeIf { step.method.sql }, OUTSIDE.takeIf { step.method.outsideProject })
             for (call in step.removed) {
                 line(depth + 1, "no longer calls ${call.target.display}", if (call.deleted) "deleted on this branch" else OUTSIDE.takeIf { call.target.outsideProject })
             }
+            step.sends.forEach { line(depth + 1, it.message.sends(it.message.written), it.why) }
             step.children.forEach { steps(it, depth + 1, names) }
         }
 

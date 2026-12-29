@@ -11,7 +11,8 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 
 /**
  * Config keys the branch adds: keys in Spring's `application*` / `bootstrap*` YAML or properties files that the base
- * version didn't have (one hint per file), and `${key}` placeholders a changed member newly reads with `@Value`. A
+ * version didn't have (one hint per file), and `${key}` placeholders a changed member reads with `@Value` and nothing
+ * in the base version of its file did (a key that moves from a field to the constructor isn't new, phase 7p). A
  * placeholder without a default stops the application from starting wherever the key isn't set.
  *
  * And config keys it removes ([HintKind.CONFIG_KEY_REMOVED], phase 4e-1): keys the base version of such a file had and
@@ -20,7 +21,8 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 internal object ConfigKeyRule : HintRule {
 
     private val springConfig = Regex("""(application|bootstrap)([-.][^/]*)?\.(ya?ml|properties)""")
-    private val placeholder = Regex("""\$\{([^}:\s]+)(?::([^}]*))?}""")
+    /** `${key}` or `${key:default}`; another one can stand in either part, or Spring's `#{null}` in the default. */
+    private val placeholder = Regex("""\$\{((?:[^{}:\s$]|\$\{[^{}]*})+)(?::((?:[^{}]|\{(?:[^{}]|\{[^{}]*})*})*))?}""")
 
     override fun reads(path: String) = path.endsWith(".java") || springConfig.matches(path.substringAfterLast('/'))
 
@@ -52,10 +54,10 @@ internal object ConfigKeyRule : HintRule {
     private fun valuePlaceholders(file: ChangedText): List<Hint> {
         if (!file.isJava) return emptyList()
         val hints = ArrayList<Hint>()
+        val before by lazy { file.base?.let(::placeholders).orEmpty().map { it.first }.toSet() }
         for (member in file.members) {
             if (member.type == MemberType.CLASS || member.kind == ChangeKind.DELETED) continue
             val new = file.branchOf(member) ?: continue
-            val before = file.baseOf(member)?.let(::placeholders).orEmpty().map { it.first }.toSet()
             for ((key, default) in placeholders(new).distinctBy { it.first }) {
                 if (key in before) continue
                 val note = when {
