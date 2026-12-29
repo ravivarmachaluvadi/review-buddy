@@ -1,0 +1,50 @@
+[
+{
+"name": "hawkbit-2833",
+"sections": "wide",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g",
+"folder": "run1"
+},
+{
+"name": "streampark-4475",
+"sections": "wide",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g",
+"folder": "run1"
+},
+{
+"name": "hawkbit-2833",
+"sections": "wide",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g",
+"folder": "run2"
+},
+{
+"name": "streampark-4475",
+"sections": "wide",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g",
+"folder": "run2"
+},
+{
+"name": "hawkbit-2833",
+"sections": "wide",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g",
+"folder": "run3"
+},
+{
+"name": "streampark-4475",
+"sections": "wide",
+"os": "windows-latest",
+"template": "Dump7jTest.next.txt",
+"heap": "3g",
+"folder": "run3"
+}
+]
