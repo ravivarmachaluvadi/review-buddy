@@ -24,6 +24,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 import io.github.ravivarmachaluvadi.reviewbuddy.sql.MapperStatements
 import java.awt.Component
 import java.awt.Container
+import java.awt.Font
 import java.awt.Point
 import java.awt.event.ActionEvent
 import java.awt.event.KeyEvent
@@ -214,6 +215,39 @@ class OverviewSectionsTest : BasePlatformTestCase() {
         assertNothingCut(300)
     }
 
+    /**
+     * Whatever font the tree has: measured with the font alone, rows were cut off on a Mac and on Linux. In a size that isn't
+     * whole a piece can need more room after a bold one than by itself, so a line has to be measured as a whole.
+     */
+    fun testNothingIsCutInAnyFont() {
+        val endless = "select " + "x".repeat(50_000)
+        val long = files.map { file -> if (!file.mapper) file else file.copy(edits = file.edits.mapValues { EditLines(listOf("a"), listOf(endless)).let { line -> MemberEdit(line, line) } }) }
+        val ready = ready()
+        val wrong = ArrayList<String>()
+        var wrapped = 0
+        for (snapshot in listOf(ready, ready.copy(map = ChangeMap(ready.map.diff, long)))) {
+            show(WIDE, snapshot = snapshot)
+            for (name in listOf(Font.DIALOG, Font.SANS_SERIF, Font.SERIF, Font.MONOSPACED)) for (size in listOf(9.5f, 12f, 13f, 17.3f)) {
+                tree.font = Font(name, Font.PLAIN, 12).deriveFont(size)
+                for (width in listOf(1200, 777, NARROW, 401, 300, NARROW)) {
+                    layOut(width)
+                    val case = "$name $size at $width px"
+                    val last = tree.getRowBounds(tree.rowCount - 1).y // asked first, as below
+                    val above = (0 until tree.rowCount - 1).sumOf { tree.getRowBounds(it).height } + tree.getRowBounds(0).y
+                    if (last != above) wrong += "$case: the last row is at $last, the rows above it end at $above"
+                    val visible = tree.visibleRect.width
+                    for (row in 0 until tree.rowCount) {
+                        val lines = lines(row)
+                        if (lines.size > 1) wrapped++
+                        lines.filter { it.x + it.needs > visible }.mapTo(wrong) { "$case: row $row is cut off at $visible px: $it" }
+                    }
+                }
+            }
+        }
+        assertTrue("$wrapped rows wrap", wrapped > 500) // else this shows nothing
+        assertTrue("${wrong.size} wrong, such as\n${wrong.take(5).joinToString("\n") { it.take(300) }}", wrong.isEmpty())
+    }
+
     /** With room to spare every row is one line. */
     fun testWideEveryRowIsOneLineAndAfterNarrowingAgainToo() {
         show(WIDE)
@@ -236,6 +270,8 @@ class OverviewSectionsTest : BasePlatformTestCase() {
     fun testEveryLineIsPainted() {
         show(NARROW)
         val picture = BufferedImage(tree.width, tree.height, BufferedImage.TYPE_INT_RGB)
+        // On a Mac the tree isn't opaque: the viewport behind it paints the background, and black text on a black picture isn't seen
+        picture.graphics.let { it.color = tree.background; it.fillRect(0, 0, picture.width, picture.height) }
         tree.printAll(picture.graphics)
         for (row in 0 until tree.rowCount) for (line in lines(row)) {
             val colours = (line.x until min(line.x + line.needs, picture.width)).flatMap { x -> (line.y until line.y + line.height).map { y -> picture.getRGB(x, y) } }
