@@ -15,6 +15,8 @@ import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Pair
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.FileStatus
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -23,7 +25,9 @@ import com.intellij.psi.PsiManager
 import com.intellij.ui.JBColor
 import com.intellij.ui.SimpleTextAttributes
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.FileReview
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiff
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiffService
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FromHerePlace
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.FileChangeStatus
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.MethodNode
@@ -33,6 +37,8 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberLocator
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.readPsi
 import io.github.ravivarmachaluvadi.reviewbuddy.sql.MapperXml
+import java.awt.Color
+import java.nio.file.Path
 import javax.swing.Icon
 
 /**
@@ -69,8 +75,15 @@ class CodeNavigator(
      *
      * The file and the place in it are found in the background first: finding a member by its signature reads the file's
      * code, which for a file IntelliJ hasn't loaded yet is a slow operation on the UI thread (SEVERE in the sandbox).
+     *
+     * While one commit is shown (phase 7b) and the file is different today, its diff in that commit opens instead: the
+     * editor has only today's file, where the commit's lines are others.
      */
-    fun open(ready: ReviewSnapshot.Ready, review: FileReview, member: ChangedMember?, requestFocus: Boolean = true, lineOffset: Int = 0) {
+    fun open(ready: ReviewSnapshot.Ready, review: FileReview, member: ChangedMember?, requestFocus: Boolean = true, lineOffset: Int = 0) =
+        open(ready, review, member, requestFocus, lineOffset, line = null)
+
+    /** [line]: where to open a file without a [member], 0-based. */
+    private fun open(ready: ReviewSnapshot.Ready, review: FileReview, member: ChangedMember?, requestFocus: Boolean, lineOffset: Int, line: Int?) {
         if (member?.kind == ChangeKind.DELETED) return showDiff(ready, review, member) // nothing to open on the branch side: show what it was
         openings++
         val ticket = latest.next()
@@ -79,13 +92,13 @@ class CodeNavigator(
             private var offset: Int? = null
 
             override fun run(indicator: ProgressIndicator) {
-                file = localFile(ready, review)
-                offset = file?.let { placeIn(it, member, lineOffset) }
+                file = localFile(ready, review)?.takeIf { isAsCompared(ready, review, it) }
+                offset = file?.let { if (line != null) readPsi { lineStart(it, line) } else placeIn(it, member, lineOffset) }
             }
 
             override fun onSuccess() {
                 if (!latest.isLatest(ticket)) return // a later open or diff was asked for meanwhile; it alone moves the editor
-                val file = file?.takeIf { it.isValid } ?: return showDiff(ready, review, member) // not on disk: show what it was
+                val file = file?.takeIf { it.isValid } ?: return diffRequest(ready, review, member, line ?: member?.line?.plus(lineOffset)) { project.service<ReviewDiffTab>().show(it, focus = requestFocus) } // not on disk, or not that one: show what it was
                 navigate(offset?.let { OpenFileDescriptor(project, file, it) } ?: OpenFileDescriptor(project, file), requestFocus)
             }
 
@@ -142,6 +155,20 @@ class CodeNavigator(
         navigate(lineDescriptor(file, line, column), requestFocus)
     }
 
+    /** The same for a line of the comparison: in one commit it is the commit's line, so the file may have to open as its diff. */
+    fun openLine(ready: ReviewSnapshot.Ready, path: Path, line: Int) {
+        val review = ready.map.files.firstOrNull { ready.root.resolve(it.file.path) == path }
+        if (review != null && ready.map.diff.scope is CompareScope.Commit) open(ready, review, member = null, requestFocus = true, lineOffset = 0, line = line)
+        else openLine(FileUtil.toSystemIndependentName(path.toString()), line)
+    }
+
+    /** False while one commit is shown and [file] (unsaved edits included) isn't as it was in it. Runs git, so not on the UI thread. */
+    private fun isAsCompared(ready: ReviewSnapshot.Ready, review: FileReview, file: VirtualFile): Boolean {
+        if (ready.map.diff.scope !is CompareScope.Commit || review.file.binary) return true
+        val then = project.service<BranchDiffService>().fileText(ready.root, ready.map.diff.head, review.file.path) ?: return false
+        return readPsi { FileDocumentManager.getInstance().getDocument(file)?.text } == StringUtil.convertLineSeparators(then)
+    }
+
     /**
      * Where to open [file] at the 0-based [line] (kept inside the file): at [column], or by default on its first character
      * that isn't a space. Made from an offset worked out here: a descriptor made from a line and column reads the file's
@@ -176,8 +203,11 @@ class CodeNavigator(
      *
      * It counts as the latest request from any tab: an open still waiting won't bring the editor back over it, and
      * [show] isn't called when something newer was asked for meanwhile.
+     *
+     * For one commit (phase 7b) both sides are git's, never the local file: that has later changes in it too. [line]: the
+     * branch side's 0-based line to scroll to instead of the member's.
      */
-    fun diffRequest(ready: ReviewSnapshot.Ready, review: FileReview, member: ChangedMember?, show: (SimpleDiffRequest) -> Unit) {
+    fun diffRequest(ready: ReviewSnapshot.Ready, review: FileReview, member: ChangedMember?, line: Int? = null, show: (SimpleDiffRequest) -> Unit) {
         val diff = ready.map.diff
         val file = review.file
         val ticket = latest.next()
@@ -192,8 +222,8 @@ class CodeNavigator(
                 val git = project.service<BranchDiffService>()
                 if (file.status != FileChangeStatus.ADDED) baseText = git.fileText(ready.root, diff.mergeBase, file.basePath).orEmpty()
                 if (file.status != FileChangeStatus.DELETED) branchText = git.fileText(ready.root, diff.head, file.path).orEmpty()
-                local = localFile(ready, review)
-                scroll = member?.let { scrollTarget(local, it) }
+                local = if (diff.scope is CompareScope.Commit) null else localFile(ready, review)
+                scroll = if (line != null) Pair.create(Side.RIGHT, line) else member?.let { scrollTarget(local, it) }
             }
 
             override fun onSuccess() {
@@ -203,13 +233,14 @@ class CodeNavigator(
                 val local = local?.takeIf { it.isValid } // deleted from disk since the background part: show the branch's text
                 val left = factory.create(project, baseText, fileType)
                 val right = if (local != null) factory.create(project, local) else factory.create(project, branchText, fileType)
+                val sides = DiffSides.of(diff, onDisk = local != null)
                 val request = SimpleDiffRequest(
                     // IntelliJ titles the diff tab with this, so it is the file's name: a path is cut off at the tab's width
-                    ReviewDiffTab.name(file.path, diff.base, diff.branch),
+                    ReviewDiffTab.name(file.path, sides.before, sides.after),
                     left,
                     right,
-                    "${diff.base} at the branch point (${diff.mergeBase.take(7)})",
-                    if (local != null) "${diff.branch} (your local file)" else diff.branch,
+                    sides.beforeTitle,
+                    sides.afterTitle,
                 )
                 scroll?.let { request.putUserData(DiffUserDataKeys.SCROLL_TO_LINE, it) }
                 show(request)
@@ -261,6 +292,27 @@ class CodeNavigator(
     }
 }
 
+/** What a diff's two sides are called, short in the tab's name ([before], [after]) and whole above each side. */
+internal data class DiffSides(val before: String, val after: String, val beforeTitle: String, val afterTitle: String) {
+    companion object {
+        /** [onDisk]: the right side is the file on disk. */
+        fun of(diff: BranchDiff, onDisk: Boolean): DiffSides {
+            val before = diff.mergeBase.take(7)
+            return when (diff.scope) {
+                CompareScope.Branch ->
+                    DiffSides(diff.base, diff.branch, "${diff.base} at the branch point ($before)", if (onDisk) "${diff.branch} (your local file)" else diff.branch)
+                CompareScope.Uncommitted ->
+                    DiffSides("last commit", "your files", "the last commit ($before)", if (onDisk) "your file, not committed yet" else "deleted, not committed yet")
+                is CompareScope.Commit -> {
+                    val commit = diff.head.take(7)
+                    if (diff.commit?.parents == 0) DiffSides("nothing", commit, "before the first commit", "commit $commit")
+                    else DiffSides(before, commit, "before the commit ($before)", "commit $commit")
+                }
+            }
+        }
+    }
+}
+
 /** How a change kind is drawn in both tabs: git's colours for added, modified and deleted. */
 internal object ChangeStyle {
 
@@ -281,6 +333,13 @@ internal object ChangeStyle {
         MemberType.FIELD -> AllIcons.Nodes.Field
         MemberType.STATEMENT -> AllIcons.Nodes.DataTables
         MemberType.METHOD, MemberType.CONSTRUCTOR -> AllIcons.Nodes.Method
+    }
+
+    /** A file name's colour: git's colour for its status, grey when only reformatted. */
+    fun statusColor(review: FileReview): Color? = if (review.mechanical) JBColor.GRAY else when (review.file.status) {
+        FileChangeStatus.ADDED -> FileStatus.ADDED.color
+        FileChangeStatus.DELETED -> FileStatus.DELETED.color
+        FileChangeStatus.RENAMED, FileChangeStatus.MODIFIED -> FileStatus.MODIFIED.color
     }
 
     fun attributes(kind: ChangeKind): SimpleTextAttributes = when (kind) {

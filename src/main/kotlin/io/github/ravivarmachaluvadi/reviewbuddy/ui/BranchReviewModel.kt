@@ -16,21 +16,32 @@ import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.roots.ModuleRootEvent
 import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.roots.ProjectRootManager
+import com.intellij.openapi.roots.ProjectFileIndex
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.vcs.changes.ChangeListManager
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.util.concurrency.AppExecutorUtil
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryChangeListener
 import git4idea.repo.GitRepositoryManager
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiffService
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.FreshFiles
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.GitHead
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.Flow
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowCode
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowMap
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.CallerCount
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.Hint
 import io.github.ravivarmachaluvadi.reviewbuddy.review.ReviewTicks
 import io.github.ravivarmachaluvadi.reviewbuddy.settings.CompareSettings
+import io.github.ravivarmachaluvadi.reviewbuddy.testing.TestMap
 import io.github.ravivarmachaluvadi.reviewbuddy.tour.TourFileAtHead
 import java.nio.file.Path
 import org.jetbrains.annotations.TestOnly
@@ -51,6 +62,9 @@ sealed interface ReviewSnapshot {
      * why there are none when finding them failed. [hints] is null while the risk hints are being found, or when finding
      * them failed ([hintError] then says why). [callers] counts the callers of each changed main-code method, by member key,
      * for the gutter markers: null until they are counted (after the flows), or when counting failed ([callerError]).
+     * [tests] says which tests reach the changed methods, and what to try (phase 7a): null until they are found (last), or
+     * when finding them failed ([testsError]).
+     * [editedSince]: only while what isn't committed is shown (phase 7b): files were edited after they were compared.
      * [importing]: Gradle or Maven is importing the project, so flows may be missing (phase 6a).
      */
     data class Ready(
@@ -64,6 +78,9 @@ sealed interface ReviewSnapshot {
         val callers: Map<String, CallerCount?>? = null,
         val callerError: String? = null,
         val importing: Boolean = false,
+        val tests: TestMap? = null,
+        val testsError: String? = null,
+        val editedSince: Boolean = false,
     ) : ReviewSnapshot
 }
 
@@ -136,8 +153,9 @@ internal data class HeadKey(val root: Path?, val head: GitHead.State?) {
  * skipped (unless forced), so the three requests IntelliJ and the tool window make at start give one comparison. A newer
  * comparison cancels the older one, even one whose task hasn't begun yet.
  *
- * Before comparing after HEAD moved, or on Refresh, it makes IntelliJ read the changed files again ([readAgain], phase
- * 4g-4): IntelliJ may not have heard of a change made outside the IDE, and its index would still describe the old files.
+ * Before the first comparison, after HEAD moved, or on Refresh, it makes IntelliJ read the changed files again
+ * ([readAgain], phase 4g-4): IntelliJ may not have heard of a change made outside the IDE, and its index would still
+ * describe the old files.
  */
 @Service(Service.Level.PROJECT)
 class BranchReviewModel(private val project: Project) : Disposable {
@@ -181,6 +199,15 @@ class BranchReviewModel(private val project: Project) : Disposable {
             viewListeners.forEach { it() }
         }
 
+    /** "Show conditions" on the flowcharts' arrows (phase 7d), shared by the Diagram and Flow from here tabs, remembered per project. */
+    var showConditions: Boolean
+        get() = PropertiesComponent.getInstance(project).getBoolean(SHOW_CONDITIONS, true)
+        set(value) {
+            if (value == showConditions) return
+            PropertiesComponent.getInstance(project).setValue(SHOW_CONDITIONS, value, true)
+            viewListeners.forEach { it() }
+        }
+
     private val listeners = CopyOnWriteArrayList<(ReviewSnapshot) -> Unit>()
     private val viewListeners = CopyOnWriteArrayList<() -> Unit>()
 
@@ -207,6 +234,17 @@ class BranchReviewModel(private val project: Project) : Disposable {
      */
     @Volatile
     private var freshAt: HeadKey? = null
+
+    /** UI thread: the branch a single commit was picked on. Another one checked out is shown whole, not by that commit. */
+    private var commitPickedOn: String? = null
+
+    /** Counts the files edited, new or deleted on disk while what isn't committed is shown ([fileEdited]). */
+    @Volatile
+    private var edits = 0
+
+    /** [edits] when the latest comparison read the files; -1 while what is compared isn't the files on disk. */
+    @Volatile
+    private var editsRead = -1
 
     /** What [readAgain] read, for tests: "3 files: a, b, c" or "the whole repository". */
     private val rereads = CopyOnWriteArrayList<String>()
@@ -252,6 +290,11 @@ class BranchReviewModel(private val project: Project) : Disposable {
         connection.subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
             override fun rootsChanged(event: ModuleRootEvent) = this@BranchReviewModel.rootsChanged()
         })
+        connection.subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
+            override fun after(events: List<VFileEvent>) {
+                if (editsRead >= 0 && events.any(::isEdit)) fileEdited()
+            }
+        })
         imports.addListener(this) { if (imports.running) laterNoteImport() else checkWhenQuiet() }
     }
 
@@ -267,7 +310,7 @@ class BranchReviewModel(private val project: Project) : Disposable {
         Disposer.register(parent) { listeners -= listener }
     }
 
-    /** Calls [listener] on the UI thread when [selectedFlow] or [showSimpleCalls] changes, until [parent] is disposed. */
+    /** Calls [listener] on the UI thread when [selectedFlow], [showSimpleCalls] or [showConditions] changes, until [parent] is disposed. */
     fun addViewListener(parent: Disposable, listener: () -> Unit) {
         viewListeners += listener
         Disposer.register(parent) { viewListeners -= listener }
@@ -293,10 +336,18 @@ class BranchReviewModel(private val project: Project) : Disposable {
 
     /**
      * "Compare with" for the repository at [root]: a branch name such as `origin/master`, or null for Automatic. Saved for
-     * that repository, then compared again (HEAD didn't move, so this request is never skipped).
+     * that repository, then compared again (HEAD didn't move, so this request is never skipped): the whole branch.
      */
     fun compareWith(root: Path, name: String?) {
+        settings.setScope(root, CompareScope.Branch)
         settings.setCompareWith(root, name)
+        request(CompareReason.COMPARE_WITH_CHANGED)
+    }
+
+    /** Shows only what isn't committed, or one commit, of the repository at [root], or the whole branch again (phase 7b). */
+    fun show(root: Path, scope: CompareScope) {
+        settings.setScope(root, scope)
+        commitPickedOn = comparedKey?.head?.branch
         request(CompareReason.COMPARE_WITH_CHANGED)
     }
 
@@ -355,6 +406,27 @@ class BranchReviewModel(private val project: Project) : Disposable {
         if (!frozen && !compareNext && shown is ReviewSnapshot.Ready && shown.importing != importing) publish(generation, shown.copy(importing = importing))
     }, project.disposed)
 
+    /** A file of the repository compared, but not git's own, IntelliJ's settings, or what a build writes. */
+    private fun isEdit(event: VFileEvent): Boolean {
+        val root = comparedKey?.root ?: return false
+        if (event is VFilePropertyChangeEvent && event.propertyName != VirtualFile.PROP_NAME) return false
+        val path = FlowCode.inRepository(root, event.path) ?: return false
+        if (path.startsWith(".git/") || path.startsWith(".idea/")) return false
+        val file = event.file?.takeIf { it.isValid } ?: return true
+        return !file.isDirectory && !ProjectFileIndex.getInstance(project).isExcluded(file) && !ChangeListManager.getInstance(project).isIgnoredFile(file)
+    }
+
+    /** Says on the tabs that the comparison is behind the files, instead of comparing again at every save. */
+    private fun fileEdited() {
+        edits++
+        ApplicationManager.getApplication().invokeLater({
+            val shown = snapshot
+            if (!frozen && shown is ReviewSnapshot.Ready && !shown.editedSince && editedSince()) publish(generation, shown.copy(editedSince = true))
+        }, project.disposed)
+    }
+
+    private fun editedSince(): Boolean = editsRead >= 0 && edits != editsRead
+
     /**
      * Reads the repository and HEAD off the UI thread, then decides on the UI thread. Requests from IntelliJ's events and
      * the HEAD check count only once something asked for the first comparison.
@@ -403,6 +475,11 @@ class BranchReviewModel(private val project: Project) : Disposable {
         }
         LOG.info("Review Buddy: comparing ${key.describe()} (${reason.text})")
         startHeadCheck()
+        if (settings.scope(root) is CompareScope.Commit && key.head?.branch != commitPickedOn) settings.setScope(root, CompareScope.Branch)
+        val uncommitted = settings.scope(root) == CompareScope.Uncommitted
+        editsRead = -1
+        // What is typed but not saved isn't committed either, and git and the comparison read the files on disk
+        if (uncommitted) FileDocumentManager.getInstance().saveAllDocuments()
         publish(myGeneration, ReviewSnapshot.Comparing)
 
         val run = Run()
@@ -413,8 +490,9 @@ class BranchReviewModel(private val project: Project) : Disposable {
                 // A newer request came before this task began
                 if (run.cancelled) return
                 indicator.text = "Review Buddy: reading the changed files again"
-                readAgain(reason, key)
+                readAgain(reason, key, uncommitted)
                 if (run.cancelled) return
+                if (uncommitted) editsRead = edits
                 comparisonStamp = rootsStamp()
                 stepsRunner(root, indicator) { next ->
                     // A newer comparison replaced this one: stop at this step instead of finishing work nobody sees
@@ -424,6 +502,7 @@ class BranchReviewModel(private val project: Project) : Disposable {
             }
 
             override fun onThrowable(error: Throwable) {
+                LOG.warn("Review Buddy: comparing the branch failed", error)
                 publish(myGeneration, ReviewSnapshot.Message("Review Buddy couldn't read the branch", error.message.orEmpty()))
             }
         }.queue()
@@ -436,10 +515,13 @@ class BranchReviewModel(private val project: Project) : Disposable {
      * check started read IntelliJ's old copies ("PSI and index do not match", 0 flows) until Ctrl+Alt+Y.
      * - HEAD moved since then: the files git says differ between the two commits (a checkout rewrites exactly those);
      * - Refresh: the whole repository, as Ctrl+Alt+Y does;
-     * - the first comparison of a repository: nothing, IntelliJ checks the files itself when it opens the project.
+     * - what isn't committed is compared (phase 7b): the whole repository too, git can't say which files a program wrote;
+     * - the first comparison of a repository: the whole repository too. IntelliJ checks the files itself when it opens a
+     *   project, but not in folders it hasn't loaded yet ([FreshFiles.repository]): in 7p's test IDE it twice missed a branch
+     *   switched while it was closed, and every changed method was "not found in the project" until Refresh.
      * [freshAt] moves only once IntelliJ has read them, so a comparison cut short before that leaves them for the next.
      */
-    private fun readAgain(reason: CompareReason, key: HeadKey) {
+    private fun readAgain(reason: CompareReason, key: HeadKey, uncommitted: Boolean) {
         val root = key.root ?: return
         val from = freshAt
         val fromCommit = from?.head?.commit
@@ -447,8 +529,8 @@ class BranchReviewModel(private val project: Project) : Disposable {
         val started = System.nanoTime()
         val what = try {
             when {
-                reason == CompareReason.REFRESH -> readAll(root)
-                from == null || from.root != root || fromCommit == null || toCommit == null || fromCommit == toCommit -> null
+                reason == CompareReason.REFRESH || uncommitted || from == null || from.root != root -> readAll(root)
+                fromCommit == null || toCommit == null || fromCommit == toCommit -> null
                 else -> {
                     val paths = project.service<BranchDiffService>().filesChangedBetween(root, fromCommit, toCommit)
                     if (paths == null) {
@@ -467,7 +549,7 @@ class BranchReviewModel(private val project: Project) : Disposable {
             return
         }
         if (what != null) {
-            rereads += what
+            if (ApplicationManager.getApplication().isUnitTestMode) rereads += what
             val millis = (System.nanoTime() - started) / 1_000_000
             val read = if (what.startsWith("the whole")) what else "${what.substringBefore(':')} changed between ${fromCommit?.take(7)} and ${toCommit?.take(7)}"
             LOG.info("Review Buddy: read $read again in $millis ms (${reason.text})")
@@ -476,7 +558,7 @@ class BranchReviewModel(private val project: Project) : Disposable {
     }
 
     private fun readAll(root: Path): String {
-        FreshFiles.repository(root)
+        FreshFiles.repository(project, root)
         return "the whole repository"
     }
 
@@ -517,7 +599,7 @@ class BranchReviewModel(private val project: Project) : Disposable {
 
     private fun later(forGeneration: Int, next: ReviewSnapshot) {
         ApplicationManager.getApplication().invokeLater({
-            publish(forGeneration, if (next is ReviewSnapshot.Ready) next.copy(importing = importing) else next)
+            publish(forGeneration, if (next is ReviewSnapshot.Ready) next.copy(importing = importing, editedSince = editedSince()) else next)
         }, project.disposed)
     }
 
@@ -531,7 +613,7 @@ class BranchReviewModel(private val project: Project) : Disposable {
                 val flows = next.flows
                 if (flows != null && flows !== trackedFlows) {
                     trackedFlows = flows
-                    ticks.track(next.map.diff.branch, ReviewTicks.items(next.root, next.map, flows))
+                    ticks.track(next.map.diff.tickName, ReviewTicks.items(next.root, next.map, flows))
                 }
             }
             is ReviewSnapshot.Message -> {
@@ -595,6 +677,8 @@ class BranchReviewModel(private val project: Project) : Disposable {
 
         /** Kept from phase 3a-1, when only the Flows tab had the toggle, so the saved choice carries over. */
         const val SHOW_SIMPLE_CALLS = "reviewbuddy.flows.showSimpleCalls"
+
+        const val SHOW_CONDITIONS = "reviewbuddy.diagram.showConditions"
 
         /** How often Review Buddy reads HEAD from `.git` itself. */
         const val HEAD_CHECK_MILLIS = 2_000L

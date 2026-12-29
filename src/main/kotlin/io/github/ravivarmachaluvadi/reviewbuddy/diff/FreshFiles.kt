@@ -1,8 +1,25 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.diff
 
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.diagnostic.thisLogger
+import com.intellij.openapi.fileTypes.FileType
+import com.intellij.openapi.fileTypes.FileTypeRegistry
+import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ProjectFileIndex
+import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileVisitor
+import com.intellij.openapi.vfs.newvfs.NewVirtualFile
+import com.intellij.psi.PsiManager
+import com.intellij.psi.search.FileTypeIndex
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.util.indexing.FileBasedIndex
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.readPsi
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.readPsiInSmartMode
 import java.nio.file.Path
 
 /**
@@ -20,7 +37,7 @@ import java.nio.file.Path
  * reported nothing. Headless tests have no watcher, so there every refresh re-checks everything it is given, and a test
  * can't tell a refresh without the marking from this one; `runIde` is the proof.
  *
- * Both functions return once IntelliJ has read the files. Not on the UI thread, and not inside a read action (the
+ * All functions return once IntelliJ has read the files. Not on the UI thread, and not inside a read action (the
  * refresh needs a write action on the UI thread).
  */
 internal object FreshFiles {
@@ -64,10 +81,62 @@ internal object FreshFiles {
         if (deepFolders.isNotEmpty()) VfsUtil.markDirtyAndRefresh(false, true, true, *deepFolders.toTypedArray())
     }
 
-    /** Every file under [root], as Ctrl+Alt+Y does for the whole project. */
-    fun repository(root: Path) {
-        val dir = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(root) ?: return
-        VfsUtil.markDirtyAndRefresh(false, true, true, dir)
+    /**
+     * Every file under [root] and in [project], as Ctrl+Alt+Y does. A refresh and the marking before it pass over the folders
+     * that aren't in memory, and right after IntelliJ started that is most of them: its own check at opening missed a branch
+     * switched while it was closed (phase 7p). So the folders it has on its list are loaded first.
+     */
+    fun repository(project: Project, root: Path) {
+        val folders = folders(project, root)
+        folders.forEach { forEachKnown(it) { } }
+        VfsUtil.markDirtyAndRefresh(false, true, true, *folders.toTypedArray())
+    }
+
+    /** The repository, and the project's folders that lie outside it (another repository, whose code may call this one's). */
+    private fun folders(project: Project, root: Path): List<VirtualFile> {
+        val repository = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(root)
+        val content = readPsi { ProjectRootManager.getInstance(project).contentRoots }
+        return listOfNotNull(repository) + content.filter { it.isInLocalFileSystem && (repository == null || !VfsUtilCore.isAncestor(repository, it, false)) }
+    }
+
+    /**
+     * Has IntelliJ index the files of the project's sources that it knows but never indexed, and returns them: no search
+     * finds such a file, so its calls would be missing without a word. While a project opens, IntelliJ looks up the files of
+     * its editor history by name. One that is new since the last time gets onto its list that way without an event, only
+     * events make it index a file, and no refresh sends one later (phase 7p, twice in the test IDE). Waits for indexing.
+     */
+    fun indexMissing(project: Project, root: Path): List<VirtualFile> {
+        val folders = folders(project, root)
+        val missing = readPsiInSmartMode(project) {
+            val sources = ProjectFileIndex.getInstance(project)
+            val byType = HashMap<FileType, MutableList<VirtualFile>>()
+            val types = FileTypeRegistry.getInstance()
+            for (folder in folders) forEachKnown(folder) { if (!it.isDirectory) byType.getOrPut(types.getFileTypeByFileName(it.nameSequence), ::ArrayList) += it }
+            byType.filterKeys { !it.isBinary }.flatMap { (type, files) ->
+                val indexed = FileTypeIndex.getFiles(type, GlobalSearchScope.projectScope(project)).toHashSet()
+                files.filter { it !in indexed && sources.isInSourceContent(it) && it.fileType == type }
+            }.distinct()
+        }
+        if (missing.isEmpty()) return missing
+        thisLogger().info("Review Buddy: ${missing.size} files were not in IntelliJ's index and are now, e.g. ${missing.first().name}")
+        missing.forEach(FileBasedIndex.getInstance()::requestReindex)
+        // IntelliJ keeps "there is no such class" and forgets it only when the UI thread has time: the next step searches now
+        ApplicationManager.getApplication().invokeAndWait { if (!project.isDisposed) PsiManager.getInstance(project).dropPsiCaches() }
+        return missing
+    }
+
+    /** Every file and folder IntelliJ has on its list below [dir], also of the folders it hasn't loaded since it started. */
+    private fun forEachKnown(dir: VirtualFile, seen: (VirtualFile) -> Unit) {
+        VfsUtilCore.visitChildrenRecursively(dir, object : VirtualFileVisitor<Unit>() {
+            override fun visitFile(file: VirtualFile): Boolean {
+                ProgressManager.checkCanceled()
+                seen(file)
+                return true
+            }
+
+            override fun getChildrenIterable(file: VirtualFile): Iterable<VirtualFile> =
+                readPsi { if (file is NewVirtualFile && file.isValid && file.isDirectory) file.iterInDbChildren() else emptyList() }
+        })
     }
 
     /**

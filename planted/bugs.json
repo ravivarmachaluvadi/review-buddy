@@ -1,0 +1,29 @@
+[
+{
+"name": "50 opening: nothing is read again",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/BranchReviewModel.kt",
+"old": " || uncommitted || from == null || from.root != root -> readAll(root)\n                fromCommit == null ||",
+"new": " || uncommitted -> readAll(root)\n                from == null || from.root != root || fromCommit == null ||",
+"test": [
+"BranchReviewModelTest"
+]
+},
+{
+"name": "50 opening: nothing for another repository",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/BranchReviewModel.kt",
+"old": " || uncommitted || from == null || from.root != root -> readAll(root)\n                fromCommit == null ||",
+"new": " || uncommitted || from == null -> readAll(root)\n                from.root != root || fromCommit == null ||",
+"test": [
+"BranchReviewModelTest"
+]
+},
+{
+"name": "50 opening: everything after every checkout, too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/BranchReviewModel.kt",
+"old": " || uncommitted || from == null || from.root != root -> readAll(root)\n                fromCommit == null ||",
+"new": " || uncommitted || from == null || from.root != root || fromCommit != toCommit -> readAll(root)\n                fromCommit == null ||",
+"test": [
+"BranchReviewModelTest"
+]
+}
+]

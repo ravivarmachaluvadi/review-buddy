@@ -53,6 +53,14 @@ class TransactionalRuleTest : HintTestCase() {
         )
     }
 
+    /** Phase 7p: a new method of the same name, for another class named Order, doesn't make the old call a new one. */
+    fun testAnOldSelfCallStaysOldBesideANewMethodThatIsCalledAlike() {
+        val before = base.edit("import org", "import shop.model.Order;\n        import org").edit("                audit(order);\n", "                save(order);\n")
+        val branch = before.edit("                save(order);\n", "                save(order);\n                audit(order);\n")
+            .edit("            void audit(", "            @Transactional\n            public void save(stock.Order order) {\n            }\n            void audit(")
+        assertEquals(emptyList<String>(), run(branch, before))
+    }
+
     fun testSelfCallThroughThisCounts() {
         val branch = base.edit("                audit(order);\n", "                this.save(order);\n")
         assertEquals(
@@ -69,6 +77,25 @@ class TransactionalRuleTest : HintTestCase() {
         val branch = base.edit("                audit(order);\n", "                audit(order);\n                save(order);\n")
         assertEquals(
             listOf("OrderService.place(Order) calls save(Order) on its own class: Spring's proxy is skipped, so its @Transactional doesn't apply"),
+            run(branch, base),
+        )
+    }
+
+    /** Phase 7p: the rule reads the text alone, so of two methods that take as many values it can't tell which one is called. */
+    fun testSelfCallThatMayMeanAnotherMethodOfThatName() {
+        val base = this.base.edit("            void audit(Order order) {", "            public void save(Item item) {\n            }\n            void save(Order order, int times) {\n            }\n            void audit(Order order) {")
+        val branch = base.edit("                audit(order);\n", "                save(order.item());\n")
+        assertEquals(
+            listOf("OrderService.place(Order) may call save(Order) on its own class: Spring's proxy is skipped, so its @Transactional doesn't apply"),
+            run(branch, base),
+        )
+    }
+
+    fun testSelfCallWithAnyNumberOfValues() {
+        val base = this.base.edit("public void save(Order order) {", "public void save(Order... orders) {")
+        val branch = base.edit("                audit(order);\n", "                save(order, order, order);\n")
+        assertEquals(
+            listOf("OrderService.place(Order) calls save(Order[]) on its own class: Spring's proxy is skipped, so its @Transactional doesn't apply"),
             run(branch, base),
         )
     }

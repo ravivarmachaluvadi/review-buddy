@@ -53,6 +53,13 @@ class MemberEditsTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("this.name = $1.trim();"), ctorShape.added)
     }
 
+    /** A JSON text or a certificate written as one string, and quotes and backslashes inside strings (phase 7m). */
+    fun testAStringOfManyThousandCharactersIsOneLiteral() {
+        val long = "ab\\\"c".repeat(8_000)
+        val branch = BASE.edit("String label = \"page \" + page;", "String label = \"$long\" + page + \"\\\\\" + '\\'' + page;")
+        assertEquals(listOf("String $1 = ? + $2 + ? + ? + $2;"), edits(branch).getValue(LIST).shape.added)
+    }
+
     /** Added, deleted, signature-changed and whitespace-only methods, fields and classes have no edit to compare. */
     fun testOnlyModifiedMethodsAndConstructorsHaveAnEdit() {
         val branch = BASE

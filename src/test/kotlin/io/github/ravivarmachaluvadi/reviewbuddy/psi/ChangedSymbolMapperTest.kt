@@ -1,5 +1,9 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.psi
 
+import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiElement
+import com.intellij.psi.augment.PsiAugmentProvider
+import com.intellij.psi.impl.light.LightPsiClassBuilder
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 
 /**
@@ -20,6 +24,80 @@ class ChangedSymbolMapperTest : LightJavaCodeInsightFixtureTestCase() {
     private fun String.edit(old: String, new: String): String {
         assertTrue("fixture text must contain: $old", contains(old))
         return replace(old, new)
+    }
+
+    /** Phase 7m, gravitee-api-management #25185: Lombok's plugin adds the class `@Builder` makes to IntelliJ's view of the file; nobody wrote it. */
+    fun testAClassAnotherPluginMakesUpIsNotAChange() {
+        val lombok = object : PsiAugmentProvider() {
+            override fun <T : PsiElement> getAugments(element: PsiElement, type: Class<T>, nameHint: String?): List<T> {
+                if (type != PsiClass::class.java || element !is PsiClass || element.name != "OrderService") return emptyList()
+                return listOf(type.cast(object : LightPsiClassBuilder(element, "OrderServiceBuilder") {
+                    override fun getQualifiedName() = "shop.OrderService.OrderServiceBuilder"
+                }.also { it.containingClass = element }))
+            }
+        }
+        PsiAugmentProvider.EP_NAME.point.registerExtension(lombok, testRootDisposable)
+        val file = ChangedSymbolMapper.parse(project, "OrderService.java", BASE)
+        assertTrue("IntelliJ shows the made-up class", file.classes.single().innerClasses.any { it.name == "OrderServiceBuilder" })
+        assertFalse(map(null, BASE).summary().any { "Builder" in it })
+        assertFalse(map(BASE, null).summary().any { "Builder" in it })
+    }
+
+    /**
+     * Phase 7p, kestra #14505: IntelliJ counts a `//` comment as part of the member below it. When that member goes, or a new one comes in
+     * between, the comment stays where it is and stands above another member, which nobody has changed.
+     */
+    fun testACommentThatStaysIsNoChangeOfTheMemberBelowIt() {
+        fun file(vararg lines: String) = "package shop;\npublic class OrderService {\n${lines.joinToString("\n")}\n}\n"
+        val stores = "    // Stores\n    private Object store;\n"
+        val base = file(stores, "    // Services", "    private Object gone;", "    private Object kept;", "", "    // Reading", "    void read() { }")
+        assertEquals(listOf("OrderService.gone DELETED"), map(base, base.edit("    private Object gone;\n", "")).summary())
+        assertEquals(listOf("OrderService.gone ADDED"), map(base.edit("    private Object gone;\n", ""), base).summary())
+        assertEquals(listOf("OrderService.load() ADDED"), map(base, base.edit("    void read() { }", "    void load() { }\n    void read() { }")).summary())
+        assertEquals("above nothing any more", listOf("OrderService.read() DELETED"), map(base, base.edit("    void read() { }", "")).summary())
+        assertEquals("the member below it is changed too", listOf("OrderService.gone DELETED", "OrderService.kept SIGNATURE_CHANGED"), map(base, base.edit("    private Object gone;\n    private Object kept;", "    private String kept;")).summary())
+        assertEquals("a comment that says something else is a change", listOf("OrderService.read() MODIFIED"), map(base, base.edit("// Reading", "// Reading, slowly")).summary())
+        assertEquals("a new comment is one too", listOf("OrderService.kept MODIFIED"), map(base, base.edit("    private Object kept;", "    // used once\n    private Object kept;")).summary())
+        assertEquals("also with words that stand above another member", listOf("OrderService.kept MODIFIED"), map(base, base.edit("    private Object kept;", "    // Reading\n    private Object kept;")).summary())
+        val twice = base.edit("    // Reading", "    // Reading\n    // Reading").edit("    private Object kept;", "    // Reading\n    private Object kept;")
+        val other = base.edit("    private Object kept;", "    // Reading\n    // Reading\n    private Object kept;")
+        assertEquals("one of two moves to a member that has one", listOf("OrderService.kept MODIFIED", "OrderService.read() MODIFIED"), map(twice, other).summary().sorted())
+        assertEquals("a comment that nothing is above or below", listOf("class OrderService MODIFIED"), map(base, base.edit("    void read() { }", "    void read() { }\n\n    // the end")).summary())
+        val classes = "package shop;\n// Orders\nclass Gone { }\nclass Kept {\n    // Parts\n    int gone;\n    static class Part { }\n}\n"
+        assertEquals("above a class inside the class", listOf("Kept.gone DELETED"), map(classes, classes.edit("    int gone;\n", "")).summary())
+        assertEquals("above a class of the file", listOf("class Gone DELETED"), map(classes, classes.edit("class Gone { }\n", "")).summary())
+    }
+
+    /** Phase 7p: members written in ways that no pull request so far had changed. */
+    fun testUnusualMembers() {
+        val wanted = StringBuilder()
+        val found = StringBuilder()
+        fun check(what: String, expected: String, actual: String) {
+            wanted.appendLine("$what: $expected")
+            found.appendLine("$what: $actual")
+        }
+        fun changed(base: String, from: String, to: String) = map(base, base.edit(from, to)).summary().joinToString(", ")
+        val fields = "package shop;\nclass A {\n    int a = 1, b = 2;\n}\n"
+        check("one of two in a line", "A.b MODIFIED", changed(fields, "b = 2", "b = 3"))
+        check("their type", "A.a SIGNATURE_CHANGED, A.b SIGNATURE_CHANGED", changed(fields, "int a", "long a"))
+        check("one more in the line", "A.d ADDED", changed(fields, "b = 2;", "b = 2, d = 3;"))
+        check("the first one goes", "A.a DELETED", changed(fields, "int a = 1, b", "int b"))
+        val op = "package shop;\nenum Op {\n    // Adds\n    ADD(1) { int go() { return 1; } },\n    SUB(2);\n    Op(int n) { }\n    int go() { return 0; }\n}\n"
+        check("what a constant is made with", "Op.SUB MODIFIED", changed(op, "SUB(2)", "SUB(3)"))
+        check("a constant's own code", "Op.ADD MODIFIED", changed(op, "return 1;", "return 2;"))
+        check("a new constant", "Op.MUL ADDED", changed(op, "SUB(2);", "SUB(2), MUL(3);"))
+        check("the first constant goes, its comment stays", "Op.ADD DELETED", changed(op, "ADD(1) { int go() { return 1; } },\n", ""))
+        val range = "package shop;\nrecord Range(int low, int high) {\n    Range { if (low > high) throw null; }\n    int size() { return high - low; }\n}\n"
+        check("a record's checks", "Range.Range(int, int) MODIFIED", changed(range, "low > high", "low >= high"))
+        check("one more value", "Range.Range(int, int, int) SIGNATURE_CHANGED, class Range MODIFIED", changed(range, "int high)", "int high, int step)"))
+        val note = "package shop;\n@interface Note {\n    int value() default 1;\n    String text();\n}\n"
+        check("an annotation's default", "Note.value() MODIFIED", changed(note, "default 1", "default 2"))
+        val start = "package shop;\nclass A {\n    static { go(1); }\n    { go(2); }\n    static void go(int n) { }\n}\n"
+        check("code that belongs to no method", "class A MODIFIED", changed(start, "go(1)", "go(3)"))
+        check("a file without a class", "OrderService.greet(String) MODIFIED", changed("void main() { greet(\"a\"); }\n\nvoid greet(String name) { }\n", "name) { }", "name) { main(); }"))
+        val sealed = "package shop;\nsealed interface Shape permits Circle, Square { }\nrecord Circle() implements Shape { }\nrecord Square() implements Shape { }\n"
+        check("what may extend it", "class Shape MODIFIED", changed(sealed, "permits Circle, Square", "permits Circle"))
+        assertEquals(wanted.toString(), found.toString())
     }
 
     fun testUnchangedFileReportsNothing() {
@@ -181,6 +259,14 @@ class ChangedSymbolMapperTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("Money.plus(Money) MODIFIED"), map(base, branch).summary())
     }
 
+    /** Phase 7j: a record's short constructor writes no parameters, but it takes the record's values. */
+    fun testARecordsShortConstructorIsNamedByItsValues() {
+        val base = "package shop;\n\npublic record Range(long from, java.util.List<String> names) {\n    public Range {\n        if (from < 0) throw new IllegalArgumentException();\n    }\n}\n"
+        val member = map(base, base.edit("from < 0", "from < 1")).members.single()
+        assertEquals("shop.Range#Range(long,List)", member.key)
+        assertEquals("Range(long, List)", member.signature)
+    }
+
     fun testClassAnnotationChangeIsAClassChangeAndAnnotationsAreReported() {
         val base = BASE.edit("public class OrderService {", "@Service\npublic class OrderService {")
         val branch = BASE.edit("public class OrderService {", "@Service\n@Transactional\npublic class OrderService {")
@@ -193,6 +279,46 @@ class ChangedSymbolMapperTest : LightJavaCodeInsightFixtureTestCase() {
         val branch = BASE.edit("public List<Order> findAll()", "public List<Order> findAll(java.util.Map<String, List<Order>> filter, int... ids)")
         val member = map(BASE, branch).members.single()
         assertEquals("shop.OrderService#findAll(Map,int[])", member.key)
+    }
+
+    /**
+     * Phase 7p, dependency-track #6516: `convert(Component)` stands twice in a class, for two classes of that name in two packages. Each
+     * version may have both or only one of them, and the one that isn't changed must not be taken for the other.
+     */
+    fun testTwoMethodsWhoseTypesOnlyDifferByPackage() {
+        val mine = "    int of(Order o) { return 1; }\n"
+        val theirs = "    int of(stock.Order o) { return 2; }\n"
+        fun file(vararg methods: String, imports: String = "import shop.model.Order;\n") = "package shop;\n${imports}public class OrderService {\n${methods.joinToString("")}}\n"
+        fun lines(mapping: FileMapping) = mapping.members.map { "${it.kind} ${it.baseLine} ${it.line}" }
+        val both = file(mine, theirs)
+        assertEquals("the first of the two", listOf("OrderService.of(shop.model.Order) MODIFIED"), map(both, both.edit("return 1", "return 3")).summary())
+        val second = map(both, both.edit("return 2", "return 3"))
+        assertEquals("the second", listOf("OrderService.of(stock.Order) MODIFIED"), second.summary())
+        assertEquals(listOf("MODIFIED 4 4"), lines(second))
+        assertEquals("they change places", emptyList<String>(), map(both, file(theirs, mine)).summary())
+        val added = map(file(mine), file(theirs, mine))
+        assertEquals("a second one above it", listOf("OrderService.of(stock.Order) ADDED"), added.summary())
+        assertEquals(listOf("ADDED null 3"), lines(added))
+        assertEquals("the first goes", listOf("OrderService.of(shop.model.Order) DELETED"), map(both, file(theirs)).summary())
+        assertEquals("the second goes", listOf("OrderService.of(stock.Order) DELETED"), map(both, file(mine)).summary())
+        assertEquals("one alone is called by the short name", listOf("OrderService.of(Order) MODIFIED"), map(file(theirs), file(theirs.edit("2", "3"))).summary())
+        val all = map(both, both.edit("return 1", "return 3").edit("return 2", "return 4"))
+        assertEquals(2, all.members.map { it.key }.toSet().size)
+        assertEquals("their edits are kept apart", all.members.map { it.key }.toSet(), all.edits.keys)
+
+        // Written without a package and without an import, a deleted one still doesn't take the name of the one that stays
+        val gone = map(file(mine, theirs, imports = ""), file(theirs.edit("2", "3"), imports = ""))
+        assertEquals(listOf("OrderService.of(Order) DELETED", "OrderService.of(Order) MODIFIED"), gone.summary())
+        assertEquals(2, gone.members.map { it.key }.toSet().size)
+    }
+
+    /** The same with a type parameter, which can stand for two things, and with brackets behind the name. */
+    fun testTwoMethodsWhoseTypesAreWrittenTheSame() {
+        val base = "package shop;\npublic class OrderService {\n    <T extends Number> int check(T t) { return 1; }\n    <T extends CharSequence> int check(T t) { return 2; }\n" +
+            "    int put(byte b) { return 3; }\n    int put(byte b[]) { return 4; }\n}\n"
+        assertEquals(listOf("OrderService.check(T extends CharSequence) MODIFIED"), map(base, base.edit("return 2", "return 5")).summary())
+        assertEquals(listOf("OrderService.put(byte[]) MODIFIED"), map(base, base.edit("return 4", "return 5")).summary())
+        assertEquals(listOf("OrderService.put(byte) DELETED"), map(base, base.edit("    int put(byte b) { return 3; }\n", "")).summary())
     }
 
     private fun lineOf(text: String, marker: String): Int = text.substring(0, text.indexOf(marker)).count { it == '\n' }

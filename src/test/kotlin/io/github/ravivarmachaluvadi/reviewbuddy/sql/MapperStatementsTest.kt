@@ -103,6 +103,17 @@ class MapperStatementsTest {
         assertFalse(resultMapOnly.mechanical)
     }
 
+    /** An odd apostrophe pairs with the next one, however far away; flowable's mapper files have thousands of characters between (phase 7m). */
+    @Test
+    fun aLongTextBetweenTwoQuotesIsRead() {
+        val columns = (1..5_000).joinToString(", ") { "COLUMN_${it}_" }
+        fun mapper(status: String) = "<mapper namespace=\"shop.OrderMapper\">\n<!-- the buyer's orders -->\n" +
+            "<insert id=\"add\">insert into orders ($columns) values ('$status', 'it\\'s')</insert>\n<select id=\"find\">select '$columns' from orders</select>\n</mapper>\n"
+        val changed = MapperStatements.map(mapper("NEW"), mapper("PAID"))!!
+        assertEquals(listOf("Modified insert add"), changed.members.map { "${it.kind.label} ${it.signature}" })
+        assertEquals("a quote inside quotes ends nothing", listOf("'it\\'s'", ",", "'\\\\'", "x", "\"a'b\"", "'"), MapperStatements.tokens("'it\\'s', '\\\\' x \"a'b\" '"))
+    }
+
     @Test
     fun otherXmlIsNotAMapper() {
         assertNull(MapperStatements.map("<configuration/>", "<configuration><root/></configuration>"))

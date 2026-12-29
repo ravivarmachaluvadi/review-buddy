@@ -1,6 +1,7 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.psi
 
 import com.intellij.psi.JavaRecursiveElementWalkingVisitor
+import com.intellij.psi.PsiArrayType
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiExpression
@@ -92,12 +93,13 @@ object MemberCalls {
             }
 
             override fun visitNewExpression(expression: PsiNewExpression) {
-                expression.classReference?.let { out += owners.named(it.referenceName, it.text).call(CallRef.NEW) }
+                // An array makes none of its objects (phase 7p)
+                expression.classReference?.takeUnless { expression.isArrayCreation }?.let { out += owners.named(it.referenceName, it.text).call(CallRef.NEW) }
                 super.visitNewExpression(expression)
             }
 
             override fun visitMethodReferenceExpression(expression: PsiMethodReferenceExpression) {
-                val name = if (expression.isConstructor) CallRef.NEW else expression.referenceName
+                val name = if (!expression.isConstructor) expression.referenceName else CallRef.NEW.takeUnless { expression.qualifierType?.type is PsiArrayType }
                 if (name != null) {
                     val qualifier = expression.qualifierExpression
                     val owner = if (qualifier != null) owners.of(qualifier, expression) else owners.ofType(expression.qualifierType)
