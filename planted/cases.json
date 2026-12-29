@@ -1,0 +1,114 @@
+[
+{
+"name": "hawkbit-2833",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "halo-7822",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "kafka-24501",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "streampark-4475",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "broadleaf-3085",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "flowable-4206",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "dtrack-6516",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "kestra-14505",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "trino-32070",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "metersphere-35724",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "hertzbeat-4668",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "cloudstack-14270",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "syncope-1360",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+},
+{
+"name": "jeecg-6036",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "unread3"
+}
+]
