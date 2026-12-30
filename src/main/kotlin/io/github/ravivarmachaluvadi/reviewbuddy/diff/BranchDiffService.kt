@@ -1,6 +1,8 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.diff
 
 import com.intellij.openapi.components.Service
+import com.intellij.openapi.diagnostic.thisLogger
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -10,7 +12,10 @@ import git4idea.commands.GitCommand
 import git4idea.commands.GitCommandResult
 import git4idea.commands.GitLineHandler
 import org.jetbrains.annotations.TestOnly
+import java.io.IOException
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -57,7 +62,39 @@ data class BranchDiff(
     val shallow: Boolean = false,
     /** The base is a local branch whose remote copy is ahead, and some of those newer commits are in this branch. */
     val remoteAhead: RemoteAhead? = null,
-) : BranchDiffResult
+    /** Which of the branch's changes these are (phase 7b). For anything but the whole branch [base] is only a name to show. */
+    val scope: CompareScope = CompareScope.Branch,
+    /** The commit shown, for [CompareScope.Commit]. */
+    val commit: BranchCommit? = null,
+    /** The commit checked out. Not always [head]: that is the side compared, [WORKING_TREE] for uncommitted work. */
+    val checkedOut: String = head,
+    /** Where the whole branch left its base; null when it has none. */
+    val branchPoint: String? = mergeBase,
+    /** What the list of single commits offers, newest first: the branch's own, merges included, else the latest ones. */
+    val offered: List<BranchCommit> = commits,
+    /**
+     * For one commit: the files that are different on disk now, by their path now, with their path in the commit (null: it
+     * didn't have them). IntelliJ knows only the code on disk, so what it says about these isn't about the commit.
+     */
+    val since: Map<String, String?> = emptyMap(),
+) : BranchDiffResult {
+
+    /** The name ticks are saved under: each scope has its own, so one never sets or clears another's. No branch has a space in its name. */
+    val tickName: String
+        get() = when (scope) {
+            CompareScope.Branch -> branch
+            CompareScope.Uncommitted -> "$branch (not committed)"
+            is CompareScope.Commit -> "$branch (commit ${scope.sha})"
+        }
+
+    /** [tickName] as a tab shows it: a commit by its short id. */
+    val shownTickName: String get() = if (scope is CompareScope.Commit) "$branch (commit ${scope.sha.take(7)})" else tickName
+
+    companion object {
+        /** Stands for a commit where the files on disk are meant. Not a name git accepts, so it can't be one. */
+        const val WORKING_TREE = ":files on disk:"
+    }
+}
 
 /**
  * The base is a local branch (master) older than its remote copy ([remote], e.g. origin/master), and the branch was started
@@ -66,8 +103,11 @@ data class BranchDiff(
  */
 data class RemoteAhead(val remote: String, val ahead: Int, val inBranch: Int)
 
-/** One of the branch's own commits: its short hash and subject line. */
-data class BranchCommit(val sha: String, val subject: String)
+/** One of the branch's own commits: its short hash and subject line, its full hash ([id]) and how many [parents] it has. */
+data class BranchCommit(val sha: String, val subject: String, val id: String = sha, val parents: Int = 1)
+
+/** The commit [sha] can't be shown: it isn't on [branch] (any more), or, [cutOff], a shallow clone doesn't have its parent. */
+data class CommitNotShown(val branch: String, val sha: String, val cutOff: Boolean) : BranchDiffResult
 
 /**
  * None of [tried] exists in the repository, so there is nothing to compare with. [fromSetting]: [tried] is the one branch
@@ -84,31 +124,119 @@ class BranchDiffService(private val project: Project) {
      *
      * @param compareWith the "Compare with" setting: a branch name such as `develop` or `origin/master`; null picks the first
      *   of master, main, origin/master, origin/main
+     * @param scope the whole branch, or only a part of it (phase 7b): a part needs no base branch
      */
-    fun compare(root: Path, compareWith: String? = null): BranchDiffResult {
+    fun compare(root: Path, compareWith: String? = null, scope: CompareScope = CompareScope.Branch): BranchDiffResult {
         val branch = currentBranch(root)
+        when (scope) {
+            CompareScope.Branch -> Unit
+            CompareScope.Uncommitted -> return uncommitted(root, branch, compareWith)
+            is CompareScope.Commit -> return commit(root, branch, compareWith, scope)
+        }
         val base = if (compareWith != null) {
             BaseCandidate(compareWith, compareWith).takeIf { exists(root, it) } ?: return NoBaseBranch(branch, listOf(compareWith), fromSetting = true)
         } else {
             BASE_CANDIDATES.firstOrNull { exists(root, it) } ?: return NoBaseBranch(branch, BASE_CANDIDATES.map { it.name })
         }
         val head = output(root, GitCommand.REV_PARSE, "HEAD").trim()
-        val mergeBase = output(root, GitCommand.MERGE_BASE, base.ref, head).trim()
+        val shared = run(root, GitCommand.MERGE_BASE, base.ref, head)
+        // Exit code 1 and no message is git's way to say there is none: a branch started with --orphan, or a shallow clone
+        if (shared.exitCode == 1) throw VcsException("$branch and ${base.name} have no commit in common, so there is nothing to compare. Pick another branch in \"Compare with\", or fetch the whole history (git fetch --unshallow) if this clone is shallow.")
+        if (!shared.success()) throw VcsException("git merge-base ${base.ref} $head failed: ${shared.errorOutputAsJoinedString}")
+        val mergeBase = shared.outputAsJoinedString.trim()
 
-        val diffOptions = arrayOf("-z", "-M", "--no-ext-diff", "--no-color", mergeBase, head)
-        val statuses = parseNameStatus(output(root, GitCommand.DIFF, "--name-status", *diffOptions))
-        val counts = parseNumstat(output(root, GitCommand.DIFF, "--numstat", *diffOptions))
-
-        val files = statuses.map { (status, oldPath, path) ->
-            val count = counts[path]
-            ChangedFile(path, oldPath, status, count?.insertions ?: 0, count?.deletions ?: 0, count?.binary ?: false)
-        }.sortedBy { it.path }
-        val commits = parseLog(output(root, GitCommand.LOG, "--first-parent", "--no-merges", "--format=%h%x09%s", "$mergeBase..$head"))
+        val files = changedFiles(root, mergeBase, head)
+        val own = ownCommits(root, mergeBase, head)
         val shallow = output(root, GitCommand.REV_PARSE, "--is-shallow-repository").trim() == "true"
         // A remote base (origin/master) has no remote copy to be behind
         val remoteAhead = if (compareWith != null || base.ref.startsWith("refs/heads/")) remoteAhead(root, base.name, mergeBase, head) else null
-        return BranchDiff(branch, base.name, mergeBase, files, head, commits, shallow, remoteAhead)
+        return BranchDiff(branch, base.name, mergeBase, files, head, own.filter { it.parents < 2 }, shallow, remoteAhead, offered = own.ifEmpty { latestCommits(root, head) })
     }
+
+    /** What `git diff` lists between [revisions]: two commits, or one and the files on disk. */
+    private fun changedFiles(root: Path, vararg revisions: String): List<ChangedFile> {
+        val options = arrayOf("-z", "-M", "--no-ext-diff", "--no-color", *revisions, "--")
+        val statuses = parseNameStatus(output(root, GitCommand.DIFF, "--name-status", *options))
+        val counts = parseNumstat(output(root, GitCommand.DIFF, "--numstat", *options))
+        return statuses.map { (status, oldPath, path) -> changedFile(path, oldPath, status, counts[path]) }.sortedBy { it.path }
+    }
+
+    private fun changedFile(path: String, oldPath: String?, status: FileChangeStatus, count: LineCount?) =
+        ChangedFile(path, oldPath, status, count?.insertions ?: 0, count?.deletions ?: 0, count?.binary ?: false)
+
+    // ---- a part of the branch (phase 7b) ----
+
+    /**
+     * The files on disk against HEAD: `git diff HEAD` (staged or not), and the new files git doesn't track yet, which it
+     * leaves out. Ignored files stay out. A file moved without `git mv` is a deleted and a new one, as `git status` says.
+     */
+    private fun uncommitted(root: Path, branch: String, compareWith: String?): BranchDiff {
+        val head = output(root, GitCommand.REV_PARSE, "HEAD").trim()
+        val files = changedFiles(root, head).associateByTo(LinkedHashMap()) { it.path }
+        for (path in untracked(root)) {
+            ProgressManager.checkCanceled()
+            if (path !in files) {
+                files[path] = changedFile(path, null, FileChangeStatus.ADDED, countLines(root.resolve(path)))
+                continue
+            }
+            // Only taken out of the index (`git rm --cached`): deleted and new to git, but the same file, still on disk
+            val count = parseNumstat(output(root, GitCommand.DIFF, "--numstat", "-z", "--no-ext-diff", "--no-color", "$head:$path", "--", path)).values.firstOrNull()
+            if (count == null) files.remove(path) else files[path] = changedFile(path, null, FileChangeStatus.MODIFIED, count)
+        }
+        val branchPoint = branchPoint(root, compareWith, head)
+        return BranchDiff(
+            branch, "the last commit", head, files.values.sortedBy { it.path }, BranchDiff.WORKING_TREE,
+            commits = emptyList(), scope = CompareScope.Uncommitted, checkedOut = head, branchPoint = branchPoint, offered = offered(root, branchPoint, head),
+        )
+    }
+
+    /** One commit of the branch against its first parent (for a merge: what it brought into the branch); the first one against nothing. */
+    private fun commit(root: Path, branch: String, compareWith: String?, scope: CompareScope.Commit): BranchDiffResult {
+        val sha = scope.sha
+        val head = output(root, GitCommand.REV_PARSE, "HEAD").trim()
+        if (!run(root, GitCommand.MERGE_BASE, "--is-ancestor", sha, head).success()) return CommitNotShown(branch, sha, cutOff = false)
+        val commit = parseCommits(output(root, GitCommand.LOG, "-1", COMMIT_FORMAT, sha)).single()
+        val before = if (commit.parents > 0) {
+            output(root, GitCommand.REV_PARSE, "$sha^1").trim()
+        } else {
+            // In a shallow clone git hides the parent it doesn't have; the commit itself still names it
+            val raw = output(root, GitCommand.CAT_FILE, "commit", sha).lineSequence().takeWhile(String::isNotBlank)
+            if (raw.any { it.startsWith("parent ") }) return CommitNotShown(branch, sha, cutOff = true)
+            if (sha.length > 40) EMPTY_TREE_SHA256 else EMPTY_TREE
+        }
+        val branchPoint = branchPoint(root, compareWith, head)
+        return BranchDiff(
+            branch, "the commit before it", before, changedFiles(root, before, sha), sha, commits = emptyList(), scope = scope, commit = commit,
+            checkedOut = head, branchPoint = branchPoint, offered = offered(root, branchPoint, head), since = differentOnDisk(root, sha),
+        )
+    }
+
+    /** The files on disk that aren't as they were in commit [sha], by path now, with the path there ([BranchDiff.since]). */
+    private fun differentOnDisk(root: Path, sha: String): Map<String, String?> {
+        val changed = parseNameStatus(output(root, GitCommand.DIFF, "--name-status", "-z", "-M", "--no-ext-diff", "--no-color", sha, "--"))
+            .associateTo(LinkedHashMap()) { (status, oldPath, path) -> path to if (status == FileChangeStatus.ADDED) null else oldPath ?: path }
+        untracked(root).forEach { changed.putIfAbsent(it, null) }
+        return changed
+    }
+
+    /** New files git doesn't track yet, without the ignored ones. Another repository inside this one (`sub/`) isn't a file of it. */
+    private fun untracked(root: Path): List<String> =
+        paths(output(root, GitCommand.LS_FILES, "--others", "--exclude-standard", "-z")).filterNot { it.endsWith('/') }
+
+    private fun branchPoint(root: Path, compareWith: String?, head: String): String? {
+        val base = if (compareWith != null) BaseCandidate(compareWith, compareWith).takeIf { exists(root, it) } else BASE_CANDIDATES.firstOrNull { exists(root, it) }
+        return base?.let { found -> run(root, GitCommand.MERGE_BASE, found.ref, head).takeIf { it.success() }?.outputAsJoinedString?.trim() }
+    }
+
+    private fun offered(root: Path, branchPoint: String?, head: String): List<BranchCommit> =
+        branchPoint?.let { ownCommits(root, it, head) }.orEmpty().ifEmpty { latestCommits(root, head) }
+
+    /** The branch's own commits and the merges into it, newest first; not the commits a merge brought. */
+    private fun ownCommits(root: Path, branchPoint: String, head: String): List<BranchCommit> =
+        parseCommits(output(root, GitCommand.LOG, "--first-parent", COMMIT_FORMAT, "$branchPoint..$head"))
+
+    private fun latestCommits(root: Path, head: String): List<BranchCommit> =
+        parseCommits(output(root, GitCommand.LOG, "--first-parent", "-$LATEST", COMMIT_FORMAT, head))
 
     /**
      * Whether the local branch [base] is behind its remote copy in a way that changes this diff. The remote copy is the
@@ -148,8 +276,13 @@ class BranchDiffService(private val project: Project) {
     }
 
     /** The paths of the files at [revision] that [wanted] picks. Throws [VcsException] when git fails. Not on the UI thread. */
-    fun filesAt(root: Path, revision: String, wanted: (String) -> Boolean): List<String> =
-        output(root, GitCommand.LS_TREE, "-r", "-z", "--name-only", revision).split('\u0000').map { it.trim('\n', '\r') }.filter { it.isNotEmpty() && wanted(it) }
+    fun filesAt(root: Path, revision: String, wanted: (String) -> Boolean): List<String> {
+        if (revision != BranchDiff.WORKING_TREE) return paths(output(root, GitCommand.LS_TREE, "-r", "-z", "--name-only", revision)).filter(wanted)
+        // A deleted file stays in the index until its deletion is staged, and an unmerged one is listed three times
+        return paths(output(root, GitCommand.LS_FILES, "-z", "--cached", "--others", "--exclude-standard")).distinct().filter { wanted(it) && isFile(root.resolve(it)) }
+    }
+
+    private fun paths(output: String): List<String> = output.split('\u0000').map { it.trim('\n', '\r') }.filter(String::isNotEmpty)
 
     /** How many git processes this service has started. Tests use it to prove reads are batched. */
     @get:TestOnly
@@ -161,9 +294,17 @@ class BranchDiffService(private val project: Project) {
      * Reads many files at once: [fileText] for each (revision, path) request, in the same order, from one
      * `git cat-file --batch` process. One process per file cost ~65 ms each on Windows and made a 43-file refresh take
      * 12 s. Not on the UI thread.
+     *
+     * For [BranchDiff.WORKING_TREE] the file is read from disk. Then every text asked for gets LF line ends: with
+     * `core.autocrlf` a file has others on disk than in git, and each method would look changed.
      */
     fun fileTexts(root: Path, requests: List<Pair<String, String>>): List<String?> {
         if (requests.isEmpty()) return emptyList()
+        if (requests.any { it.first == BranchDiff.WORKING_TREE }) {
+            val (onDisk, inGit) = requests.partition { it.first == BranchDiff.WORKING_TREE }
+            val texts = inGit.zip(fileTexts(root, inGit)).toMap() + onDisk.associateWith { textOnDisk(root, it.second) }
+            return requests.map { texts[it]?.replace("\r\n", "\n") }
+        }
         // Git takes one request a line, so a name with a line break in it would be two, and every file after it another's
         val (askable, odd) = requests.partition { (_, path) -> '\n' !in path }
         if (odd.isNotEmpty()) return askable.zip(fileTexts(root, askable)).toMap().let { texts -> requests.map(texts::get) }
@@ -181,6 +322,7 @@ class BranchDiffService(private val project: Project) {
 
     /** The file's text at [revision] (exact bytes, read as UTF-8), or null when it doesn't exist there. Not on the UI thread. */
     fun fileText(root: Path, revision: String, path: String): String? {
+        if (revision == BranchDiff.WORKING_TREE) return textOnDisk(root, path)
         // The (Project, VirtualFile, ...) constructor: the (File, GitExecutable, ...) one is gone in IntelliJ 2026.2
         val rootDir = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(root) ?: return null
         val handler = GitBinaryHandler(project, rootDir, GitCommand.CAT_FILE)
@@ -189,10 +331,22 @@ class BranchDiffService(private val project: Project) {
         processes.incrementAndGet()
         val bytes = try {
             handler.run()
-        } catch (_: VcsException) {
+        } catch (e: VcsException) {
+            // Mostly a file that isn't in that revision; the log says it when it was git
+            thisLogger().info("Review Buddy: git has no $path at $revision: ${e.message}")
             return null
         }
         return decode(bytes, 0, bytes.size)
+    }
+
+    private fun textOnDisk(root: Path, path: String): String? {
+        val file = root.resolve(path)
+        if (!isFile(file)) return null
+        return try {
+            Files.readAllBytes(file).let { decode(it, 0, it.size) }
+        } catch (_: IOException) {
+            null // deleted, or locked by another program, a moment ago
+        }
     }
 
     private fun currentBranch(root: Path): String {
@@ -233,6 +387,51 @@ class BranchDiffService(private val project: Project) {
             BaseCandidate("origin/main", "refs/remotes/origin/main"),
         )
 
+        /** Hash, full hash, parents and subject of a commit, tabs between them: a subject can have tabs too, so it is last. */
+        private const val COMMIT_FORMAT = "--format=%h%x09%H%x09%P%x09%s"
+
+        /** How many commits are offered when none is the branch's own. */
+        const val LATEST = 30
+
+        /** A tree with nothing in it, which git knows in every repository: what the first commit is compared with. */
+        private const val EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+        private const val EMPTY_TREE_SHA256 = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321"
+
+        /** Git looks for a zero byte this far to call a file binary, and past this size calls it that without looking. */
+        private const val BINARY_CHECK = 8000
+        private const val BIG_FILE = 512L * 1024 * 1024
+
+        /** A link isn't followed: git keeps where it points, and what it points at may be outside the repository. */
+        private fun isFile(path: Path): Boolean = Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+
+        /** What `git diff --numstat` would say of a new file: its lines, the last one also without a line end. */
+        private fun countLines(file: Path): LineCount? {
+            if (Files.isSymbolicLink(file)) return LineCount(1, 0, binary = false)
+            if (!isFile(file)) return null
+            return try {
+                if (Files.size(file) > BIG_FILE) return LineCount(0, 0, binary = true)
+                Files.newInputStream(file).use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    var lines = 0
+                    var read = 0L
+                    var last = '\n'.code.toByte()
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        for (i in 0 until count) {
+                            if (read + i < BINARY_CHECK && buffer[i] == 0.toByte()) return LineCount(0, 0, binary = true)
+                            if (buffer[i] == '\n'.code.toByte()) lines++
+                        }
+                        if (count > 0) last = buffer[count - 1]
+                        read += count
+                    }
+                    LineCount(if (last == '\n'.code.toByte()) lines else lines + 1, 0, binary = false)
+                }
+            } catch (_: IOException) {
+                null
+            }
+        }
+
         /** `git diff --name-status -z -M`: `M\0path\0`, or `R100\0old\0new\0` for a rename. Copies count as added. */
         fun parseNameStatus(output: String): List<Triple<FileChangeStatus, String?, String>> {
             val parts = output.split('\u0000').filter(String::isNotEmpty)
@@ -258,9 +457,10 @@ class BranchDiffService(private val project: Project) {
             return result
         }
 
-        /** `git log --format=%h%x09%s`: one `<short hash>\t<subject>` line per commit. */
-        fun parseLog(output: String): List<BranchCommit> = output.lines().filter(String::isNotBlank).map { line ->
-            BranchCommit(line.substringBefore('\t').trim(), line.substringAfter('\t', "").trim())
+        /** `git log` with [COMMIT_FORMAT]: one line per commit. */
+        private fun parseCommits(output: String): List<BranchCommit> = output.lines().filter(String::isNotBlank).map { line ->
+            val (sha, id, parents, subject) = line.split('\t', limit = 4)
+            BranchCommit(sha.trim(), subject.trim(), id, parents.split(' ').count(String::isNotEmpty))
         }
 
         /** Exact bytes as UTF-8, without a byte-order mark. */
