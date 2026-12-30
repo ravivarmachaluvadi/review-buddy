@@ -10,8 +10,10 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.Condition
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.DemoShop
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPoint
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPointKind
@@ -172,6 +174,22 @@ class FlowsToolbarTest : LightJavaCodeInsightFixtureTestCase() {
         model.showForTests(done)
         assertFalse(panel.headerText, note in panel.headerText)
         assertEquals("the selected row stays", "Not reached from an entry point: may be called dynamically (nothing in the code calls OrderSweeper.sweep)", selected()!!.reachedFrom)
+    }
+
+    /** Phase 7m: entry points that may not reach a change are said above the list as well, each with the word that fits there. */
+    fun testTheHeaderSaysWhichEntryPointsOnlyACallOfManyClassesConnects() {
+        val map = DemoShop.changeMap(myFixture, DemoShop.DEMO, DemoShop.DEMO_UNCHANGED)
+        val flows = FlowBuilder(project).build(map)
+        val ready = ReviewSnapshot.Ready(Path.of("C:/repo"), map, flows)
+        model.showForTests(ready)
+        assertFalse(panel.headerText, "20 or more classes" in panel.headerText)
+
+        fun through(classes: Int, step: FlowStep) = step.copy(children = step.children.map { it.copy(under = listOf(listOf(Condition("one of these runs", classes = classes)))) })
+        val orders = flows.flows.first { it.entryPoint.label == "POST /orders" }
+        val root = through(20, orders.root).copy(change = null)
+        model.showForTests(ready.copy(flows = flows.copy(flows = listOf(orders.copy(root = root)))))
+        val said = "1 of the entry points only through a call that can run any of 20 or more classes (OrderController.create): which one it runs isn't known, so it may not reach a change."
+        assertTrue(panel.headerText, said in StringUtil.unescapeXmlEntities(panel.headerText))
     }
 
     /** Phase 6a: a long section starts with its classes folded, a short one open. A click on a class's row opens it. */

@@ -25,9 +25,9 @@ object SqlShape {
         "nowait", "skip", "locked", "duplicate", "key", "ignore", "conflict", "do", "nothing", "over", "partition", "row_number",
     )
 
-    /** A name, possibly qualified (`p.name`, `org.example.LikeUtils`): one name. */
-    private val name = Regex("""[A-Za-z_][\w$]*(?:\.[A-Za-z_][\w$]*)*""")
-    private val number = Regex("""\d+(?:\.\d+)?""")
+    /** A name, possibly qualified (`p.name`, `org.example.LikeUtils`): one name. Letters and digits of any script: a comment may be Chinese (phase 7o). */
+    private val name = Regex("""[\p{L}_][\p{L}\p{M}\p{Nd}_$]*(?:\.[\p{L}_][\p{L}\p{M}\p{Nd}_$]*)*""")
+    private val number = Regex("""\p{Nd}+(?:\.\p{Nd}+)?""")
     private val entity = Regex("""&(?:lt|gt|amp|quot|apos);""")
 
     /** [line]'s shape; [numbers] carries the names already numbered, so one edit's lines share their numbers. */
@@ -102,14 +102,12 @@ object SqlShape {
                     c == '}' && braces > 0 -> { out += "}"; i++; braces-- }
                     // In a quoted attribute value, the other kind of quote opens a literal; in SQL either does
                     (c == '\'' || c == '"') && c != stop -> literal(c)
-                    c == '&' && entity.find(text, i)?.range?.first == i -> { val match = entity.find(text, i)!!; out += match.value; i = match.range.last + 1 }
-                    c.isDigit() -> { i = number.find(text, i)!!.range.last + 1; out += "?" }
-                    c.isLetter() || c == '_' -> {
-                        val match = name.find(text, i)!!
-                        i = match.range.last + 1
-                        out += word(match.value, parameter = parameters || braces > 0)
+                    else -> {
+                        val name = name.matchAt(text, i)?.value
+                        val read = name ?: number.matchAt(text, i)?.value ?: entity.matchAt(text, i)?.value ?: c.toString()
+                        out += if (name != null) word(name, parameter = parameters || braces > 0) else if (c.isDigit()) "?" else read
+                        i += read.length
                     }
-                    else -> { out += c.toString(); i++ }
                 }
             }
         }
