@@ -1,0 +1,659 @@
+[
+{
+"name": "12i forgotten brackets are heard",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "isMade -> if (event.type.isRaw) Answer.No else Answer.Forgotten",
+"new": "isMade -> Answer.Yes",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i forgotten brackets are not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "isMade -> if (event.type.isRaw) Answer.No else Answer.Forgotten",
+"new": "isMade -> Answer.No",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a raw one has forgotten some",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (event.type.isRaw) Answer.No else Answer.Forgotten",
+"new": "Answer.Forgotten",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a variable's brackets are sure",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "else -> Answer.If(\"the event's class extends ${shown(wanted.type)}\")",
+"new": "else -> Answer.Yes",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a variable has forgotten too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "else -> Answer.If(\"the event's class extends ${shown(wanted.type)}\")",
+"new": "else -> Answer.No",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a limit is not known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "all.put(parameter, parameter.extendsListTypes.firstOrNull() ?: PsiType",
+"new": "all.put(parameter, PsiType",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i one that tells it has forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (InheritanceUtil.isInheritor(cls, TELLS_ITS_TYPE)) {",
+"new": "if (false) {",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i one that tells it says only the code's",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "isLoose = true, isOpen = !isMade)) Answer.If",
+"new": "isLoose = false, isOpen = !isMade)) Answer.If",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i one that tells it, without a condition",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "Answer.If(IS + shown(wanted.type)) else Answer.No\n        }",
+"new": "Answer.Yes else Answer.No\n        }",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i Spring's own kind goes by the brackets",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (isMade && one.isAnnotated && InheritanceUtil.isInheritor(cls, EVENT)) return Answer.Yes",
+"new": "",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i an ApplicationListener goes by the class alone",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (isMade && one.isAnnotated && ",
+"new": "if (isMade && ",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i any object goes by the class alone",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (isMade && one.isAnnotated && InheritanceUtil.isInheritor(cls, EVENT)) return",
+"new": "if (isMade && one.isAnnotated) return",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i the wrapped one's children too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "wanted.isWrapped && (cls != above || ",
+"new": "wanted.isWrapped && (",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i something is of an interface's class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "(cls != above || !isMade && cls.hasModifierProperty(PsiModifier.ABSTRACT))",
+"new": "(cls != above)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a wrapped ? is one class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "isWrapped = inside is PsiClassType && inside.resolve() !is PsiTypeParameter)",
+"new": "isWrapped = true)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a wrapped class is any below",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "isWrapped = inside is PsiClassType && inside.resolve() !is PsiTypeParameter)",
+"new": "isWrapped = false)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a wrapped ? hears every event",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "Kind(it, at, isWrapped = inside is PsiClassType && inside.resolve() !is PsiTypeParameter) } } ?: kind",
+"new": "Kind(it, at, isWrapped = inside is PsiClassType && inside.resolve() !is PsiTypeParameter) } }",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i wrapped by hand is not opened",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "val event = inside?.takeIf { written.name == PAYLOAD } ?: written",
+"new": "val event = written",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a class that wraps is only itself",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (inside == null || inside === event) emptyList() else one.kinds",
+"new": "if (true) emptyList() else one.kinds",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i what is wrapped is made here",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "val isMade = given is PsiNewExpression && event === written",
+"new": "val isMade = given is PsiNewExpression",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i ? super fits all",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "else if (wanted.isSuper) return given == null || isBelow(wanted.superBound, given) else return true",
+"new": "else return true",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i ? extends fits all",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (wanted.isExtends) wanted.extendsBound else if",
+"new": "if (wanted.isExtends) return true else if",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a T with a limit fits all",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "?.let { it.extendsListTypes.firstOrNull()?.rawType() ?: return true }",
+"new": "?.let { return true }",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a T is a class of its own",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "is PsiClassType -> (wanted.resolve() as? PsiTypeParameter)?.let { it.extendsListTypes.firstOrNull()?.rawType() ?: return true }",
+"new": "is PsiClassType -> null",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a limit goes round",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "firstOrNull()?.rawType() ?: return true",
+"new": "firstOrNull() ?: return true",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i an unknown ? fits only a ?",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (isOpen) return true\n",
+"new": "",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a ? inside is a class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "else given == null && wanted.equalsToText(OBJECT)",
+"new": "else true",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i without any it is no Object",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "else given == null && wanted.equalsToText(OBJECT)",
+"new": "else false",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i the limit of a ? inside is not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "?.takeIf { it.isExtends }?.extendsBound\n",
+"new": "?.takeIf { false }?.extendsBound\n",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i any array is any other",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "given is PsiArrayType && wanted is PsiArrayType && fits(given.componentType, wanted.componentType)",
+"new": "given is PsiArrayType && wanted is PsiArrayType",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i children fit in brackets",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "if (here != there) return isLoose && InheritanceUtil.isInheritorOrSelf(there, here, true)",
+"new": "if (here != there) return InheritanceUtil.isInheritorOrSelf(here, there, true)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i brackets in brackets do not count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "return (wanted as? PsiClassType)?.parameters.orEmpty().withIndex().all { (at, type) -> own.getOrNull(at)?.let { fits(it, type) } ?: (type is PsiWildcardType && !type.isBounded) }",
+"new": "return true",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a List is a List<Order>",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "?: (type is PsiWildcardType && !type.isBounded) }",
+"new": "?: true }",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a List is no List<?>",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "?: (type is PsiWildcardType && !type.isBounded) }",
+"new": "?: false }",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i the deaf are named although they hear it",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "        deaf -= heard.keys\n",
+"new": "",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i the condition says it twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": ".replace(\" or $IS\", \" or \")",
+"new": "",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i capture of",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "type.presentableText.replace(\"capture of \", \"\")",
+"new": "type.presentableText",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i a listener without a condition loses",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "val only = if (Answer.Yes in answers) emptySet() else",
+"new": "val only =",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "12i no listener needs a transaction",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "onlyInTransaction = isTransactional && !Transactions.isForAll(way))",
+"new": "onlyInTransaction = false)",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i each listener needs a transaction",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "onlyInTransaction = isTransactional && !Transactions.isForAll(way))",
+"new": "onlyInTransaction = true)",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i fallbackExecution is not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "onlyInTransaction = isTransactional && !Transactions.isForAll(way))",
+"new": "onlyInTransaction = isTransactional)",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i one that is handed on needs one here",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "onlyInTransaction = how.first.onlyInTransaction && through == null)",
+"new": "onlyInTransaction = how.first.onlyInTransaction)",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i after the commit nothing is there",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "CallWay.Runner.AFTERWARDS -> leave(Transaction.OVER,",
+"new": "CallWay.Runner.AFTERWARDS -> leave(Transaction.NONE,",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i a late listener starts anew",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "leave(if (inside.open == Transaction.Open.YES) Transaction.OVER else inside.copy(by = null), null)",
+"new": "leave(Transaction.NONE, null)",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i a late listener is always after one",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "leave(if (inside.open == Transaction.Open.YES) Transaction.OVER else inside.copy(by = null), null)",
+"new": "leave(Transaction.OVER, null)",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i a late listener is still in it",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "leave(if (inside.open == Transaction.Open.YES) Transaction.OVER else inside.copy(by = null), null)",
+"new": "leave(inside, null)",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i a template starts one after the commit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "if (inside.open == Transaction.Open.OVER) words += IN_FINISHED else if (inside.open",
+"new": "if (inside.open",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i the reason is only the annotation",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "                why += NONE_STARTED\n",
+"new": "",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i one of its own, after the commit",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "words += if (open == Transaction.Open.NO || open == Transaction.Open.OVER) starts else OWN",
+"new": "words += if (open == Transaction.Open.NO) starts else OWN",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i unheard is not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "null -> if (way.onlyInTransaction && inside.open == Transaction.Open.NO) return Boundary(UNHEARD, WHY_UNHEARD, Transaction.UNKNOWN)",
+"new": "null -> Unit",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i unheard when it is not known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "way.onlyInTransaction && inside.open == Transaction.Open.NO)",
+"new": "way.onlyInTransaction && inside.open != Transaction.Open.YES)",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i unheard is asked at the end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "way.through.dropLast(if (listener == null) 0 else 1) + listOf(null) + listOfNotNull(listener)",
+"new": "way.through + listOf(null)",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i unheard is asked at the beginning",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "way.through.dropLast(if (listener == null) 0 else 1) + listOf(null) + listOfNotNull(listener)",
+"new": "listOf(null) + way.through",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i where it is published does not count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallWay.kt",
+"old": "return if (site == null) own else own.inside(of(site))",
+"new": "return own",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i every late listener is in another thread",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallWay.kt",
+"old": "if (message.inAnotherThread) Runner.LISTENER else Runner.LATE_LISTENER",
+"new": "Runner.LISTENER",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i no late listener is in another thread",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallWay.kt",
+"old": "if (message.inAnotherThread) Runner.LISTENER else Runner.LATE_LISTENER",
+"new": "Runner.LATE_LISTENER",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i a listener as entry point is like any method",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Transactions.kt",
+"old": "fun isAfterwards(method: PsiMethod): Boolean {",
+"new": "fun isAfterwards(method: PsiMethod): Boolean {\n        if (true) return false",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i a listener before the commit is after it",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Transactions.kt",
+"old": "EntryPointDetector.said(way, \"phase\")?.text?.substringAfterLast('.') != \"BEFORE_COMMIT\" && !isForAll(way)",
+"new": "!isForAll(way)",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i a listener for all is after one",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Transactions.kt",
+"old": "!= \"BEFORE_COMMIT\" && !isForAll(way)",
+"new": "!= \"BEFORE_COMMIT\"",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12i any listener is after one",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Transactions.kt",
+"old": "?.takeIf { EntryPointDetector.isTransactional(it.last()) } ?: return false",
+"new": " ?: return false",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8g tests touch modules",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": ".filterNot(ImportanceGroups::isTestPath)",
+"new": "",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g one module is said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": "touched.size + others.size < 2",
+"new": "touched.size + others.size < 1",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g without a touched one",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": "touched.isEmpty() || ",
+"new": "",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g the touched ones are others",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": "val others = starts - touched",
+"new": "val others = starts",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g what lies outside counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": ".filter { it.startsWith(top, ignoreCase = true) }",
+"new": "",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g small letters are another folder",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": "it.startsWith(top, ignoreCase = true)",
+"new": "it.startsWith(top)",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g a folder that begins alike",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": ".trimEnd('/') + \"/\"",
+"new": ".trimEnd('/')",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g all are named",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": "private const val NAMED = 5",
+"new": "private const val NAMED = 50",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g four are named",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": "private const val NAMED = 5",
+"new": "private const val NAMED = 4",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g two of one name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": "modules.none { it != module && last(it, folders) == name }",
+"new": "true",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g the repository has no name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": ".ifEmpty { top }",
+"new": "",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g 1 others",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": "${plural(others.size, \"other\")}",
+"new": "others",
+"test": [
+"OverviewSummaryTest"
+]
+},
+{
+"name": "8g not in order",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/ModuleText.kt",
+"old": "modules.map(names::getValue).sorted()",
+"new": "modules.map(names::getValue).sortedDescending()",
+"test": [
+"OverviewSummaryTest"
+]
+}
+]
