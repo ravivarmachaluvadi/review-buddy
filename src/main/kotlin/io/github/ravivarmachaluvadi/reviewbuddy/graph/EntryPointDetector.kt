@@ -6,30 +6,98 @@ import com.intellij.psi.PsiAnnotationMemberValue
 import com.intellij.psi.PsiArrayInitializerMemberValue
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiClassObjectAccessExpression
+import com.intellij.psi.PsiClassType
+import com.intellij.psi.PsiJavaCodeReferenceElement
 import com.intellij.psi.PsiExpression
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiLiteralExpression
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiModifierListOwner
 import com.intellij.psi.PsiType
+import com.intellij.psi.PsiTypes
 import com.intellij.psi.util.InheritanceUtil
 import com.intellij.psi.util.PsiMethodUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.JavaMembers
 
 /**
- * [LIBRARY] is a method only a library calls, through its own interface or parent class (phase 6b). [METHOD] is never found
- * in code: it is a method the reviewer picked for "Flow from here" (phase 5d).
+ * What brings the work in, in the order the "Entry points" tab lists the groups (phase 7h). [LIBRARY] is a method only a library
+ * calls, through its own interface or parent class (phase 6b). [METHOD] is never found in code: it is a method the reviewer
+ * picked for "Flow from here" (phase 5d).
+ *
+ * @param one one of them in a sentence, [many] several
  */
-enum class EntryPointKind { HTTP, KAFKA, JMS, RABBITMQ, SCHEDULED, EVENT, EXCEPTION_HANDLER, BEAN, MAIN, LIBRARY, METHOD }
+enum class EntryPointKind(val one: String, val many: String = one + "s") {
+    HTTP("HTTP endpoint"),
+    GRAPHQL("GraphQL operation"),
+    GRPC("gRPC method"),
+    WEBSOCKET("WebSocket or RSocket handler"),
+    KAFKA("Kafka listener"),
+    RABBITMQ("RabbitMQ listener"),
+    JMS("JMS listener"),
+    SQS("SQS listener"),
+    PULSAR("Pulsar listener"),
+    STREAM("Spring Cloud Stream consumer"),
+    SCHEDULED("scheduled job"),
+    QUARTZ("Quartz job"),
+    BATCH("Spring Batch job or step", "Spring Batch jobs and steps"),
+    EVENT("event listener"),
+    STARTUP("start-up method"),
+    MAIN("main method"),
+    EXCEPTION_HANDLER("exception handler"),
+    BEAN("bean"),
+    LIBRARY("method a library calls", "methods a library calls"),
+    METHOD("method"),
+}
 
-/** Where outside work enters the code. [label] is what the reviewer sees: "POST /api/orders", "Kafka orders", ... */
-data class EntryPoint(val kind: EntryPointKind, val label: String)
+/**
+ * Where outside work enters the code. [label] is what the reviewer sees: "POST /api/orders", "Kafka orders", ...
+ *
+ * @param alsoCalled the project's own code may well call the method too (a `@PostConstruct` method, a `Lifecycle.start`): a walk
+ *   up notes this entry point and still goes on to the callers, so no way from a request is lost (phase 7h)
+ * @param inherited of a method that several classes run, each at an address of its own: which ones; null for any other (phase 7o)
+ */
+data class EntryPoint(val kind: EntryPointKind, val label: String, val alsoCalled: Boolean = false, val inherited: Inherited? = null) {
+
+    /** With every address, where [label] says "and 2 more". */
+    val whole: String get() = inherited?.label(Int.MAX_VALUE) ?: label
+
+    /** What comes in to an object that is one of [classes] (null: any): no request to `/orders` reaches what only a UserController runs. */
+    internal fun on(classes: Receivers.Self?): EntryPoint = if (inherited == null || classes == null) this else on(inherited, classes.names)
+
+    /** What comes in by this or by [other], the same method's on other objects. */
+    internal fun and(other: EntryPoint): EntryPoint = if (inherited == null || other.inherited == null) this else on(inherited, inherited.on + other.inherited.on)
+
+    private fun on(all: Inherited, names: Set<String>): EntryPoint {
+        val some = all.copy(on = names.intersect(all.addresses.keys).ifEmpty { all.addresses.keys })
+        return copy(label = some.label(), inherited = some)
+    }
+
+    /**
+     * The [addresses] at which a method answers in each class that runs it, by the class's name ([Receivers.nameOf]); [on]: the classes meant.
+     *
+     * @param what stands before them: "GET", "Kafka"
+     */
+    data class Inherited(val what: String, val addresses: Map<String, List<String>>, val on: Set<String> = addresses.keys) {
+        fun label(most: Int = if (addresses.size == 1) Int.MAX_VALUE else MOST): String {
+            val all = addresses.filterKeys(on::contains).values.flatten().distinct()
+            return "$what ${all.take(most).joinToString(", ")}" + if (all.size > most) " and ${all.size - most} more" else ""
+        }
+    }
+
+    private companion object {
+        /** So many addresses of different classes a title names. */
+        const val MOST = 3
+    }
+}
 
 /**
  * Finds the methods where work enters the code: Spring web mappings (also through a team's own annotation that carries
  * one) and JAX-RS ones, both also when written on the interface a class implements; Kafka, JMS and RabbitMQ listeners,
- * scheduled jobs, event listeners, exception handlers, `@Bean` methods and `main`; and, for a method nothing in the
- * project calls, a library that calls it ([calledByLibrary]).
+ * scheduled jobs, event listeners, exception handlers, `@Bean` methods and `main`; since phase 7h also GraphQL, gRPC, WebSocket
+ * and RSocket messages, SQS, Pulsar, Spring Cloud Stream, Quartz, Spring Batch, start-up code, servlets, and listeners that
+ * implement their library's interface ([interfaces]); and, for a method nothing in the project calls, a library that calls it
+ * ([calledByLibrary]).
  * Annotations are matched by full name when they resolve. When they don't (Spring not on the classpath, a folder opened
  * without its build), the simple name is enough unless an import says it's someone else's. Methods in test code are
  * never entry points.
@@ -39,10 +107,10 @@ object EntryPointDetector {
     private const val WEB = "org.springframework.web.bind.annotation."
     private const val REQUEST_MAPPING = WEB + "RequestMapping"
     private val httpVerbs = listOf("GetMapping" to "GET", "PostMapping" to "POST", "PutMapping" to "PUT", "DeleteMapping" to "DELETE", "PatchMapping" to "PATCH")
-    private const val KAFKA_LISTENER = "org.springframework.kafka.annotation.KafkaListener"
-    private const val KAFKA_HANDLER = "org.springframework.kafka.annotation.KafkaHandler"
-    private const val JMS_LISTENER = "org.springframework.jms.annotation.JmsListener"
-    private const val RABBIT = "org.springframework.amqp.rabbit.annotation."
+    internal const val KAFKA_LISTENER = "org.springframework.kafka.annotation.KafkaListener"
+    internal const val KAFKA_HANDLER = "org.springframework.kafka.annotation.KafkaHandler"
+    internal const val JMS_LISTENER = "org.springframework.jms.annotation.JmsListener"
+    internal const val RABBIT = "org.springframework.amqp.rabbit.annotation."
     private const val SCHEDULED = "org.springframework.scheduling.annotation.Scheduled"
     private val eventListeners = listOf("org.springframework.context.event.EventListener", "org.springframework.transaction.event.TransactionalEventListener")
     private const val EXCEPTION_HANDLER = WEB + "ExceptionHandler"
@@ -54,6 +122,107 @@ object EntryPointDetector {
     private val jaxRs = listOf("jakarta.ws.rs.", "javax.ws.rs.")
     private val jaxRsVerbs = listOf("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS")
 
+    private const val GRAPHQL = "org.springframework.graphql.data.method.annotation."
+    private val graphQlRoots = listOf("QueryMapping" to "query", "MutationMapping" to "mutation", "SubscriptionMapping" to "subscription")
+    private const val SCHEMA_MAPPING = GRAPHQL + "SchemaMapping"
+    private const val MESSAGE_MAPPING = "org.springframework.messaging.handler.annotation.MessageMapping"
+    private const val SUBSCRIBE_MAPPING = "org.springframework.messaging.simp.annotation.SubscribeMapping"
+
+    /** Java's own WebSocket annotations, under both names. */
+    private val webSocket = listOf("jakarta.websocket.", "javax.websocket.")
+    private val webSocketEvents = listOf("OnOpen" to "open", "OnMessage" to "message", "OnClose" to "close", "OnError" to "error")
+    private val sqsListeners = listOf(
+        "io.awspring.cloud.sqs.annotation.SqsListener",
+        "io.awspring.cloud.messaging.listener.annotation.SqsListener",
+        "org.springframework.cloud.aws.messaging.listener.annotation.SqsListener",
+    )
+    private val pulsarListeners = listOf("org.springframework.pulsar.annotation.PulsarListener", "org.springframework.pulsar.reactive.config.annotation.ReactivePulsarListener")
+    private const val STREAM_LISTENER = "org.springframework.cloud.stream.annotation.StreamListener"
+    private const val STREAM_BRIDGE = "org.springframework.cloud.stream.function.StreamBridge"
+    private val postConstructs = listOf("jakarta.annotation.PostConstruct", "javax.annotation.PostConstruct")
+    private val servlets = listOf("jakarta.servlet.", "javax.servlet.")
+    private val servletVerbs = listOf("doGet", "doPost", "doPut", "doDelete", "doPatch", "doHead", "doOptions").associateWith { it.removePrefix("do").uppercase() } + ("service" to "ANY")
+
+    /** The class protoc writes for a service, `EventServiceGrpc.EventServiceImplBase`. Often not there before the first build. */
+    private const val GRPC_BASE = "ImplBase"
+
+    /** A library's interface or parent class [type], and its [method] with [parameters] parameters that the library calls. */
+    private class CalledThrough(val type: String, val method: String, val parameters: Int, val kind: EntryPointKind, val label: (String, PsiMethod) -> String)
+
+    /** Phase 7h. [CalledThrough.label] gets the name of the class the method is written in. */
+    private val interfaces: List<CalledThrough> = run {
+        val quartz = { cls: String, _: PsiMethod -> "Quartz job $cls" }
+        val startUp = { cls: String, method: PsiMethod -> "At start-up $cls.${method.name}" }
+        val message = { cls: String, _: PsiMethod -> "WebSocket message ($cls)" }
+        val event = { _: String, method: PsiMethod -> "Event ${method.parameterList.parameters.first().type.presentableText}" }
+        fun batch(what: String) = { cls: String, _: PsiMethod -> "Batch $what $cls" }
+        fun listener(what: String) = { cls: String, _: PsiMethod -> "$what listener ($cls)" }
+        val socket = "org.springframework.web.socket."
+        // Spring Batch 6 moved its types into packages below these
+        val steps = listOf("org.springframework.batch.core.step.tasklet.")
+        val items = listOf("org.springframework.batch.item.", "org.springframework.batch.infrastructure.item.")
+        listOf(
+            CalledThrough("org.quartz.Job", "execute", 1, EntryPointKind.QUARTZ, quartz),
+            CalledThrough("org.quartz.InterruptableJob", "execute", 1, EntryPointKind.QUARTZ, quartz),
+            CalledThrough("org.quartz.StatefulJob", "execute", 1, EntryPointKind.QUARTZ, quartz),
+            CalledThrough("org.springframework.scheduling.quartz.QuartzJobBean", "executeInternal", 1, EntryPointKind.QUARTZ, quartz),
+            CalledThrough("org.springframework.boot.CommandLineRunner", "run", 1, EntryPointKind.STARTUP, startUp),
+            CalledThrough("org.springframework.boot.ApplicationRunner", "run", 1, EntryPointKind.STARTUP, startUp),
+            CalledThrough("org.springframework.beans.factory.InitializingBean", "afterPropertiesSet", 0, EntryPointKind.STARTUP, startUp),
+            CalledThrough("org.springframework.beans.factory.SmartInitializingSingleton", "afterSingletonsInstantiated", 0, EntryPointKind.STARTUP, startUp),
+            CalledThrough("org.springframework.context.Lifecycle", "start", 0, EntryPointKind.STARTUP, startUp),
+            CalledThrough("org.springframework.context.SmartLifecycle", "start", 0, EntryPointKind.STARTUP, startUp),
+            CalledThrough(socket + "WebSocketHandler", "handleMessage", 2, EntryPointKind.WEBSOCKET, message),
+            CalledThrough(socket + "handler.AbstractWebSocketHandler", "handleTextMessage", 2, EntryPointKind.WEBSOCKET, message),
+            CalledThrough(socket + "handler.AbstractWebSocketHandler", "handleBinaryMessage", 2, EntryPointKind.WEBSOCKET, message),
+            CalledThrough(socket + "handler.TextWebSocketHandler", "handleTextMessage", 2, EntryPointKind.WEBSOCKET, message),
+            CalledThrough(socket + "handler.BinaryWebSocketHandler", "handleBinaryMessage", 2, EntryPointKind.WEBSOCKET, message),
+            CalledThrough("org.springframework.web.reactive.socket.WebSocketHandler", "handle", 1, EntryPointKind.WEBSOCKET, message),
+            CalledThrough("org.springframework.context.ApplicationListener", "onApplicationEvent", 1, EntryPointKind.EVENT, event),
+            CalledThrough("org.springframework.context.event.GenericApplicationListener", "onApplicationEvent", 1, EntryPointKind.EVENT, event),
+            CalledThrough("org.springframework.context.event.SmartApplicationListener", "onApplicationEvent", 1, EntryPointKind.EVENT, event),
+            CalledThrough("org.springframework.amqp.core.MessageListener", "onMessage", 1, EntryPointKind.RABBITMQ, listener("RabbitMQ")),
+            CalledThrough("org.springframework.amqp.rabbit.listener.api.ChannelAwareMessageListener", "onMessage", 2, EntryPointKind.RABBITMQ, listener("RabbitMQ")),
+            CalledThrough("org.springframework.kafka.listener.MessageListener", "onMessage", 1, EntryPointKind.KAFKA, listener("Kafka")),
+            CalledThrough("org.springframework.jms.listener.SessionAwareMessageListener", "onMessage", 2, EntryPointKind.JMS, listener("JMS")),
+        ) + listOf("", "Batch").flatMap { batch ->
+            // They get the acknowledgment, the consumer, or both besides (phase 7m)
+            listOf("Acknowledging" to 2, "ConsumerAware" to 2, "AcknowledgingConsumerAware" to 3).map { (more, parameters) ->
+                CalledThrough("org.springframework.kafka.listener.$batch${more}MessageListener", "onMessage", parameters, EntryPointKind.KAFKA, listener("Kafka"))
+            }
+        } + CalledThrough("org.springframework.kafka.listener.BatchMessageListener", "onMessage", 1, EntryPointKind.KAFKA, listener("Kafka")) + listOf("jakarta.", "javax.").flatMap { java ->
+            listOf(
+                CalledThrough(java + "jms.MessageListener", "onMessage", 1, EntryPointKind.JMS, listener("JMS")),
+                CalledThrough(java + "servlet.ServletContextListener", "contextInitialized", 1, EntryPointKind.STARTUP, startUp),
+            )
+        } + steps.flatMap { pkg ->
+            listOf("Tasklet", "StoppableTasklet").map { CalledThrough(pkg + it, "execute", 2, EntryPointKind.BATCH, batch("tasklet")) }
+        } + items.flatMap { pkg ->
+            listOf("ItemReader", "ItemStreamReader").map { CalledThrough(pkg + it, "read", 0, EntryPointKind.BATCH, batch("reader")) } +
+                CalledThrough(pkg + "ItemProcessor", "process", 1, EntryPointKind.BATCH, batch("processor")) +
+                listOf("ItemWriter", "ItemStreamWriter").map { CalledThrough(pkg + it, "write", 1, EntryPointKind.BATCH, batch("writer")) }
+        }
+    }
+    private val interfacesByMethod = interfaces.groupBy { it.method }
+    private val runners = listOf("org.springframework.boot.CommandLineRunner", "org.springframework.boot.ApplicationRunner")
+    private val batchJobs = listOf("org.springframework.batch.core.Job", "org.springframework.batch.core.job.Job")
+    private val functions = listOf("java.util.function.Consumer", "java.util.function.Function")
+
+    /** The annotations that carry a mapping when a team writes them on an annotation of its own: only these are followed ([carried]). */
+    internal val carriedAnnotations: Set<String> = (httpVerbs.map { it.first } + "RequestMapping" + "HttpMethod").toSet()
+
+    /** The simple name of every annotation [detect] knows, for finding the files that use one through the index (phase 7h). */
+    internal val annotations: Set<String> = carriedAnnotations + jaxRsVerbs + "Path" + controllers.map(::simple) + webSocketEvents.map { it.first } + graphQlRoots.map { it.first } +
+        (listOf(KAFKA_LISTENER, KAFKA_HANDLER, JMS_LISTENER, RABBIT + "RabbitListener", RABBIT + "RabbitListeners", RABBIT + "RabbitHandler", SCHEDULED, EXCEPTION_HANDLER, BEAN,
+            SCHEMA_MAPPING, GRAPHQL + "BatchMapping", MESSAGE_MAPPING, SUBSCRIBE_MAPPING, STREAM_LISTENER) + eventListeners + sqsListeners + pulsarListeners + postConstructs).map(::simple)
+
+    /** The same for the types above a class, with their full names. gRPC's are named after the service: [isGrpcBase]. */
+    internal val types: Set<String> = interfaces.map { it.type }.toSet() + servlets.map { it + "http.HttpServlet" }
+
+    internal fun isGrpcBase(name: String): Boolean = name.length > GRPC_BASE.length && name.endsWith(GRPC_BASE)
+
+    private fun simple(fqn: String) = fqn.substringAfterLast('.')
+
     /** What HTTP allows as a verb. */
     private val verb = Regex("[A-Za-z0-9!#$%&'*+.^_`|~-]{1,40}")
 
@@ -64,13 +233,14 @@ object EntryPointDetector {
     fun detect(method: PsiMethod): EntryPoint? {
         if (ProjectCode.isTest(method)) return null
         return spring(method) ?: jaxRs(method) ?: kafka(method) ?: jms(method) ?: rabbit(method) ?: scheduled(method) ?: event(method) ?:
-            exceptionHandler(method) ?: bean(method) ?: main(method)
+            graphQl(method) ?: grpc(method) ?: message(method) ?: webSocket(method) ?: sqs(method) ?: pulsar(method) ?: stream(method) ?:
+            servlet(method) ?: byInterface(method) ?: postConstruct(method) ?: exceptionHandler(method) ?: bean(method) ?: main(method)
     }
 
     /**
      * For a method nothing in the project calls: the library method it overrides or implements, through which that library
      * must call it. `Reconciler HTTPRouteReconciler.reconcile` for the Kubernetes client (apache/shenyu #9237), and the
-     * same for a servlet `Filter`, a Quartz `Job` or Spring's `Validator`. Null when it has no code to run, and for what
+     * same for a servlet `Filter` or Spring's `Validator`. Null when it has no code to run, and for what
      * Java itself declares: `Runnable.run`, `Comparable.compareTo` and `Object.toString` say nothing about where work
      * enters. Call inside a read action.
      */
@@ -88,19 +258,30 @@ object EntryPointDetector {
      */
     fun servedBy(method: PsiMethod): List<Pair<EntryPoint, PsiMethod>> {
         if (!CallTargets.isAbstract(method) || (mapping(method) ?: jaxRsMapping(method)) == null) return emptyList()
-        return CallTargets.implementationsOf(method).mapNotNull { implementation -> (spring(implementation) ?: jaxRs(implementation))?.let { it to implementation } }
+        return CallTargets.implementationsOf(method).filterNot(CallTargets::isAbstract).mapNotNull { implementation -> (spring(implementation) ?: jaxRs(implementation))?.let { it to implementation } }
     }
 
     /** A request mapping: its HTTP method(s) ("GET", "GET, POST", "ANY") and its paths as written (none: ""). */
     private class Mapping(val verbs: String, val paths: List<String>)
 
-    /** A Spring mapping on [method], or on the method it overrides when its class is a controller (Spring's own rule). */
+    /**
+     * A Spring mapping on [method], or on the method it overrides when its class is a controller (Spring's own rule). A client's method
+     * (`@FeignClient`) carries one too, for the request it sends: none comes in there. Of another method without a body it can't be told,
+     * so the walk up notes it and goes on to who calls it.
+     */
     private fun spring(method: PsiMethod): EntryPoint? {
+        val bodiless = CallTargets.isAbstract(method)
         val mapping = mapping(method)
-            ?: overridden(method).firstNotNullOfOrNull(::mapping)?.takeIf { !CallTargets.isAbstract(method) && method.containingClass?.let(::isController) == true }
+            ?: overridden(method).firstNotNullOfOrNull(::mapping)?.takeIf { !bodiless && method.containingClass?.let(::isController) == true }
             ?: return null
-        return http(mapping, method.containingClass, ::mapping)
+        if (bodiless && isClients(method)) return null
+        return http(mapping, method, ::isController, ::mapping).copy(alsoCalled = bodiless)
     }
+
+    /** Whether [method] sends the request its mapping describes: its interface is a client's, or one below it is (phase 7k). */
+    private fun isClients(method: PsiMethod): Boolean = ClientChains.isRemote(method) || method.containingClass?.let { cls ->
+        CallTargets.inheritorsOf(cls).any { it.isInterface && ClientChains.isRemote(it) }
+    } == true
 
     /**
      * A JAX-RS mapping on [method], else on the method it overrides (JAX-RS's own rule). A method with no body is a
@@ -109,15 +290,34 @@ object EntryPointDetector {
     private fun jaxRs(method: PsiMethod): EntryPoint? {
         if (CallTargets.isAbstract(method)) return null
         val mapping = jaxRsMapping(method) ?: overridden(method).firstNotNullOfOrNull(::jaxRsMapping) ?: return null
-        return http(mapping, method.containingClass, ::jaxRsMapping)
+        return http(mapping, method, { cls -> above(cls, ::jaxRsMapping) != null }, ::jaxRsMapping)
     }
 
-    /** [mapping] below the paths of [cls]: those [read] finds on it, else on the nearest class or interface above it. */
-    private fun http(mapping: Mapping, cls: PsiClass?, read: (PsiModifierListOwner) -> Mapping?): EntryPoint {
-        val classPaths = cls?.let { withParents(it).firstNotNullOfOrNull(read) }?.paths.orEmpty()
-        val paths = classPaths.ifEmpty { listOf("") }.flatMap { prefix -> mapping.paths.ifEmpty { listOf("") }.map { joinPath(prefix, it) } }
-        return EntryPoint(EntryPointKind.HTTP, "${mapping.verbs} ${paths.distinct().joinToString(", ")}")
+    /**
+     * [mapping] below the paths of each class that runs [method] and [serves] requests: those [read] finds on it, else on the nearest class or
+     * interface above it. With no such class in the project, below those of the class it is written in.
+     */
+    private fun http(mapping: Mapping, method: PsiMethod, serves: (PsiClass) -> Boolean, read: (PsiModifierListOwner) -> Mapping?): EntryPoint {
+        fun paths(cls: PsiClass?): List<String> = cls?.let { above(it, read) }?.paths.orEmpty().ifEmpty { listOf("") }
+            .flatMap { prefix -> mapping.paths.ifEmpty { listOf("") }.map { joinPath(prefix, it) } }.distinct()
+        return entered(EntryPointKind.HTTP, mapping.verbs, method) { cls -> if (serves(cls)) paths(cls) else null }
+            ?: EntryPoint(EntryPointKind.HTTP, "${mapping.verbs} ${paths(method.containingClass).joinToString(", ")}")
     }
+
+    /**
+     * What comes in to [method] at the [addresses] of each class that runs it (null: nothing comes in to that one). The address stands on the
+     * class, and a method written in a parent class is run by the ones below it: `BaseController.get` answers `/users/{id}` in a
+     * UserController (phase 7o). Null when nothing comes in to any.
+     */
+    private fun entered(kind: EntryPointKind, what: String, method: PsiMethod, alsoCalled: Boolean = false, addresses: (PsiClass) -> List<String>?): EntryPoint? {
+        val found = Receivers.running(method).mapNotNull { cls -> addresses(cls)?.let { cls to it } }.ifEmpty { return null }
+            .sortedWith(compareBy({ (cls, _) -> cls != method.containingClass }, { (_, at) -> at.joinToString() }, { (cls, _) -> Receivers.nameOf(cls) }))
+        val inherited = EntryPoint.Inherited(what, found.associate { (cls, at) -> Receivers.nameOf(cls) to at })
+        return EntryPoint(kind, inherited.label(), alsoCalled, inherited.takeIf { found.size > 1 })
+    }
+
+    /** What [read] finds on [cls], else on the nearest class or interface above it. */
+    private fun <T : Any> above(cls: PsiClass, read: (PsiClass) -> T?): T? = withParents(cls).firstNotNullOfOrNull(read)
 
     /** The methods [method] overrides or implements, the nearest first; a parent class's before an interface's. */
     private fun overridden(method: PsiMethod): Sequence<PsiMethod> =
@@ -149,13 +349,14 @@ object EntryPointDetector {
 
     /**
      * JAX-RS: a verb (`@GET`, or a team's own annotation that carries `@HttpMethod`) and a `@Path`, each optional. A method
-     * with only a `@Path` answers any verb: it returns the object that handles the rest of the request.
+     * with only a `@Path` answers any verb: it returns the object that handles the rest of the request, so one that returns nothing
+     * answers none (phase 7o).
      */
     private fun jaxRsMapping(owner: PsiModifierListOwner): Mapping? {
         val annotations = owner.modifierList?.annotations.orEmpty()
         val verbs = annotations.mapNotNull(::jaxRsVerb)
         val path = annotations.firstOrNull { isJaxRs(it, "Path") }
-        if (verbs.isEmpty() && path == null) return null
+        if (verbs.isEmpty() && (path == null || (owner as? PsiMethod)?.returnType == PsiTypes.voidType())) return null
         return Mapping(verbs.joinToString(", ").ifEmpty { "ANY" }, path?.let { strings(it, "value") }.orEmpty())
     }
 
@@ -215,11 +416,10 @@ object EntryPointDetector {
 
     /** `@KafkaListener` on the method, or `@KafkaHandler` on a method of a class that carries `@KafkaListener`. */
     private fun kafka(method: PsiMethod): EntryPoint? {
-        val listener = annotation(method, KAFKA_LISTENER)
-            ?: method.containingClass?.takeIf { annotation(method, KAFKA_HANDLER) != null }?.let { annotation(it, KAFKA_LISTENER) }
-            ?: return null
-        val topics = strings(listener, "topics").ifEmpty { strings(listener, "topicPattern") }
-        return EntryPoint(EntryPointKind.KAFKA, "Kafka ${topics.joinToString(", ").ifEmpty { "listener" }}")
+        fun topics(listener: PsiAnnotation) = strings(listener, "topics").ifEmpty { strings(listener, "topicPattern") }.ifEmpty { listOf("listener") }
+        annotation(method, KAFKA_LISTENER)?.let { return EntryPoint(EntryPointKind.KAFKA, "Kafka ${topics(it).joinToString(", ")}") }
+        if (annotation(method, KAFKA_HANDLER) == null) return null
+        return entered(EntryPointKind.KAFKA, "Kafka", method) { cls -> above(cls) { annotation(it, KAFKA_LISTENER) }?.let(::topics) }
     }
 
     private fun jms(method: PsiMethod): EntryPoint? {
@@ -229,11 +429,10 @@ object EntryPointDetector {
 
     /** `@RabbitListener` on the method (one or more), or `@RabbitHandler` on a method of a class that carries it. */
     private fun rabbit(method: PsiMethod): EntryPoint? {
-        val listeners = rabbitListeners(method).ifEmpty {
-            method.containingClass?.takeIf { annotation(method, RABBIT + "RabbitHandler") != null }?.let(::rabbitListeners).orEmpty()
-        }
-        if (listeners.isEmpty()) return null
-        return EntryPoint(EntryPointKind.RABBITMQ, "RabbitMQ ${listeners.flatMap(::queues).distinct().joinToString(", ").ifEmpty { "listener" }}")
+        fun queues(listeners: List<PsiAnnotation>) = listeners.flatMap(::queues).distinct().ifEmpty { listOf("listener") }
+        rabbitListeners(method).ifEmpty { null }?.let { return EntryPoint(EntryPointKind.RABBITMQ, "RabbitMQ ${queues(it).joinToString(", ")}") }
+        if (annotation(method, RABBIT + "RabbitHandler") == null) return null
+        return entered(EntryPointKind.RABBITMQ, "RabbitMQ", method) { cls -> above(cls) { rabbitListeners(it).ifEmpty { null } }?.let(::queues) }
     }
 
     private fun rabbitListeners(owner: PsiModifierListOwner): List<PsiAnnotation> {
@@ -254,21 +453,38 @@ object EntryPointDetector {
     private fun nameOf(annotation: PsiAnnotation): String? = strings(annotation, "value", "name").firstOrNull { it.isNotEmpty() }
 
     /** The annotations written as [annotation]'s [attribute]. */
-    private fun nested(annotation: PsiAnnotation, attribute: String): List<PsiAnnotation> =
+    internal fun nested(annotation: PsiAnnotation, attribute: String): List<PsiAnnotation> =
         annotation.findDeclaredAttributeValue(attribute)?.let(::values).orEmpty().filterIsInstance<PsiAnnotation>()
+
+    private val timeUnits = mapOf("NANOSECONDS" to "ns", "MICROSECONDS" to "µs", "MILLISECONDS" to "ms", "SECONDS" to "s", "MINUTES" to "min", "HOURS" to "h", "DAYS" to "days")
 
     private fun scheduled(method: PsiMethod): EntryPoint? {
         val scheduled = annotation(method, SCHEDULED) ?: return null
         val cron = strings(scheduled, "cron").firstOrNull()
-        val rate = strings(scheduled, "fixedRate", "fixedRateString").firstOrNull()
-        val delay = strings(scheduled, "fixedDelay", "fixedDelayString").firstOrNull()
+        val rate = time(scheduled, "fixedRate")
+        val delay = time(scheduled, "fixedDelay")
         val label = when {
             cron != null -> "Scheduled cron $cron"
-            rate != null -> "Scheduled every $rate ms"
-            delay != null -> "Scheduled $delay ms after each run"
+            rate != null -> "Scheduled every $rate"
+            delay != null -> "Scheduled $delay after each run"
             else -> "Scheduled"
         }
         return EntryPoint(EntryPointKind.SCHEDULED, label)
+    }
+
+    /**
+     * "5 s": the number in [scheduled]'s [attribute], with its `timeUnit`, else milliseconds. A text (`fixedRateString`) can have a unit of its own
+     * ("PT5S", "1h"), and what a setting like `${poll.rate}` says isn't known: then no unit is made up (phase 7q).
+     */
+    private fun time(scheduled: PsiAnnotation, attribute: String): String? {
+        val unit = scheduled.findDeclaredAttributeValue("timeUnit")?.text?.substringAfterLast('.')?.let { timeUnits[it] ?: it }
+        strings(scheduled, attribute).firstOrNull()?.let { return "$it ${unit ?: "ms"}" }
+        val text = strings(scheduled, attribute + "String").firstOrNull() ?: return null
+        return when {
+            text.toLongOrNull() != null -> "$text ${unit ?: "ms"}"
+            unit != null && "\${" in text -> "$text $unit"
+            else -> text
+        }
     }
 
     /** The event type comes from the annotation's classes, else from the method's first parameter. */
@@ -297,11 +513,137 @@ object EntryPointDetector {
         return name.endsWith("Exception") || name.endsWith("Error") || name == "Throwable"
     }
 
-    /** Spring calls a `@Bean` method once, when the application starts, to make the bean it returns. */
+    /**
+     * Spring calls a `@Bean` method once, when the application starts, to make the bean it returns. For three types of bean that
+     * is where work comes in (phase 7h): a runner's code runs at start-up, a Spring Batch job is started by name, and Spring Cloud
+     * Stream, where it is on the classpath, feeds messages to a `Consumer` or `Function`.
+     */
     private fun bean(method: PsiMethod): EntryPoint? {
         val bean = annotation(method, BEAN) ?: return null
-        val names = strings(bean, "name", "value").ifEmpty { listOf(method.name) }
-        return EntryPoint(EntryPointKind.BEAN, "Bean ${names.joinToString(", ")}")
+        val names = strings(bean, "name", "value").ifEmpty { listOf(method.name) }.joinToString(", ")
+        val returned = method.returnTypeElement?.innermostComponentReferenceElement?.let(::typeNames).orEmpty()
+        return when {
+            runners.any(returned::contains) -> EntryPoint(EntryPointKind.STARTUP, "At start-up ${method.containingClass?.name}.${method.name}")
+            batchJobs.any(returned::contains) -> EntryPoint(EntryPointKind.BATCH, "Batch job $names")
+            functions.any(returned::contains) && JavaPsiFacade.getInstance(method.project).findClass(STREAM_BRIDGE, method.resolveScope) != null ->
+                EntryPoint(EntryPointKind.STREAM, "Stream $names")
+            else -> EntryPoint(EntryPointKind.BEAN, "Bean $names")
+        }
+    }
+
+    /** `@QueryMapping` and its siblings; a `@SchemaMapping`'s type is its own, else its class's. The method's name is the default. */
+    private fun graphQl(method: PsiMethod): EntryPoint? {
+        fun named(annotation: PsiAnnotation, vararg attributes: String) =
+            attributes.firstNotNullOfOrNull { attribute -> strings(annotation, attribute).firstOrNull { it.isNotEmpty() } }
+        for ((name, operation) in graphQlRoots) {
+            val mapping = annotation(method, GRAPHQL + name) ?: continue
+            return EntryPoint(EntryPointKind.GRAPHQL, "GraphQL $operation ${named(mapping, "value", "name") ?: method.name}")
+        }
+        val field = annotation(method, SCHEMA_MAPPING) ?: annotation(method, GRAPHQL + "BatchMapping") ?: return null
+        val name = named(field, "value", "field") ?: method.name
+        named(field, "typeName")?.let { return EntryPoint(EntryPointKind.GRAPHQL, "GraphQL $it.$name") }
+        return entered(EntryPointKind.GRAPHQL, "GraphQL", method) { cls -> above(cls) { annotation(it, SCHEMA_MAPPING) }?.let { named(it, "typeName") }?.let { listOf("$it.$name") } }
+            ?: EntryPoint(EntryPointKind.GRAPHQL, "GraphQL field $name")
+    }
+
+    /** A method of the class protoc wrote for a service, overridden: the last parameter takes the answer. */
+    private fun grpc(method: PsiMethod): EntryPoint? {
+        val answers = method.parameterList.parameters.lastOrNull()?.type as? PsiClassType ?: return null
+        if (answers.className != "StreamObserver" || !method.hasModifierProperty(PsiModifier.PUBLIC)) return null
+        val base = withParents(method.containingClass ?: return null).firstNotNullOfOrNull { cls -> cls.extendsListTypes.firstOrNull { isGrpcBase(it.className) } } ?: return null
+        if (method.modifierList.findAnnotation("java.lang.Override") == null && method.findSuperMethods().isEmpty()) return null
+        return EntryPoint(EntryPointKind.GRPC, "gRPC ${base.className.removeSuffix(GRPC_BASE)}.${method.name}", alsoCalled = true)
+    }
+
+    /** Spring's `@MessageMapping` (STOMP over WebSocket, and RSocket) and `@SubscribeMapping`, below their class's `@MessageMapping`. */
+    private fun message(method: PsiMethod): EntryPoint? {
+        val mapping = annotation(method, MESSAGE_MAPPING)
+        val own = mapping ?: annotation(method, SUBSCRIBE_MAPPING) ?: return null
+        fun names(cls: PsiClass?): List<String> = cls?.let { above(it) { type -> annotation(type, MESSAGE_MAPPING) } }?.let { strings(it, "value") }.orEmpty().ifEmpty { listOf("") }
+            .flatMap { prefix -> strings(own, "value").ifEmpty { listOf("") }.map { joinMessage(prefix, it) } }.filter(String::isNotEmpty).distinct().ifEmpty { listOf(method.name) }
+        val what = if (mapping != null) "Message" else "Subscribe"
+        return entered(EntryPointKind.WEBSOCKET, what, method, addresses = ::names) ?: EntryPoint(EntryPointKind.WEBSOCKET, "$what ${names(method.containingClass).joinToString(", ")}")
+    }
+
+    /** STOMP's destinations are paths; RSocket's routes have dots. */
+    private fun joinMessage(prefix: String, name: String): String = when {
+        prefix.isEmpty() || name.isEmpty() -> prefix + name
+        '/' in prefix || '/' in name -> "${prefix.trimEnd('/')}/${name.trimStart('/')}"
+        else -> "$prefix.$name"
+    }
+
+    /** `@OnMessage` and its siblings, with the path of the class's `@ServerEndpoint`; a client's class has none. */
+    private fun webSocket(method: PsiMethod): EntryPoint? {
+        val what = webSocketEvents.firstOrNull { (name, _) -> webSocket.any { annotation(method, it + name) != null } }?.second ?: return null
+        val cls = method.containingClass ?: return null
+        return entered(EntryPointKind.WEBSOCKET, "WebSocket $what", method) { type ->
+            webSocket.firstNotNullOfOrNull { annotation(type, it + "server.ServerEndpoint") }?.let { strings(it, "value").take(1) }?.ifEmpty { null }
+        }
+            ?: EntryPoint(EntryPointKind.WEBSOCKET, "WebSocket $what (${cls.name})")
+    }
+
+    private fun sqs(method: PsiMethod): EntryPoint? {
+        val listener = sqsListeners.firstNotNullOfOrNull { annotation(method, it) } ?: return null
+        return EntryPoint(EntryPointKind.SQS, "SQS ${strings(listener, "value", "queueNames").joinToString(", ").ifEmpty { "listener" }}")
+    }
+
+    private fun pulsar(method: PsiMethod): EntryPoint? {
+        val listener = pulsarListeners.firstNotNullOfOrNull { annotation(method, it) } ?: return null
+        return EntryPoint(EntryPointKind.PULSAR, "Pulsar ${strings(listener, "topics", "topicPattern").joinToString(", ").ifEmpty { "listener" }}")
+    }
+
+    private fun stream(method: PsiMethod): EntryPoint? {
+        val listener = annotation(method, STREAM_LISTENER) ?: return null
+        return EntryPoint(EntryPointKind.STREAM, "Stream ${strings(listener, "value", "target").joinToString(", ").ifEmpty { "listener" }}")
+    }
+
+    /** `doGet` and its siblings of an `HttpServlet`, with the paths its `@WebServlet` gives; one registered in code has none here. */
+    private fun servlet(method: PsiMethod): EntryPoint? {
+        val verb = servletVerbs[method.name] ?: return null
+        val cls = method.containingClass ?: return null
+        if (method.parameterList.parametersCount != 2 || !isInherited(method) || servlets.none { it + "http.HttpServlet" in typesAbove(cls) }) return null
+        return entered(EntryPointKind.HTTP, verb, method, alsoCalled = true) { type ->
+            servlets.firstNotNullOfOrNull { annotation(type, it + "annotation.WebServlet") }?.let { strings(it, "value", "urlPatterns") }?.ifEmpty { null }
+        }
+            ?: EntryPoint(EntryPointKind.HTTP, "$verb (servlet ${cls.name})", alsoCalled = true)
+    }
+
+    /** A method the library calls through its own interface or parent class, for the types in [interfaces]. */
+    private fun byInterface(method: PsiMethod): EntryPoint? {
+        val candidates = interfacesByMethod[method.name]?.filter { it.parameters == method.parameterList.parametersCount } ?: return null
+        val cls = method.containingClass ?: return null
+        if (candidates.isEmpty() || !isInherited(method)) return null
+        val above = typesAbove(cls)
+        val through = candidates.firstOrNull { it.type in above } ?: return null
+        // An overload with as many parameters is the class's own. Only a library that is there can tell
+        if (withParents(cls).any { it.qualifiedName == through.type } && method.findSuperMethods().isEmpty()) return null
+        return EntryPoint(through.kind, through.label(cls.name.orEmpty(), method), alsoCalled = true)
+    }
+
+    private fun postConstruct(method: PsiMethod): EntryPoint? =
+        if (postConstructs.none { annotation(method, it) != null }) null
+        else EntryPoint(EntryPointKind.STARTUP, "At start-up ${method.containingClass?.name.orEmpty()}.${method.name}", alsoCalled = true)
+
+    /** It can be what a library calls through a type: it has code to run and isn't the class's own business. */
+    private fun isInherited(method: PsiMethod): Boolean =
+        !CallTargets.isAbstract(method) && !method.hasModifierProperty(PsiModifier.STATIC) && !method.hasModifierProperty(PsiModifier.PRIVATE)
+
+    /** The full names of the types above [cls], of those that don't resolve too. */
+    private fun typesAbove(cls: PsiClass): Set<String> = withParents(cls).flatMap { type ->
+        listOfNotNull(type.extendsList, type.implementsList).asSequence().flatMap { it.referenceElements.asSequence() }.flatMap(::typeNames)
+    }.toSet()
+
+    /**
+     * The full name of the type [written] in the code. When it doesn't resolve (a library that isn't there), what its import says,
+     * else each package imported whole; a name nothing explains is nobody's.
+     */
+    private fun typeNames(written: PsiJavaCodeReferenceElement): List<String> {
+        (written.resolve() as? PsiClass)?.let { return listOfNotNull(it.qualifiedName) }
+        val name = written.referenceName ?: return emptyList()
+        if (written.isQualified) return listOf(written.qualifiedName)
+        val file = written.containingFile as? PsiJavaFile ?: return emptyList()
+        JavaMembers.importedNames(file)[name]?.let { return listOf(it) }
+        return file.importList?.importStatements.orEmpty().filter { it.isOnDemand }.mapNotNull { it.qualifiedName }.map { "$it.$name" }
     }
 
     /**
@@ -316,10 +658,10 @@ object EntryPointDetector {
         return EntryPoint(EntryPointKind.MAIN, "main ${cls.name.orEmpty()}")
     }
 
-    private fun annotation(owner: PsiModifierListOwner, fqn: String): PsiAnnotation? =
+    internal fun annotation(owner: PsiModifierListOwner, fqn: String): PsiAnnotation? =
         owner.modifierList?.annotations?.firstOrNull { isAnnotation(it, fqn) }
 
-    private fun isAnnotation(annotation: PsiAnnotation, fqn: String): Boolean {
+    internal fun isAnnotation(annotation: PsiAnnotation, fqn: String): Boolean {
         val ref = annotation.nameReferenceElement ?: return false
         val simpleName = fqn.substringAfterLast('.')
         if (ref.referenceName != simpleName) return false
@@ -343,7 +685,7 @@ object EntryPointDetector {
         return emptyList()
     }
 
-    private fun values(value: PsiAnnotationMemberValue): List<PsiAnnotationMemberValue> =
+    internal fun values(value: PsiAnnotationMemberValue): List<PsiAnnotationMemberValue> =
         if (value is PsiArrayInitializerMemberValue) value.initializers.toList() else listOf(value)
 
     /** A constant's value (`ORDERS + "/{id}"` → `/orders/{id}`), else the code as written. */

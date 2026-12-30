@@ -17,6 +17,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchCommit
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.FileChangeStatus
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.Effort
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowMap
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.MethodNode
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.ReadingItem
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.ReadingSection
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.Hint
@@ -24,6 +25,9 @@ import io.github.ravivarmachaluvadi.reviewbuddy.hints.HintKind
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedMember
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
+import io.github.ravivarmachaluvadi.reviewbuddy.testing.MethodTests
+import io.github.ravivarmachaluvadi.reviewbuddy.testing.TestMap
+import io.github.ravivarmachaluvadi.reviewbuddy.testing.TestPoint
 import io.github.ravivarmachaluvadi.reviewbuddy.tour.TourFileAtHead
 import io.github.ravivarmachaluvadi.reviewbuddy.tour.TourFiles
 import io.github.ravivarmachaluvadi.reviewbuddy.tour.TourNote
@@ -99,9 +103,10 @@ class TooltipsTest : BasePlatformTestCase() {
             FlowMap(emptyList(), listOf(method, method.copy(key = "shop.A#b()")).map { ReadingItem(it, path, ReadingSection.NO_FLOW, null, "why $evil") }, Effort.score(1, 0, 0, 1)),
             hints = listOf(Hint(HintKind.CONFIG_KEY, "a hint $evil", path, 1, member = method)),
             tour = TourFileAtHead(".reviewbuddy/tours/feature/x.json", notes),
+            tests = TestMap(mapOf(method.key to MethodTests(listOf(MethodNode("shop.ATest#t()", "ATest.$evil", null, null)), 1)), mapOf(method.key to listOf(TestPoint("branch `$evil`", 1)))),
         )
         val model = BranchReviewModel(project).also { Disposer.register(testRootDisposable, it) }
-        val panels = listOf(OverviewPanel(project, model), FlowsPanel(project, model), HintsPanel(project, model) { _, _ -> }, TourPanel(project, model, go = { _, _, _ -> }, ask = { _, _ -> null }))
+        val panels = listOf(OverviewPanel(project, model), FlowsPanel(project, model), HintsPanel(project, model) { _, _ -> }, WhatToTestPanel(project, model), TourPanel(project, model, go = { _, _, _ -> }, ask = { _, _ -> null }))
         panels.forEach { Disposer.register(testRootDisposable, it) }
         model.showForTests(snapshot)
         for (panel in panels) {
