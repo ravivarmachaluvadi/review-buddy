@@ -1,0 +1,10 @@
+[
+{
+"name": "hapifhir-8217",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "ProfWays12.kt.txt",
+"heap": "4g",
+"folder": "prof-hapi"
+}
+]
