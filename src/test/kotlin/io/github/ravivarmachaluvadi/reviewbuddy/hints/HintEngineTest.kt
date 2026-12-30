@@ -66,7 +66,7 @@ class HintEngineTest : HintTestCase() {
                 "PUBLIC_SIGNATURE src/main/java/shop/OrderService.java:7 OrderService.placeOrder(Order, String): parameters changed, was placeOrder(Order) · callers not counted (not found in the open project)",
                 "PUBLIC_METHOD_DELETED src/main/java/shop/OrderService.java: OrderService.cancel(Order) deleted",
                 "REPOSITORY_QUERY src/main/java/shop/OrderRepository.java:6 OrderRepository.findByCode(String) added: query made from the method name",
-                "MIGRATION src/main/resources/db/migration/V2__add_discount.sql: V2__add_discount.sql added: runs once on every database at the next deploy",
+                "MIGRATION src/main/resources/db/migration/V2__add_discount.sql: V2__add_discount.sql added: runs once on every database at the next deploy. It changes orders",
                 "EMPTY_CATCH src/main/java/shop/OrderService.java:10 OrderService.placeOrder(Order, String): empty catch (IllegalArgumentException e) swallows the error",
                 "CONFIG_KEY src/main/resources/application.yml:4 application.yml: new key discount.max-percent",
                 "CONFIG_KEY_REMOVED src/main/resources/application.yml: application.yml: key legacy.coupons removed",
@@ -141,6 +141,42 @@ class HintEngineTest : HintTestCase() {
     }
 
     /** An empty branch reads nothing and finds nothing (never a false "no risks" built from files it didn't read). */
+    /**
+     * Phase 8h: a class begins to read keys that files the branch didn't touch set already. A file for one profile and another module's file don't
+     * count, and a module without a file of its own takes the others'.
+     */
+    fun testAKeyTheConfigurationHadIsNotNew() {
+        fun reads(name: String, vararg keys: String) = "package shop;\nimport org.springframework.beans.factory.annotation.Value;\npublic class $name {\n" +
+            keys.withIndex().joinToString("") { (i, key) -> "    @Value(\"\${$key}\") String v$i;\n" } + "}\n"
+        val repo = newRepo()
+        write(repo, "web/src/main/resources/application.yml", "order:\n  maxPercent: 20\n  max-items: 9\nhosts:\n  - a\nshop:\n  name: x\n")
+        write(repo, "web/src/main/resources/bootstrap.properties", "vault.url=http://vault\n")
+        write(repo, "web/src/main/resources/application-dev.yml", "order:\n  secret: x\n")
+        write(repo, "web/src/test/resources/application.yml", "only:\n  tests: 1\n")
+        write(repo, "stock/src/main/resources/application.yml", "stock:\n  url: http://stock\n")
+        write(repo, "web/src/main/java/shop/Web.java", reads("Web"))
+        write(repo, "common/src/main/java/shop/Common.java", reads("Common"))
+        commitAll(repo, "base")
+        git(repo, "checkout", "-q", "-b", "feature/values")
+        write(repo, "web/src/main/java/shop/Web.java", reads("Web", "order.max-percent", "order.maxPercent", "order.maxItems", "hosts[0]", "vault.url", "shop", "order.secret", "only.tests", "stock.url", "late"))
+        write(repo, "common/src/main/java/shop/Common.java", reads("Common", "stock.url", "vault.url", "order.secret", "only.tests"))
+        write(repo, "web/src/main/resources/application.yml", "order:\n  maxPercent: 20\n  max-items: 9\nhosts:\n  - a\nshop:\n  name: x\nlate: 1\n")
+        commitAll(repo, "values")
+
+        val diffService = project.service<BranchDiffService>()
+        val map = ChangeMapBuilder.build(project, repo.toPath(), diffService.compare(repo.toPath()) as BranchDiff)
+        val before = diffService.gitProcessCount
+        val hints = HintEngine(project).build(repo.toPath(), map)
+        assertEquals("git processes started: the rules' texts, the list of files, the base's configuration", 3, diffService.gitProcessCount - before)
+        assertEquals(
+            listOf(
+                "Common.v2 reads new key order.secret", "Common.v3 reads new key only.tests", "Web.v2 reads new key order.maxItems", "Web.v5 reads new key shop", "Web.v6 reads new key order.secret",
+                "Web.v7 reads new key only.tests", "Web.v8 reads new key stock.url", "Web.v9 reads new key late", "application.yml: new key late",
+            ),
+            hints.filter { it.kind == HintKind.CONFIG_KEY }.map { it.text.substringBefore(" (") },
+        )
+    }
+
     fun testNoChangesReadsNothing() {
         val repo = newRepo()
         write(repo, "README.md", "# Shop\n")

@@ -12,6 +12,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.util.concurrency.AppExecutorUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowMap
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedMember
 import io.github.ravivarmachaluvadi.reviewbuddy.tour.TourBuilder
@@ -39,6 +40,12 @@ sealed interface Tickable {
         override val key: String get() = fileKey(path)
     }
 
+    /**
+     * A member or file of one commit (phase 7b). A commit never changes, so its ticks need no fingerprint: with one of the
+     * file on disk, any later edit would take the tick back.
+     */
+    data class AtCommit(override val key: String) : Tickable
+
     companion object {
         fun fileKey(path: String): String = "file:$path"
     }
@@ -59,7 +66,7 @@ class ReviewTicks(private val project: Project, private val parent: Disposable) 
 
     private val state: ReviewState get() = project.service()
 
-    /** The branch the ticks are for; null while nothing is tracked. */
+    /** What the ticks are for ([io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiff.tickName]); null while nothing is tracked. */
     var branch: String? = null
         private set
 
@@ -220,6 +227,7 @@ class ReviewTicks(private val project: Project, private val parent: Disposable) 
     private fun fingerprint(item: Tickable): String = when (item) {
         is Tickable.Member -> ReviewFingerprint.of(project, item.member)
         is Tickable.Statement -> ReviewFingerprint.ofStatement(LocalFileSystem.getInstance().findFileByNioFile(item.root.resolve(item.path)), item.member)
+        is Tickable.AtCommit -> ReviewFingerprint.AT_COMMIT
         is Tickable.WholeFile -> ReviewFingerprint.ofFile(LocalFileSystem.getInstance().findFileByNioFile(item.root.resolve(item.path)))
     }
 
@@ -238,7 +246,11 @@ class ReviewTicks(private val project: Project, private val parent: Disposable) 
          * What can be ticked on a compared branch: each changed member of the reading order (an SQL statement read from
          * its mapper file), then each changed file the Tour shows as a step of its own.
          */
-        fun items(root: Path, map: ChangeMap, flows: FlowMap): List<Tickable> =
+        fun items(root: Path, map: ChangeMap, flows: FlowMap): List<Tickable> = ofFilesOnDisk(root, map, flows).let { items ->
+            if (map.diff.scope is CompareScope.Commit) items.map { Tickable.AtCommit(it.key) } else items
+        }
+
+        private fun ofFilesOnDisk(root: Path, map: ChangeMap, flows: FlowMap): List<Tickable> =
             flows.readingOrder.map { if (it.member.isStatement) Tickable.Statement(root, it.path, it.member) else Tickable.Member(it.member) } +
                 TourBuilder.otherFiles(map, flows).map { Tickable.WholeFile(root, it.file.path) }
     }

@@ -1,0 +1,146 @@
+[
+{
+"name": "8t what the class behind every repository adds is a query by its name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "baseCode(repository, method) != null -> By.BASE",
+"new": "baseCode(repository, method) != null -> By.NAME",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8t every call of the base class's methods counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "By.BASE -> return asks(on, method) && isAboutEntities(method, place)",
+"new": "By.BASE -> return isAboutEntities(method, place)",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8t a helper of the base class isn't followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "(isOwn || target.body != null) && asks(",
+"new": "isOwn && asks(",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8t a database's own class isn't known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "?.let(ASKED::containsMatchIn) == true -> true",
+"new": "?.let(ASKED::containsMatchIn) == true -> false",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8t a method that calls itself has no end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "if (!seen.add(code)) return false",
+"new": "seen.add(code)",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8t getClass asks the database",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "it.qualifiedName != \"java.lang.Object\" && ",
+"new": "",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8t the base class through an interface of the project",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": " || by(it, method) == By.BASE && asks(it, method)",
+"new": "",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8t a library's filter is named at the project's events",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "it.decides && !(it.isLibrarys && event.cls?.let(ProjectCode::isSource) == true)",
+"new": "it.decides",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8t a library's filter is named at no event",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "it.isLibrarys && event.cls?.let(ProjectCode::isSource) == true",
+"new": "it.isLibrarys",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8t the project's own filter isn't named",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": ".none { ProjectCode.isSource(it) }",
+"new": ".any()",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8t StreamBridge isn't known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/OutsideCalls.kt",
+"old": "            listOf(\"org.springframework.cloud.stream.function.StreamBridge\", \"org.springframework.cloud.stream.function.StreamOperations\") to listOf(\"send\"),\n",
+"new": "",
+"test": [
+"OutsideCallsTest"
+]
+},
+{
+"name": "8t a deleted method is named where git moved the file",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/HintEngine.kt",
+"old": "member.baseLine, member, basePath = file.basePath)",
+"new": "member.baseLine, member)",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8t a part answers a method of its name with other types",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "!CallTargets.isAbstract(it) && isAlike(it, method) }\n",
+"new": "!CallTargets.isAbstract(it) }\n",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8t every call of a method the project's interface writes out counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "if (!ProjectCode.isSource(method) || !asks(on, method)) return false",
+"new": "if (!ProjectCode.isSource(method)) return false",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8t a library's method that the project replaces is listed twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "if (!ProjectCode.isSource(method) || !asks(on, method)) return false",
+"new": "if (!asks(on, method)) return false",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8t a call that two interfaces declare isn't read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": " ?: called.multiResolve(false).firstOrNull { it.isValidResult }?.element",
+"new": "",
+"test": [
+"RepositoryCallsTest"
+]
+}
+]
