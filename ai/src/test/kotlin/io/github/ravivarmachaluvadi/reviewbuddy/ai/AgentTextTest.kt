@@ -2,7 +2,9 @@ package io.github.ravivarmachaluvadi.reviewbuddy.ai
 
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchCommit
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiff
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.DemoShop
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EffortScore
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPoint
@@ -11,9 +13,11 @@ import io.github.ravivarmachaluvadi.reviewbuddy.graph.Flow
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowBuilder
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowMap
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowStep
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.MessageName
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.MethodNode
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.RemovedCall
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SpringStubs
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.UnlinkedSend
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 import io.github.ravivarmachaluvadi.reviewbuddy.ui.ReviewSnapshot
 import java.nio.file.Path
@@ -63,6 +67,28 @@ class AgentTextTest : LightJavaCodeInsightFixtureTestCase() {
         assertTrue(text, "reviewbuddy_get_flow" in text)
         assertTrue(text, "Changed, but on no flow: " in text && "- OrderService.cancel(Order) · Deleted · src/main/java/shop/order/OrderService.java" in text)
         assertTrue(text, "Changed tests: 2" in text)
+    }
+
+    /** Phase 7c: a topic's name out of a configuration file stays in the project; its key is in the code. */
+    fun testAMessageIsToldWithoutTheValueOfItsKey() {
+        val name = MessageName("Kafka secret-topic", "Kafka \${topics.orders}")
+        val on = step("Pay.on").copy(byMessage = name)
+        val text = AgentText.flow(ready(flow("GET /a", step("A.a", ChangeKind.MODIFIED, on).copy(sends = listOf(UnlinkedSend(name, "no listener"))))), "1").text
+        assertTrue(text, "  - sends to Kafka \${topics.orders} · no listener\n  - Pay.on · by message, Kafka \${topics.orders} · src/A.java:5" in text)
+        assertFalse(text, "secret-topic" in text)
+    }
+
+    /** Phase 7b: an agent told of one commit, or of uncommitted work, must not take it for the whole branch. */
+    fun testAPartOfTheBranchIsNamedAsOne() {
+        val whole = ready(flow("GET /a", step("A.a", ChangeKind.MODIFIED)))
+        fun text(change: (BranchDiff) -> BranchDiff) = AgentText.list(whole.copy(map = whole.map.copy(diff = change(whole.map.diff)))).text
+        assertTrue("Compared at the branch's last commit." in text { it })
+        val commit = text { it.copy(scope = CompareScope.Commit("0123456789abcdef"), commit = BranchCommit("0123456", "Fix\nit")) }
+        assertTrue(commit, "Only a part of the branch: commit 0123456 (Fix it) on feature/x\n" in data(commit))
+        assertTrue(commit, "Only one commit of the branch, on the flows of today's code." in commit)
+        val uncommitted = text { it.copy(scope = CompareScope.Uncommitted) }
+        assertTrue(uncommitted, "Only a part of the branch: what isn't committed yet on feature/x\n" in data(uncommitted))
+        assertFalse(uncommitted, "branch's last commit" in uncommitted)
     }
 
     fun testAFlowHasItsStepsPlacesAndChangesAndNoCode() {

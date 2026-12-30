@@ -9,26 +9,19 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.DefaultActionGroup
-import com.intellij.openapi.actionSystem.ToggleAction
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.ide.CopyPasteManager
-import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.SimpleToolWindowPanel
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.CheckboxTree
 import com.intellij.ui.CheckboxTreeBase
 import com.intellij.ui.CheckboxTreeListener
 import com.intellij.ui.CheckedTreeNode
-import com.intellij.ui.ColorUtil
-import com.intellij.ui.DoubleClickListener
-import com.intellij.ui.JBColor
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBLabel
 import com.intellij.util.ui.JBUI
-import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.tree.TreeUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.EditGroup
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.FileReview
@@ -50,9 +43,6 @@ import io.github.ravivarmachaluvadi.reviewbuddy.review.ReviewState
 import org.jetbrains.annotations.TestOnly
 import java.awt.BorderLayout
 import java.awt.datatransfer.StringSelection
-import java.awt.event.KeyAdapter
-import java.awt.event.KeyEvent
-import java.awt.event.MouseEvent
 import javax.swing.JPanel
 import javax.swing.JTree
 import javax.swing.tree.DefaultMutableTreeNode
@@ -148,7 +138,7 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
         flows = null
         steps = emptyList()
         setRows(emptyList())
-        header.text = html(title, detail)
+        header.text = TreeTabs.header(title, detail)
         header.toolTipText = null
         tree.emptyText.text = title
     }
@@ -167,7 +157,7 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
         rows.forEach { root.add(node(it)) }
         (tree.model as DefaultTreeModel).reload()
         // A big branch starts with only its flows and sections showing
-        if (count(rows) <= EXPAND_ALL_UP_TO) TreeUtil.expandAll(tree) else TreeUtil.expand(tree, 1)
+        TreeTabs.unfold(tree)
         // In a long section the classes come first, folded: a flat list of a hundred changes says little (phase 6a)
         TreeUtil.treeNodeTraverser(root).filterIsInstance<RowNode>()
             .filter { it.row.file != null && ((it.parent as? RowNode)?.row?.changes ?: 0) > CLASSES_OPEN_UP_TO }
@@ -183,8 +173,6 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
         row.children.forEach { node.add(node(it)) }
         return node
     }
-
-    private fun count(rows: List<FlowsRow>): Int = rows.sumOf { 1 + count(it.children) }
 
     // ---- ticks ----
 
@@ -216,8 +204,8 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
     private fun updateHeader() {
         val found = flows ?: return
         progress = progressText()
-        val note = if (ready?.importing == true) "The project is still being imported, so flows may be missing." else ""
-        header.text = html("Effort ${found.effort.score} of 5 · $progress", found.effort.breakdown, note)
+        val note = if (ready?.importing == true) "The project is still being imported, so flows may be missing." else listOfNotNull(FlowText.guessed(found)?.replace("of them", "of the entry points"), FlowText.farther(found), FlowText.deeper(found.flows)).joinToString("") { "$it. " }.trim()
+        header.text = TreeTabs.header("Effort ${found.effort.score} of 5 · $progress", found.effort.breakdown, note)
         header.toolTipText = found.effort.breakdown
     }
 
@@ -259,7 +247,7 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
      */
     private fun open(row: FlowsRow) {
         val ready = ready ?: return
-        val item = row.item ?: row.lead ?: row.method?.let { method -> flows?.readingOrder?.firstOrNull { it.member.key == method.key } }
+        val item = row.item ?: row.lead ?: row.method?.let { method -> flows?.itemByKey?.get(method.key) }
         if (item != null) {
             reviewOf(item)?.let { navigator.open(ready, it, item.member) }
         } else {
@@ -274,23 +262,9 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
     }
 
     private fun installOpenGestures() {
-        object : DoubleClickListener() {
-            override fun onDoubleClick(event: MouseEvent): Boolean {
-                val path = tree.getPathForLocation(event.x, event.y) ?: return false
-                val row = (path.lastPathComponent as? DefaultMutableTreeNode)?.userObject as? FlowsRow ?: return false
-                if (row.item == null && row.method == null) {
-                    if (tree.isExpanded(path)) tree.collapsePath(path) else tree.expandPath(path)
-                } else {
-                    open(row)
-                }
-                return true
-            }
-        }.installOn(tree)
-        tree.addKeyListener(object : KeyAdapter() {
-            override fun keyPressed(e: KeyEvent) {
-                if (e.keyCode == KeyEvent.VK_ENTER) selectedRow()?.let { open(it); e.consume() }
-            }
-        })
+        fun opened(node: DefaultMutableTreeNode, wanted: (FlowsRow) -> Boolean) = (node.userObject as? FlowsRow)?.takeIf(wanted)?.let(::open) != null
+        // A same-edit group folds on a double-click; Enter opens its first member
+        TreeTabs.openWith(tree, doubleClick = { node -> opened(node) { it.item != null || it.method != null } }, enter = { node -> opened(node) { true } })
     }
 
     private fun toolbarActions(): DefaultActionGroup {
@@ -321,13 +295,9 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
             }.also { it.registerCustomShortcutSet(ActionManager.getInstance().getAction("EditSource").shortcutSet, this) },
             actions.createExpandAllAction(expander, tree),
             actions.createCollapseAllAction(expander, tree),
-            object : ToggleAction("Show Simple Calls", "Show getters, setters, builder steps, exception constructors and result holders", AllIcons.Actions.ToggleVisibility), DumbAware {
-                override fun getActionUpdateThread() = ActionUpdateThread.EDT
-                override fun isSelected(e: AnActionEvent) = showSimpleCalls
-                override fun setSelected(e: AnActionEvent, state: Boolean) {
-                    showSimpleCalls = state
-                    redraw()
-                }
+            DiagramActions.toggle("Show Simple Calls", "Show getters, setters, builder steps, exception constructors and result holders", AllIcons.Actions.ToggleVisibility, { showSimpleCalls }) {
+                showSimpleCalls = it
+                redraw()
             },
             DefaultActionGroup("Copy as Mermaid", true).apply {
                 templatePresentation.description = "Copy the selected flow as a Mermaid diagram, e.g. to open in Flow Lens or paste into a pull request"
@@ -338,7 +308,7 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
                         e.presentation.isEnabled = selectedFlow() != null
                     }
                     override fun actionPerformed(e: AnActionEvent) {
-                        selectedFlow()?.let { copy(MermaidGenerator.flowchart(it, showSimpleCalls).source) }
+                        selectedFlow()?.let { copy(MermaidGenerator.flowchart(it, showSimpleCalls, conditions = model.showConditions).source) }
                     }
                 })
                 add(object : DumbAwareAction("Sequence Diagram", "Copy the selected flow as a Mermaid sequence diagram (in parts when it is wide)", null) {
@@ -416,7 +386,7 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
         val diff = ready?.map?.diff ?: return null
         val ticked = TreeUtil.treeNodeTraverser(root).filterIsInstance<TickNode>().filter { it.isChecked }.map { it.row.item!!.member.key }.toSet()
         val stale = found.readingOrder.filter(::isOutdated).map { it.member.key }.toSet()
-        return FlowsTree.text(diff.branch, diff.base, found.effort, progressText(), FlowsTree.build(found, showSimpleCalls, groups), ticked::contains, stale::contains)
+        return FlowsTree.text(OverviewText.what(diff), found.effort, progressText(), FlowsTree.build(found, showSimpleCalls, groups), ticked::contains, stale::contains)
     }
 
     /** Selects the first row with [label], as a click on it does. */
@@ -514,6 +484,11 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
                     text.append("  ${flowsRow.detail}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
                     toolTipText = plainTooltip(flowsRow.file)
                 }
+                flowsRow.send != null -> {
+                    text.icon = AllIcons.General.Information
+                    text.append(flowsRow.label, SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                    text.append("  ${flowsRow.detail}", SimpleTextAttributes.GRAYED_ITALIC_ATTRIBUTES)
+                }
                 flowsRow.method == null -> {
                     text.append(flowsRow.label, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES)
                     text.append("  ${flowsRow.detail}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
@@ -530,17 +505,7 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
     }
 
     private companion object {
-        const val EXPAND_ALL_UP_TO = 300
-
         /** How many changes "Not on any flow" or "Tests" may have for its classes to start open. */
         const val CLASSES_OPEN_UP_TO = 20
-
-        /** A bold first line and a grey second one. */
-        fun html(title: String, detail: String, note: String = ""): String {
-            val grey = ColorUtil.toHex(UIUtil.getContextHelpForeground())
-            val second = if (detail.isEmpty()) "" else "<br><span style='color:#$grey'>${StringUtil.escapeXmlEntities(detail)}</span>"
-            val third = if (note.isEmpty()) "" else "<br>${StringUtil.escapeXmlEntities(note)}"
-            return "<html><b>${StringUtil.escapeXmlEntities(title)}</b>$second$third</html>"
-        }
     }
 }
