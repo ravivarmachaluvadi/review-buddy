@@ -1,0 +1,42 @@
+[
+{
+"name": "lilishop-80",
+"sections": "tx,tables,mig",
+"os": "ubuntu-latest",
+"template": "Fresh12-lilishop-80.txt",
+"heap": "4g",
+"folder": "fresh12-b"
+},
+{
+"name": "himarket-233",
+"sections": "tx,tables,mig",
+"os": "ubuntu-latest",
+"template": "Fresh12-himarket-233.txt",
+"heap": "4g",
+"folder": "fresh12-b"
+},
+{
+"name": "webapi-2500",
+"sections": "tables,mig",
+"os": "ubuntu-latest",
+"template": "Fresh12-webapi-2500.txt",
+"heap": "5g",
+"folder": "fresh12-b"
+},
+{
+"name": "orcid-7655",
+"sections": "tables,mig",
+"os": "ubuntu-latest",
+"template": "Fresh12-orcid-7655.txt",
+"heap": "5g",
+"folder": "fresh12-b"
+},
+{
+"name": "cognora-398",
+"sections": "tables,mig",
+"os": "ubuntu-latest",
+"template": "Fresh12-cognora-398.txt",
+"heap": "5g",
+"folder": "fresh12-b"
+}
+]

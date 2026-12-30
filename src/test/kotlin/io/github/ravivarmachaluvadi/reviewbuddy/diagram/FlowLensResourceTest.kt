@@ -23,7 +23,12 @@ class FlowLensResourceTest : TestCase() {
 
     fun testItHasTheEmbedModeTheDiagramTabUses() {
         assertTrue("embed mode switch", "embed=1" in page || "get('embed')" in page)
-        listOf("window.FlowLens", "load:", "select:", "onOpen:", "onWalk:").forEach { assertTrue("missing $it", it in page) }
+        listOf("window.FlowLens", "load:", "select:", "pinch:", "onOpen:", "onWalk:").forEach { assertTrue("missing $it", it in page) }
+    }
+
+    /** Phase 7i. What typing there does is checked in personal-apps (check-flow-lens.py). */
+    fun testTheZoomIsAFieldToTypeIn() {
+        assertTrue(Regex("""<input id="zoomLbl"[^>]* aria-label="Zoom in percent"""").containsMatchIn(page))
     }
 
     fun testItHasMermaidInsideAndLoadsNothingFromOutside() {
