@@ -1,0 +1,137 @@
+[
+{
+"name": "8e3 a table twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableChanges.kt",
+"old": ".distinctBy { it.lowercase() }",
+"new": "",
+"test": [
+"MigrationRuleTest"
+]
+},
+{
+"name": "8o the library's own do not count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "alike.any { !ProjectCode.isSource(it) } || isSpringData(repository) && ",
+"new": "isSpringData(repository) && ",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8o behind any class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "|| isSpringData(repository) && BEHIND_EACH",
+"new": "|| BEHIND_EACH",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8o any number of values behind each",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "BEHIND_EACH[method.name]?.contains(method.parameterList.parametersCount) == true",
+"new": "method.name in BEHIND_EACH",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8o a part for any entity counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": ".filterNot { it.hasTypeParameters() }",
+"new": ".toList()",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8o parameters exactly the same",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "TypeConversionUtil.isAssignable(first, second) || TypeConversionUtil.isAssignable(second, first)",
+"new": "first == second",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8o one way of assigning",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "TypeConversionUtil.isAssignable(first, second) || TypeConversionUtil.isAssignable(second, first)",
+"new": "TypeConversionUtil.isAssignable(second, first)",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8o without Spring what repeats the library's",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "!ProjectCode.isSource(method) || CallTargets.isAbstract(method) && repeatsLibrary(method) && !hasQuery(method)\n",
+"new": "!ProjectCode.isSource(method)\n",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8o names are searched everywhere",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "}, Searches.java(GlobalSearchScope.projectScope(project)), name, UsageSearchContext.IN_CODE, true)",
+"new": "}, GlobalSearchScope.projectScope(project), name, UsageSearchContext.IN_CODE, true)",
+"test": [
+"OnlyJavaIsSearchedTest"
+]
+},
+{
+"name": "8o who hands on is looked up each time",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "internal val handing: Map<PsiMethod, Int> get() = handing(project)",
+"new": "internal val handing: Map<PsiMethod, Int> by lazy(::findHanding)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8o who listens is never looked up again",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "CachedValueProvider.Result.create(links.annotated() + links.classes(), PsiModificationTracker.MODIFICATION_COUNT)",
+"new": "CachedValueProvider.Result.create(links.annotated(), PsiModificationTracker.MODIFICATION_COUNT)",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8o after an edit the old answer",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "EventLinks(project, MessageNames(project)).findHanding(), PsiModificationTracker.MODIFICATION_COUNT",
+"new": "EventLinks(project, MessageNames(project)).findHanding(), PsiModificationTracker.NEVER_CHANGED",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"name": "8o a way from a method reference breaks",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "(written as? PsiMethodCallExpression)?.methodExpression ?: written as? PsiReferenceExpression",
+"new": "(written as PsiMethodCallExpression).methodExpression",
+"test": [
+"EventFlowsTest"
+]
+},
+{
+"name": "8o a way points to the whole reference",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "(written as? PsiMethodCallExpression)?.methodExpression ?: written as? PsiReferenceExpression",
+"new": "(written as? PsiMethodCallExpression)?.methodExpression",
+"test": [
+"EventFlowsTest"
+]
+},
+{
+"name": "8o a part that replaces the library method is listed twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "if (isLibrarys || isSpringData && !ProjectCode.isSource(method)) return isLibrarys && isAboutEntities(method, place)",
+"new": "if (isLibrarys) return isAboutEntities(method, place)",
+"test": [
+"RepositoryCallsTest"
+]
+}
+]

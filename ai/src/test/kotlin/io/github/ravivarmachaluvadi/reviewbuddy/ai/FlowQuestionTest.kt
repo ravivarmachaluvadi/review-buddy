@@ -2,6 +2,8 @@ package io.github.ravivarmachaluvadi.reviewbuddy.ai
 
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchCommit
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.DemoShop
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPoint
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPointKind
@@ -10,7 +12,9 @@ import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowBuilder
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowCode
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowStep
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.MemberCode
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.MessageName
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.MethodNode
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.UnlinkedSend
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.RemovedCall
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SpringStubs
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.UnchangedCode
@@ -44,6 +48,14 @@ class FlowQuestionTest : LightJavaCodeInsightFixtureTestCase() {
         val text = question().text
         assertTrue(text, "Branch: feature/order-discount, compared with master (branched at 1a2b3c4)" in text)
         assertTrue(text, "Flow: POST /orders" in text)
+    }
+
+    /** Phase 7b: the question about one commit says so. */
+    fun testAPartOfTheBranchIsNamedAsOne() {
+        val diff = map.diff.copy(scope = CompareScope.Commit("0123456789"), head = "0123456789", commit = BranchCommit("0123456", "Add a discount"))
+        val text = FlowQuestion.of(diff, flow, code, FlowQuestion.LIMIT).text
+        assertTrue(text, "Only a part of the branch: commit 0123456 (Add a discount) on feature/order-discount" in text)
+        assertFalse(text, "compared with master" in text)
     }
 
     fun testListsTheStepsOfTheFlow() {
@@ -149,6 +161,17 @@ class FlowQuestionTest : LightJavaCodeInsightFixtureTestCase() {
         val called = FlowStep(MethodNode("shop.Audit#log()", "Audit.log", null, null), null, emptyList(), newCall = true)
         val text = FlowQuestion.of(map.diff, Flow(flow.entryPoint, flow.root.copy(children = listOf(called))), code.take(1)).text
         assertTrue(text, "    - Audit.log · new call\n" in text)
+    }
+
+    /** Phase 7c. Without a message nothing about them is said. */
+    fun testAStepByMessageSaysSoAndNoValueOfAConfigurationFile() {
+        val name = MessageName("Kafka secret-topic", "Kafka \${topics.orders}")
+        val listener = FlowStep(MethodNode("shop.Pay#on()", "Pay.on", null, null), null, emptyList(), byMessage = name, sends = listOf(UnlinkedSend(name, "no listener")))
+        val text = FlowQuestion.of(map.diff, Flow(flow.entryPoint, flow.root.copy(children = listOf(listener))), code.take(1)).text
+        assertTrue(text, "    - Pay.on · by message, Kafka \${topics.orders}\n      - sends to Kafka \${topics.orders} · no listener\n" in text)
+        assertTrue(text, "A step \"by message\" isn't called" in text)
+        assertFalse(text, "secret-topic" in text)
+        assertFalse("by message" in FlowQuestion.of(map.diff, flow, code.take(1)).text)
     }
 
     fun testACallNoLongerMadeIsAStep() {
