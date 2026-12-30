@@ -8,6 +8,36 @@ class ConfigKeysTest : TestCase() {
     /** "key@line", 1-based, in line order. */
     private fun Map<String, Int>.describe(): List<String> = entries.sortedBy { it.value }.map { "${it.key}@${it.value + 1}" }
 
+    /** Phase 7c: the names of topics and queues are read from here. A list or a block of text is no single value. */
+    fun testValues() {
+        val yaml = """
+            topics: &names
+              orders: "shop # orders" # the main one
+              plain: shop.plain # another
+              url: ${'$'}{HOST:http://x:80}
+              list: [a, b]
+              block: |
+                text
+              empty:
+            flow: {a: one, b: 'it''s'}
+            copy:
+              <<: *names
+            ---
+            topics:
+              plain: other
+        """.trimIndent()
+        val found = ConfigKeys.yamlValues(yaml)
+        assertEquals(setOf("shop # orders"), found["topics.orders"])
+        assertEquals(setOf("shop.plain", "other"), found["topics.plain"])
+        assertEquals(setOf("\${HOST:http://x:80}"), found["topics.url"])
+        assertEquals(setOf("one"), found["flow.a"])
+        assertEquals(setOf("it's"), found["flow.b"])
+        assertEquals(setOf("shop.plain"), found["copy.plain"])
+        for (key in listOf("topics.list", "topics.block", "topics.empty")) assertEquals(key, setOf(null), found[key])
+        assertFalse("topics" in found)
+        assertEquals(mapOf("a.b" to setOf("one two", "three"), "c" to setOf("x=y")), ConfigKeys.propertyValues("a.b = one \\\n  two\n# no\na.b=three\nc:x=y"))
+    }
+
     fun testNestedYamlKeysWithCommentsListsAndBlockText() {
         val text = """
             # the shop

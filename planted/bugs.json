@@ -1,0 +1,29 @@
+[
+{
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"name": "12x classes of the annotation",
+"old": "val named = EntryPointDetector.said(way, \"classes\", \"value\")?.let(EntryPointDetector::values).orEmpty()",
+"new": "val named = emptyList<Any>()",
+"test": [
+"EventLinksTest"
+]
+},
+{
+"file": "src/test/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/SpeedTest.kt",
+"name": "12x measured three times (has to be missed)",
+"old": "if (best < AGAIN_LIMIT_MS || best",
+"new": "if (best < 0 || best",
+"test": [
+"SpeedTest"
+]
+},
+{
+"file": "src/test/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/SpeedTest.kt",
+"name": "12x three times too slow",
+"old": "        var best = time(work)\n",
+"new": "        var best = time(work) + AGAIN_LIMIT_MS\n        if (best > 0) return best\n",
+"test": [
+"SpeedTest"
+]
+}
+]

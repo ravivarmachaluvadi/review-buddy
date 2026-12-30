@@ -42,6 +42,9 @@ object Effort {
     /** What each method of a same-edit group after the first adds, as a share of a method of its kind. */
     private const val SAME_EDIT_OTHER = 0.1
 
+    /** The Flows tab's header has room for about this many. */
+    private const val GROUPS_LISTED = 10
+
     /** Upper bound of points for scores 1 to 4; anything above the last is a 5. */
     private val bands = listOf(5.0, 15.0, 35.0, 70.0)
 
@@ -116,12 +119,18 @@ object Effort {
 
     /**
      * "1 same-edit group of 21 methods (1 + 20 × 0.1) + ", "2 same-edit groups of 21 and 5 methods (…, …) + ", with
-     * statements "of 20 methods and 13 statements", or nothing.
+     * statements "of 20 methods and 13 statements", or nothing. Past [GROUPS_LISTED] (phase 7j) their sizes and sum stand for the list.
      */
     private fun groupText(groups: List<SameEditCount>): String {
         if (groups.isEmpty()) return ""
         val nouns = groups.map { EditGroup.noun(it.statements) }
         val oneNoun = nouns.distinct().size == 1
+        if (groups.size > GROUPS_LISTED) {
+            val sizes = groups.map { it.methods }.let { if (it.min() == it.max()) "${it.min()}" else "${it.min()} to ${it.max()}" }
+            val points = number(Math.round(groups.sumOf(::groupPoints) * 1000) / 1000.0)
+            return "${groups.size} same-edit groups of $sizes ${nouns.distinct().joinToString(" or ")} ($points together: 1 for a group's first ${if (oneNoun) nouns[0].removeSuffix("s") else "one"}, " +
+                "${number(SAME_EDIT_OTHER)} for each other one, a quarter of that in tests) + "
+        }
         val sizes = groups.mapIndexed { i, group -> if (oneNoun) group.methods.toString() else "${group.methods} ${nouns[i]}" }
         val listed = (if (sizes.size == 1) sizes[0] else sizes.dropLast(1).joinToString(", ") + " and " + sizes.last()) + if (oneNoun) " ${nouns[0]}" else ""
         val working = groups.joinToString(", ") { group ->

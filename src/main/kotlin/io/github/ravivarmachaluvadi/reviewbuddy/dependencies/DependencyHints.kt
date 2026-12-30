@@ -175,13 +175,11 @@ private class Comparison(private val old: MavenProject, private val new: MavenPr
 
         // On from module to module, as long as the library is handed on
         val reached = new.poms.filterTo(LinkedHashSet()) { pom -> uses.getValue(pom).any { gets(pom, it) && it.handedOn } }
+        fun isThrough(use: LibraryUse) = reached.any { use.library == "${it.group}:${it.artifact}" } && (many || !change.libraries.keys.all(use::excludes))
         do {
-            val names = reached.map { "${it.group}:${it.artifact}" }.toSet()
-            val grew = reached.addAll(new.poms.filter { pom ->
-                uses.getValue(pom).any { use -> use.handedOn && use.library in names && (many || !change.libraries.keys.all(use::excludes)) }
-            })
+            val grew = reached.addAll(new.poms.filter { pom -> uses.getValue(pom).any { it.handedOn && isThrough(it) } })
         } while (grew)
-        val through = modules.filter { it in reached && it !in using }
+        val through = modules.filter { pom -> pom !in using && (pom in reached || uses.getValue(pom).any { it.inApplication && isThrough(it) }) }
         val inTests = modules.filter { pom -> pom !in using && pom !in through && uses.getValue(pom).any { gets(pom, it) } }
 
         val unsure = many && uses.values.any { all -> all.any { change.place in it.undecided } }

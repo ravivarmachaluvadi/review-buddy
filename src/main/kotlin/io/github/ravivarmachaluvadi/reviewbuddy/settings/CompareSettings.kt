@@ -5,7 +5,9 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.FileUtil
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * What Review Buddy compares (phase 4g-2), remembered per project in `.idea/workspace.xml`, so never in git:
@@ -22,6 +24,15 @@ class CompareSettings(private val project: Project) {
 
     fun setCompareWith(root: Path, name: String?) {
         if (name.isNullOrBlank()) properties.unsetValue(compareWithKey(root)) else properties.setValue(compareWithKey(root), name.trim())
+    }
+
+    private val scopes = ConcurrentHashMap<String, CompareScope>()
+
+    /** Which of the branch's changes to show. Not saved: a start shows the whole branch, never a part nobody remembers picking. */
+    fun scope(root: Path): CompareScope = scopes[key(root)] ?: CompareScope.Branch
+
+    fun setScope(root: Path, scope: CompareScope) {
+        scopes[key(root)] = scope
     }
 
     var repository: Path?
