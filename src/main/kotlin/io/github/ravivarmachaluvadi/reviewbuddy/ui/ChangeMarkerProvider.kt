@@ -59,13 +59,12 @@ class ChangeMarkerProvider internal constructor(
         ) { "Review Buddy: ${mark.text}" }
     }
 
-    private fun tooltip(mark: ChangeMark): String = buildString {
-        append("<html>").append(StringUtil.escapeXmlEntities(mark.text))
-        mark.details.forEach { append("<br>").append(StringUtil.escapeXmlEntities(it)) }
-        append("<br><i>Click to open its diff</i></html>")
-    }
+    private fun tooltip(mark: ChangeMark): String =
+        tooltipHtml(listOf(mark.text) + mark.details + CLICK) { if (it == CLICK) "<i>$it</i>" else StringUtil.escapeXmlEntities(it) }
 
     companion object {
+        private const val CLICK = "Click to open its diff"
+
         val ICON: Icon = IconLoader.getIcon("/icons/reviewBuddyGutter.svg", ChangeMarkerProvider::class.java)
     }
 }
