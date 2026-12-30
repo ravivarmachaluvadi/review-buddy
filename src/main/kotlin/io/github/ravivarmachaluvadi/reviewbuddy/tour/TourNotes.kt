@@ -11,6 +11,7 @@ import com.intellij.openapi.project.Project
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiffService
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.ChangedFile
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.FileChangeStatus
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -123,11 +124,19 @@ object TourFiles {
 
     /**
      * Finds the branch's tour file and reads its committed text (one git process; none when there is no tour file). Not
-     * on the UI thread.
+     * on the UI thread. While only a part of the branch is shown (phase 7b), that part may not have changed the file: it is
+     * looked for among all the branch changed, and read from the commit checked out.
      */
     fun atHead(project: Project, root: Path, map: ChangeMap): TourFileAtHead? {
-        val path = pick(map.diff.branch, map.diff.files) { Files.isRegularFile(root.resolve(it)) } ?: return null
-        return TourFileAtHead(path, project.service<BranchDiffService>().fileText(root, map.diff.head, path))
+        val diff = map.diff
+        val onDisk = { path: String -> Files.isRegularFile(root.resolve(path)) }
+        val service = project.service<BranchDiffService>()
+        val changed = when {
+            diff.scope == CompareScope.Branch || onDisk(pathFor(diff.branch)) || diff.branchPoint == null -> diff.files
+            else -> service.filesChangedBetween(root, diff.branchPoint, diff.checkedOut).orEmpty().filter(onDisk).map { ChangedFile(it, null, FileChangeStatus.MODIFIED, 0, 0, binary = false) }
+        }
+        val path = pick(diff.branch, changed, onDisk) ?: return null
+        return TourFileAtHead(path, service.fileText(root, diff.checkedOut, path))
     }
 
     /** Throws [IllegalArgumentException] with a readable reason when [text] isn't a tour file. */
