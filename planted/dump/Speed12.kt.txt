@@ -1,0 +1,75 @@
+package io.github.ravivarmachaluvadi.reviewbuddy.ui
+
+import com.intellij.openapi.components.service
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.roots.*
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.pom.java.LanguageLevel
+import com.intellij.psi.PsiMethod
+import com.intellij.testFramework.*
+import com.intellij.testFramework.fixtures.*
+import io.github.ravivarmachaluvadi.reviewbuddy.changes.*
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.*
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.*
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.*
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.*
+import io.github.ravivarmachaluvadi.reviewbuddy.testing.*
+import java.io.File
+
+/** Throwaway (phase 7m, scratch copy only): everything the tabs show for public projects, which are read, never built or run. */
+class Dump7jTest : LightJavaCodeInsightFixtureTestCase() {
+    private val given = File(System.getenv("LOCALAPPDATA"), "dump7j.txt").readLines().filter(String::isNotBlank)
+    override fun runInDispatchThread() = false
+    override fun setUp() { com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, given[4]); super.setUp() }
+    override fun getProjectDescriptor(): LightProjectDescriptor = object : DefaultLightProjectDescriptor({ com.intellij.openapi.projectRoots.JavaSdk.getInstance().createJdk("full", given[2 + 2], false) }) {
+        override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
+            super.configureModule(module, model, contentEntry)
+            model.getModuleExtension(LanguageLevelModuleExtension::class.java).languageLevel = LanguageLevel.JDK_21
+            PsiTestUtil.addProjectLibrary(model, "jars", File(given[1]).readLines().filter(String::isNotBlank))
+        }
+        /** One module per Maven module with the dependencies of the poms, as an import gives them (phase 7o). */
+        override fun setUpProject(project: com.intellij.openapi.project.Project, handler: SetupHandler) {
+            super.setUpProject(project, handler); if (given.size < 6) return
+            val repo = File(given[3].substringBefore('|')); val rows = File(given[5]).readLines().filter(String::isNotBlank).map { it.split('\t') }
+            val fs = LocalFileSystem.getInstance(); val by = LinkedHashMap<String, Module>(); fun at(path: String) = fs.refreshAndFindFileByIoFile(File(repo, path))
+            val lib = com.intellij.openapi.roots.libraries.LibraryTablesRegistrar.getInstance().getLibraryTable(project).getLibraryByName("jars")!!
+            com.intellij.openapi.application.WriteAction.runAndWait<Exception> { val m = com.intellij.openapi.module.ModuleManager.getInstance(project).getModifiableModel(); for (r in rows) by[r[0]] = m.newNonPersistentModule(r[1], "JAVA_MODULE"); m.commit() }
+            for (r in rows) ModuleRootModificationUtil.updateModel(by[r[0]]!!) { m ->
+                m.sdk = sdk; m.getModuleExtension(LanguageLevelModuleExtension::class.java).languageLevel = LanguageLevel.JDK_21; val entry = m.addContentEntry(at(r[0])!!)
+                for ((path, test) in listOf("src/main/java" to false, "src/test/java" to true)) at(r[0] + "/" + path)?.let { entry.addSourceFolder(it, test) }
+                at(r[0] + "/src/main/resources")?.let { entry.addSourceFolder(it, org.jetbrains.jps.model.java.JavaResourceRootType.RESOURCE) }; at(r[0] + "/src/test/resources")?.let { entry.addSourceFolder(it, org.jetbrains.jps.model.java.JavaResourceRootType.TEST_RESOURCE) }
+                for (d in r[2].split(',').filter(String::isNotBlank)) { val q = d.split(':'); val e = m.addModuleOrderEntry(by[q[0]] ?: continue); e.scope = when (q[1]) { "T" -> DependencyScope.TEST; "P" -> DependencyScope.PROVIDED; else -> DependencyScope.COMPILE }; if (q.size > 2) e.isProductionOnTestDependency = true }
+                m.addLibraryEntry(lib)
+            }
+        }
+    }
+
+    /** How long the flows of a real branch take. */
+    fun testDump() {
+        val (folder, _) = given[3].split('|'); val repo = File(folder); val base = repo.invariantSeparatorsPath + "/"; val out = java.util.Collections.synchronizedList(ArrayList<String>())
+        com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, folder)
+        val fs = LocalFileSystem.getInstance()
+        fun roots(end: String) = repo.walkTopDown().onEnter { it.name !in setOf(".git", "node_modules") }.filter { it.isDirectory && it.invariantSeparatorsPath.endsWith(end) }.mapNotNull { fs.refreshAndFindFileByIoFile(it) }.toList()
+        if (given.size < 6) ModuleRootModificationUtil.updateModel(module) { model ->
+            model.contentEntries.filter { it.file?.fileSystem is LocalFileSystem || it.file == null }.forEach(model::removeContentEntry)
+            val entry = model.addContentEntry(fs.refreshAndFindFileByIoFile(repo)!!)
+            roots("src/main/java").forEach { entry.addSourceFolder(it, false) }; roots("src/test/java").forEach { entry.addSourceFolder(it, true) }
+            roots("src/main/resources").forEach { entry.addSourceFolder(it, org.jetbrains.jps.model.java.JavaResourceRootType.RESOURCE) }; roots("src/test/resources").forEach { entry.addSourceFolder(it, org.jetbrains.jps.model.java.JavaResourceRootType.TEST_RESOURCE) }
+        }
+        IndexingTestUtil.waitUntilIndexesAreReady(project)
+        val began = System.nanoTime(); fun ms() = (System.nanoTime() - began) / 1_000_000
+        fun <T> read(what: () -> T): T = com.intellij.openapi.application.ReadAction.compute<T, RuntimeException> { what() }
+        fun place(e: com.intellij.psi.PsiElement): String { val f = e.containingFile; return f.virtualFile.path.removePrefix(base) + ":" + (com.intellij.openapi.util.text.StringUtil.offsetToLineNumber(f.viewProvider.contents, e.textRange.startOffset) + 1) }
+        try {
+            val root = repo.toPath()
+            for (round in 1..4) {
+                val map = ChangeMapBuilder.build(project, root, project.service<BranchDiffService>().compare(root, "master", CompareScope.Branch) as BranchDiff)
+                val from = System.nanoTime(); val flows = FlowBuilder(project).build(map, root = root)
+                fun count(s: FlowStep): Int = 1 + s.children.sumOf(::count)
+                out += "TIME\tround $round, ${flows.readingOrder.size} changed, ${flows.flows.size} flows, ${flows.flows.sumOf { count(it.root) }} steps\t${(System.nanoTime() - from) / 1_000_000}"
+                // MORE
+            }
+        } catch (e: Throwable) { println("WENTWRONG " + e.stackTraceToString().take(4000)); out += "ERROR\t$e\t${e.stackTrace.take(6)}" }
+        File(given[0]).writeText(out.joinToString("\n") + "\n"); println("DUMP ${repo.name} ${out.size}")
+    }
+}
