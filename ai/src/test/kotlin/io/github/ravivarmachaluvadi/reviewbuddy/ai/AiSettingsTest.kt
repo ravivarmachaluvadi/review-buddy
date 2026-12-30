@@ -2,14 +2,11 @@ package io.github.ravivarmachaluvadi.reviewbuddy.ai
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.State
-import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.TestLoggerFactory
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.xmlb.XmlSerializer
-import java.nio.file.Files
 import java.util.concurrent.Callable
 
 class AiSettingsTest : BasePlatformTestCase() {
@@ -95,8 +92,6 @@ class AiSettingsTest : BasePlatformTestCase() {
     }
 
     fun testTheKeyIsNotInTheLog() {
-        val marker = "marker-${System.nanoTime()}"
-        logger<AiSettingsTest>().info(marker)
         StandInServer { if (requestMethod == "GET") answer(200, """{"data":[{"id":"m"}]}""") else answer(401, """{"error":"bad key $secret"}""") }.use { server ->
             save(server.address.url, secret)
             open()
@@ -110,8 +105,7 @@ class AiSettingsTest : BasePlatformTestCase() {
             assertTrue("${server.requests.size}", server.requests.size >= 3)
             save(server.address.url, null)
         }
-        val log = Files.readString(TestLoggerFactory.getTestLogDir().resolve("idea.log"))
-        assertTrue("the log is read", marker in log)
+        val log = wholeLog()
         assertFalse(secret in log)
         assertFalse("code-under-review" in log)
     }

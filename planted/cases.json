@@ -1,0 +1,178 @@
+[
+{
+"name": "kestra-14505",
+"sections": "flows,entries,seq,ways,tests,counts",
+"os": "ubuntu-latest",
+"template": "Dump7pTest.kt.txt",
+"heap": "3g",
+"folder": "g2"
+},
+{
+"name": "kestra-14505",
+"sections": "wide",
+"os": "ubuntu-latest",
+"template": "Dump7pTest.kt.txt",
+"heap": "3g",
+"folder": "g2-wide"
+},
+{
+"name": "kestra-14505",
+"sections": "pics",
+"os": "ubuntu-latest",
+"template": "Dump7pTest.kt.txt",
+"heap": "3g",
+"folder": "g2-pics"
+},
+{
+"name": "kestra-14505",
+"sections": "unread",
+"os": "ubuntu-latest",
+"template": "Unread7q2.kt.txt",
+"heap": "4g",
+"folder": "g2-unread"
+},
+{
+"name": "artemis-14370",
+"sections": "events",
+"os": "ubuntu-latest",
+"template": "Events12.kt.txt",
+"heap": "5g",
+"folder": "new12-events2"
+},
+{
+"name": "openmrs-6544",
+"sections": "events",
+"os": "ubuntu-latest",
+"template": "Events12.kt.txt",
+"heap": "4g",
+"folder": "new12-events2"
+},
+{
+"name": "reportportal-2486",
+"sections": "events",
+"os": "ubuntu-latest",
+"template": "Events12.kt.txt",
+"heap": "4g",
+"folder": "new12-events2"
+},
+{
+"name": "streampipes-5397",
+"sections": "events",
+"os": "ubuntu-latest",
+"template": "Events12.kt.txt",
+"heap": "4g",
+"folder": "new12-events2"
+},
+{
+"name": "yudao-65",
+"sections": "events",
+"os": "ubuntu-latest",
+"template": "Events12.kt.txt",
+"heap": "4g",
+"folder": "new12-events2"
+},
+{
+"name": "artemis-14370",
+"sections": "tx",
+"os": "ubuntu-latest",
+"template": "Tx12.kt.txt",
+"heap": "5g",
+"folder": "new12-tx2"
+},
+{
+"name": "dataease-19810",
+"sections": "tx",
+"os": "ubuntu-latest",
+"template": "Tx12.kt.txt",
+"heap": "4g",
+"folder": "new12-tx2"
+},
+{
+"name": "hapifhir-8217",
+"sections": "tx",
+"os": "ubuntu-latest",
+"template": "Tx12.kt.txt",
+"heap": "4g",
+"folder": "new12-tx2"
+},
+{
+"name": "modsearch-658",
+"sections": "tx",
+"os": "ubuntu-latest",
+"template": "Tx12.kt.txt",
+"heap": "4g",
+"folder": "new12-tx2"
+},
+{
+"name": "openmrs-6544",
+"sections": "tx",
+"os": "ubuntu-latest",
+"template": "Tx12.kt.txt",
+"heap": "4g",
+"folder": "new12-tx2"
+},
+{
+"name": "reportportal-2486",
+"sections": "tx",
+"os": "ubuntu-latest",
+"template": "Tx12.kt.txt",
+"heap": "4g",
+"folder": "new12-tx2"
+},
+{
+"name": "yudao-65",
+"sections": "tx",
+"os": "ubuntu-latest",
+"template": "Tx12.kt.txt",
+"heap": "4g",
+"folder": "new12-tx2"
+},
+{
+"name": "artemis-14370",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "5g",
+"folder": "new12-tables2"
+},
+{
+"name": "openmrs-6544",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "new12-tables2"
+},
+{
+"name": "yudao-65",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "new12-tables2"
+},
+{
+"name": "dataease-19810",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "new12-tables2"
+},
+{
+"name": "hapifhir-8217",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "new12-tables2"
+},
+{
+"name": "modsearch-658",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "new12-tables2"
+}
+]
