@@ -150,4 +150,96 @@ class FlowLensHostTest {
         host.pageLoaded("hook")
         assertEquals(listOf("hook", DiagramBridge.loadScript("flowchart TD\n  a --> b", keepView = false)), scripts)
     }
+
+    /** Phase 7d: the texts shown on hover belong to the drawing, also when the page loads after it, and when it loads again. */
+    @Test
+    fun aPageThatLoadsLaterGetsTheHoverTextsToo() {
+        val host = host()
+        val tips = mapOf("L_a_b_0" to "if n > 1")
+        host.load("flowchart TD\n  a --> b", keepView = true, tips)
+        host.pageLoaded("hook")
+        val drawn = listOf("hook", DiagramBridge.loadScript("flowchart TD\n  a --> b", keepView = false, tips))
+        assertTrue(drawn.last(), "if n" in drawn.last())
+        assertEquals(drawn, scripts)
+        scripts.clear()
+        host.pageLoaded("hook")
+        assertEquals(drawn, scripts)
+    }
+
+    // ---- one drawing at a time (phase 7l)
+
+    private fun drawing(name: String, keepView: Boolean = false) = DiagramBridge.loadScript("flowchart TD\n  $name", keepView)
+
+    /** Phase 7j saw it: the page drew each of 145 large flows, a minute and a half behind the picker. */
+    @Test
+    fun drawingsAskedForWhileThePageDrawsAreDroppedButTheLast() {
+        val host = loaded()
+        listOf("a", "b", "c", "d").forEach { host.load("flowchart TD\n  $it", keepView = false) }
+        assertEquals("the page still draws the first", listOf(drawing("a")), scripts)
+        host.drawn()
+        assertEquals("nobody waits for b and c any more", listOf(drawing("a"), drawing("d")), scripts)
+        host.drawn()
+        assertEquals("nothing is left to draw", 2, scripts.size)
+        host.load("flowchart TD\n  e", keepView = false)
+        assertEquals("a page at rest draws at once", drawing("e"), scripts.last())
+    }
+
+    @Test
+    fun aBoxIsNotLitInADrawingThatIsAboutToGo() {
+        val host = loaded()
+        host.load("flowchart TD\n  a", keepView = false)
+        host.load("flowchart TD\n  b", keepView = false)
+        host.select(DiagramSelection.Box("n1"))
+        assertEquals(listOf(drawing("a")), scripts)
+    }
+
+    /** A page that never says it has finished must not leave the tab with an old picture for ever. */
+    @Test
+    fun aPageThatSaysNothingGetsTheNextDrawingAfterAWhile() {
+        val host = loaded()
+        host.load("flowchart TD\n  a", keepView = false)
+        val firstsLimit = due.toList()
+        due.clear()
+        assertTrue("long enough for a large drawing", firstsLimit.isNotEmpty() && firstsLimit.all { it.first >= 10_000 })
+        host.load("flowchart TD\n  b", keepView = false)
+        firstsLimit.forEach { it.second() }
+        assertEquals(listOf(drawing("a"), drawing("b")), scripts)
+        host.load("flowchart TD\n  c", keepView = false)
+        firstsLimit.forEach { it.second() }
+        assertEquals("the first one's limit says nothing about the second", 2, scripts.size)
+        host.drawn()
+        assertEquals(drawing("c"), scripts.last())
+    }
+
+    @Test
+    fun aPageThatReloadsWhileItDrawsStartsAgain() {
+        val host = loaded()
+        host.load("flowchart TD\n  a", keepView = false)
+        scripts.clear()
+        host.pageLoaded("hook")
+        assertEquals(listOf("hook", drawing("a")), scripts)
+    }
+
+    /** The last one keeps the zoom of the drawing before it, which was never on screen: it starts fitted to the tab. */
+    @Test
+    fun aDrawingThatReplacesADroppedOneOfAnotherDiagramDoesNotKeepTheView() {
+        val host = loaded()
+        showing = false
+        host.load("flowchart TD\n  another", keepView = false)
+        host.load("flowchart TD\n  another\n  again", keepView = true)
+        showing = true
+        host.shown()
+        assertEquals(listOf(drawing("another\n  again", keepView = false)), scripts)
+    }
+
+    @Test
+    fun theSameDiagramDrawnAgainWhileHiddenKeepsTheView() {
+        val host = loaded()
+        showing = false
+        host.load("flowchart TD\n  a", keepView = true)
+        host.load("flowchart TD\n  a\n  b", keepView = true)
+        showing = true
+        host.shown()
+        assertEquals(listOf(drawing("a\n  b", keepView = true)), scripts)
+    }
 }

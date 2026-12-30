@@ -75,7 +75,7 @@ class ChangeMarkerProviderTest : LightJavaCodeInsightFixtureTestCase() {
         }
     }
 
-    private fun ready(reviewPath: String = path, members: List<ChangedMember> = listOf(placeOrder, totalTwo)): ReviewSnapshot.Ready {
+    private fun ready(reviewPath: String = path, members: List<ChangedMember> = listOf(placeOrder, totalTwo), why: String = "may be called dynamically (no entry point found)"): ReviewSnapshot.Ready {
         val review = FileReview(ChangedFile(reviewPath, null, FileChangeStatus.MODIFIED, 2, 1, false), members, false, ImportanceGroups.classify(reviewPath, emptySet(), false))
         val flow = Flow(
             EntryPoint(EntryPointKind.HTTP, "POST /orders"),
@@ -85,7 +85,7 @@ class ChangeMarkerProviderTest : LightJavaCodeInsightFixtureTestCase() {
             listOf(flow),
             listOf(
                 ReadingItem(placeOrder, reviewPath, ReadingSection.FLOW, "POST /orders", null),
-                ReadingItem(totalTwo, reviewPath, ReadingSection.NO_FLOW, null, "may be called dynamically (no entry point found)"),
+                ReadingItem(totalTwo, reviewPath, ReadingSection.NO_FLOW, null, why),
             ),
             Effort.score(2, 0, 0, 1),
         )
@@ -95,8 +95,10 @@ class ChangeMarkerProviderTest : LightJavaCodeInsightFixtureTestCase() {
         )
     }
 
-    /** "line: tooltip" of each Review Buddy marker in the open editor, top to bottom. */
-    private fun ourMarkers(): List<String> = myFixture.findAllGutters()
+    /** "line: tooltip" of each Review Buddy marker in the open editor, top to bottom. Whether a line needs the box that wraps it depends on the font. */
+    private fun ourMarkers(): List<String> = markersAsDrawn().map { it.replace(BOX, "").replace("</div>", "") }
+
+    private fun markersAsDrawn(): List<String> = myFixture.findAllGutters()
         .filterIsInstance<LineMarkerInfo.LineMarkerGutterIconRenderer<*>>()
         .filter { it.icon == ChangeMarkerProvider.ICON }
         .map { "${myFixture.editor.document.getLineNumber(it.lineMarkerInfo.startOffset) + 1}: ${it.tooltipText}" }
@@ -118,6 +120,13 @@ class ChangeMarkerProviderTest : LightJavaCodeInsightFixtureTestCase() {
             ),
             ourMarkers(),
         )
+    }
+
+    /** As wide as the window, a line was cut off at the right (phase 7r). */
+    fun testALongLineOfAMarkersTooltipWraps() {
+        model.showForTests(ready(why = "nothing in the code calls it ".repeat(10)))
+        open()
+        assertEquals(listOf(false, true), markersAsDrawn().map { BOX in it })
     }
 
     /** The branch's line numbers are old news once the reviewer edits the file; the key still finds the method. */
@@ -203,4 +212,8 @@ class ChangeMarkerProviderTest : LightJavaCodeInsightFixtureTestCase() {
     private fun member(signature: String, kind: ChangeKind, line: Int) = ChangedMember(
         MemberType.METHOD, "shop.OrderService", signature.substringBefore('('), signature, "shop.OrderService#$signature", kind, line, if (kind == ChangeKind.ADDED) null else line,
     )
+
+    private companion object {
+        val BOX = Regex("<div style=[^>]*>")
+    }
 }

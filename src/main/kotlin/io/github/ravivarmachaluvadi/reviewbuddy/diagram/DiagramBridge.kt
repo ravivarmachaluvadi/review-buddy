@@ -37,6 +37,42 @@ object DiagramBridge {
 
     private const val TAB = '\t'
 
+    /** What the page sends when it has finished a drawing ([loadScript]), also one it couldn't draw. */
+    const val DRAWN = "drawn"
+
+    /**
+     * Shows the whole condition of an arrow while the mouse is on it or its label, from `window.reviewBuddyTips` (the arrow's
+     * id → the text). A box of its own rather than a `title`: it keeps the lines, and it isn't part of the picture when that is
+     * saved as SVG or PNG. The text is set as text, never as HTML.
+     */
+    val TIPS_SCRIPT: String = """
+        (function () {
+          var box = null;
+          function hide() { if (box) box.style.display = 'none'; }
+          document.addEventListener('mousemove', function (e) {
+            var on = e.buttons === 0 && e.target.closest && e.target.closest('[data-fl-edge]');
+            var tip = on && Object.prototype.hasOwnProperty.call(window.reviewBuddyTips || {}, on.getAttribute('data-fl-edge')) && window.reviewBuddyTips[on.getAttribute('data-fl-edge')];
+            if (!tip) return hide();
+            if (!box) {
+              box = document.body.appendChild(document.createElement('div'));
+              box.id = 'reviewBuddyTip';
+              box.setAttribute('role', 'tooltip');
+              box.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;box-sizing:border-box;max-width:min(560px,96vw);max-height:70vh;overflow:hidden;' +
+                'padding:6px 9px;border-radius:6px;background:#1F2937;color:#F9FAFB;border:1px solid #6B7280;font:13px/1.45 Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere';
+            }
+            box.textContent = tip;
+            box.style.display = 'block';
+            box.style.left = Math.max(4, Math.min(e.clientX + 14, window.innerWidth - box.offsetWidth - 4)) + 'px';
+            box.style.top = (e.clientY + 18 + box.offsetHeight > window.innerHeight ? Math.max(4, e.clientY - 12 - box.offsetHeight) : e.clientY + 18) + 'px';
+          }, true);
+          ['mousedown', 'wheel', 'keydown', 'mouseleave'].forEach(function (name) { document.addEventListener(name, hide, {capture: true, passive: true}); });
+        })();
+    """.trimIndent()
+
+    /** Hands the page the texts [TIPS_SCRIPT] shows. An empty map takes the last diagram's away. */
+    fun tipsScript(tips: Map<String, String>): String =
+        "window.reviewBuddyTips = " + tips.entries.joinToString(", ", "{", "}") { (id, text) -> jsString(id) + ": " + jsString(text) } + ";"
+
     fun parse(message: String): DiagramHit? {
         val fields = message.split(TAB)
         val action = when (fields.getOrNull(0)) {
@@ -108,14 +144,18 @@ object DiagramBridge {
      */
     fun keepsView(previous: Diagram?, next: Diagram): Boolean = previous != null && previous.title == next.title && previous.kind == next.kind
 
-    /** Draws [source]; [keepView] keeps the zoom and position, for a redraw of the same diagram. */
-    fun loadScript(source: String, keepView: Boolean): String = "FlowLens.load(${jsString(source)}, {keepView: $keepView});"
+    /** Draws [source] and then sends [DRAWN]; [keepView] keeps the zoom and position, for a redraw of the same diagram. [tips]: [Diagram.tips]. */
+    fun loadScript(source: String, keepView: Boolean, tips: Map<String, String> = emptyMap()): String =
+        tipsScript(tips) + " FlowLens.load(${jsString(source)}, {keepView: $keepView}).then(window.reviewBuddyDrawn, window.reviewBuddyDrawn);"
 
     fun selectScript(selection: DiagramSelection?): String = when (selection) {
         is DiagramSelection.Box -> "FlowLens.select(${jsString(selection.id)});"
         is DiagramSelection.Message -> "FlowLens.select({message: ${selection.index}});"
         null -> "FlowLens.select(null);"
     }
+
+    /** Zooms by [factor] around a point of the page, one step of a pinch. It may come before the page has loaded. */
+    fun pinchScript(factor: Double, x: Int, y: Int): String = "window.FlowLens && FlowLens.pinch($factor, $x, $y);"
 
     fun themeScript(dark: Boolean): String = "FlowLens.theme(${jsString(if (dark) "dark" else "light")});"
 
@@ -129,8 +169,8 @@ object DiagramBridge {
             "requestAnimationFrame(function(){requestAnimationFrame(function(){s.opacity='';});});})();"
 
     /**
-     * Tells Flow Lens to report double-clicks and walk steps. [send] turns the name of a JavaScript variable holding the
-     * message into code that hands it to the IDE (`JBCefJSQuery.inject`).
+     * Tells Flow Lens to report double-clicks, walk steps and finished drawings. [send] turns the name of a JavaScript variable holding the
+     * message into code that hands it to the IDE (`JBCefJSQuery.inject`). Hovering an arrow shows its condition.
      */
     fun hookScript(send: (String) -> String): String = """
         (function () {
@@ -142,10 +182,14 @@ object DiagramBridge {
             var message = fields.join('\t');
             ${send("message")}
           }
+          window.reviewBuddyDrawn = function () {
+            var message = '$DRAWN';
+            ${send("message")}
+          };
           FlowLens.onOpen(function (info) { report('open', info); });
           FlowLens.onWalk(function (info) { report('walk', info); });
         })();
-    """.trimIndent()
+    """.trimIndent() + "\n" + TIPS_SCRIPT
 }
 
 /** The Flow Lens page the plugin carries (`/web/flow-lens.html`), and what the Diagram tab does with it. */
@@ -158,14 +202,16 @@ object FlowLensPage {
     /**
      * The page with [source] written in as `window.FLOW_LENS_SOURCE`, which Flow Lens opens when it starts: the fallback's
      * "Open in browser". It goes just before the page's first script, so it runs before any of Flow Lens's own, and after
-     * `<meta charset>`, which must stay near the top for the file to read as UTF-8.
+     * `<meta charset>`, which must stay near the top for the file to read as UTF-8. With [tips] the page also shows the arrows'
+     * whole conditions on hover ([Diagram.tips]).
      */
-    fun withSource(page: String, source: String): String {
+    fun withSource(page: String, source: String, tips: Map<String, String> = emptyMap()): String {
         val head = page.indexOf("<head>")
         require(head >= 0) { "Flow Lens has no <head>: was it copied whole?" }
         val firstScript = page.indexOf("<script", head).takeIf { it >= 0 } ?: page.indexOf("</head>", head)
         require(firstScript >= 0) { "Flow Lens has no script and no </head> after its <head>" }
-        val given = "<script>window.FLOW_LENS_SOURCE = ${DiagramBridge.jsString(source)};</script>"
+        val given = "<script>window.FLOW_LENS_SOURCE = ${DiagramBridge.jsString(source)};</script>" +
+            if (tips.isEmpty()) "" else "<script>${DiagramBridge.tipsScript(tips)}\n${DiagramBridge.TIPS_SCRIPT}</script>"
         return page.substring(0, firstScript) + given + page.substring(firstScript)
     }
 
