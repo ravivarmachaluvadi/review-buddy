@@ -1,0 +1,187 @@
+package io.github.ravivarmachaluvadi.reviewbuddy.ui
+
+import com.intellij.openapi.components.service
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.roots.*
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.pom.java.LanguageLevel
+import com.intellij.psi.PsiMethod
+import com.intellij.testFramework.*
+import com.intellij.testFramework.fixtures.*
+import io.github.ravivarmachaluvadi.reviewbuddy.changes.*
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.*
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.*
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.*
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.*
+import io.github.ravivarmachaluvadi.reviewbuddy.testing.*
+import java.io.File
+
+/** Throwaway (new projects, scratch copy only): everything the tabs show for public projects, which are read, never built or run. */
+class Dump7jTest : LightJavaCodeInsightFixtureTestCase() {
+    private val MODULES = listOf("""backend/app	app	backend/framework/sdk:C,backend/services/api-test:C,backend/services/project-management:C,backend/services/system-setting:C,backend/services/test-plan:C,backend/services/case-management:C,backend/services/bug-management:C,backend/services/dashboard:C,backend/framework/plugin/plugin-api-sdk:C,backend/framework/ai-engine:C,backend/framework/provider:C,backend/framework/domain:C,backend/framework/plugin/plugin-platform-sdk:C,backend/framework/plugin/plugin-sdk:C
+backend/framework/ai-engine	metersphere-ai-engine	backend/framework/sdk:C,backend/framework/plugin/plugin-api-sdk:C,backend/framework/plugin/plugin-sdk:C
+backend/framework/domain	metersphere-domain	
+backend/framework/plugin/plugin-api-sdk	metersphere-plugin-api-sdk	backend/framework/plugin/plugin-sdk:C
+backend/framework/plugin/plugin-platform-sdk	metersphere-plugin-platform-sdk	backend/framework/plugin/plugin-sdk:C
+backend/framework/plugin/plugin-sdk	metersphere-plugin-sdk	
+backend/framework/provider	metersphere-provider	backend/framework/domain:C,backend/framework/sdk:C,backend/framework/plugin/plugin-api-sdk:C,backend/framework/plugin/plugin-sdk:C
+backend/framework/sdk	metersphere-sdk	backend/framework/plugin/plugin-api-sdk:C,backend/framework/plugin/plugin-sdk:C
+backend/services/api-test	metersphere-api-test	backend/framework/ai-engine:C,backend/framework/sdk:C,backend/framework/provider:C,backend/services/system-setting:C,backend/services/system-setting:T:tests,backend/services/project-management:C,backend/framework/plugin/plugin-api-sdk:C,backend/framework/domain:C,backend/framework/plugin/plugin-platform-sdk:C,backend/framework/plugin/plugin-sdk:C
+backend/services/bug-management	metersphere-bug-management	backend/framework/ai-engine:C,backend/framework/sdk:C,backend/framework/provider:C,backend/services/system-setting:C,backend/services/project-management:C,backend/services/system-setting:T:tests,backend/framework/plugin/plugin-api-sdk:C,backend/framework/domain:C,backend/framework/plugin/plugin-platform-sdk:C,backend/framework/plugin/plugin-sdk:C
+backend/services/case-management	metersphere-case-management	backend/framework/ai-engine:C,backend/framework/sdk:C,backend/services/system-setting:C,backend/services/project-management:C,backend/services/system-setting:T:tests,backend/framework/provider:C,backend/framework/plugin/plugin-api-sdk:C,backend/framework/domain:C,backend/framework/plugin/plugin-platform-sdk:C,backend/framework/plugin/plugin-sdk:C
+backend/services/dashboard	metersphere-dashboard	backend/framework/ai-engine:C,backend/services/test-plan:C,backend/services/system-setting:T:tests,backend/framework/sdk:C,backend/services/system-setting:C,backend/services/project-management:C,backend/services/case-management:C,backend/services/bug-management:C,backend/services/api-test:C,backend/framework/domain:C,backend/framework/plugin/plugin-platform-sdk:C,backend/framework/plugin/plugin-api-sdk:C,backend/framework/provider:C,backend/framework/plugin/plugin-sdk:C
+backend/services/project-management	metersphere-project-management	backend/framework/ai-engine:C,backend/services/system-setting:T:tests,backend/services/system-setting:C,backend/framework/sdk:C,backend/framework/domain:C,backend/framework/plugin/plugin-platform-sdk:C,backend/framework/plugin/plugin-api-sdk:C,backend/framework/plugin/plugin-sdk:C
+backend/services/system-setting	metersphere-system-setting	backend/framework/ai-engine:C,backend/framework/sdk:C,backend/framework/domain:C,backend/framework/plugin/plugin-platform-sdk:C,backend/framework/plugin/plugin-api-sdk:C,backend/framework/plugin/plugin-sdk:C
+backend/services/test-plan	metersphere-test-plan	backend/framework/ai-engine:C,backend/framework/sdk:C,backend/services/system-setting:C,backend/services/project-management:C,backend/services/system-setting:T:tests,backend/services/case-management:C,backend/services/bug-management:C,backend/services/api-test:C,backend/framework/plugin/plugin-api-sdk:C,backend/framework/domain:C,backend/framework/plugin/plugin-platform-sdk:C,backend/framework/provider:C,backend/framework/plugin/plugin-sdk:C""").flatMap { it.lines() }.filter(String::isNotBlank)
+    private val given = File(System.getenv("LOCALAPPDATA"), "dump7j.txt").readLines().filter(String::isNotBlank)
+    override fun runInDispatchThread() = false
+    override fun setUp() { com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, given[4]); super.setUp() }
+    override fun getProjectDescriptor(): LightProjectDescriptor = object : DefaultLightProjectDescriptor({ com.intellij.openapi.projectRoots.JavaSdk.getInstance().createJdk("full", given[2 + 2], false) }) {
+        override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
+            super.configureModule(module, model, contentEntry)
+            model.getModuleExtension(LanguageLevelModuleExtension::class.java).languageLevel = LanguageLevel.JDK_25
+            PsiTestUtil.addProjectLibrary(model, "jars", File(given[1]).readLines().filter(String::isNotBlank))
+        }
+        /** One module per Maven module with the dependencies of the poms, as an import gives them (phase 7o). */
+        override fun setUpProject(project: com.intellij.openapi.project.Project, handler: SetupHandler) {
+            super.setUpProject(project, handler); if (MODULES.isEmpty()) return
+            val repo = File(given[3].substringBefore('|')); val rows = MODULES.map { it.split('\t') }
+            val fs = LocalFileSystem.getInstance(); val by = LinkedHashMap<String, Module>(); fun at(path: String) = fs.refreshAndFindFileByIoFile(File(repo, path).normalize())
+            val lib = com.intellij.openapi.roots.libraries.LibraryTablesRegistrar.getInstance().getLibraryTable(project).getLibraryByName("jars")!!
+            com.intellij.openapi.application.WriteAction.runAndWait<Exception> { val m = com.intellij.openapi.module.ModuleManager.getInstance(project).getModifiableModel(); for (r in rows) by[r[0]] = m.newNonPersistentModule(r[1], "JAVA_MODULE"); if ("." !in by) by["/"] = m.newNonPersistentModule("rb-root", "JAVA_MODULE"); m.commit() }
+            // The root project of an import: its folder has lombok.config, and no Java of its own
+            by["/"]?.let { top -> ModuleRootModificationUtil.updateModel(top) { it.addContentEntry(at(".")!!) } }
+            for (r in rows) ModuleRootModificationUtil.updateModel(by[r[0]]!!) { m ->
+                m.sdk = sdk; m.getModuleExtension(LanguageLevelModuleExtension::class.java).languageLevel = LanguageLevel.JDK_25; val entry = m.addContentEntry(at(r[0])!!)
+                for ((path, test) in listOf("src/main/java" to false, "src/test/java" to true)) at(r[0] + "/" + path)?.let { entry.addSourceFolder(it, test) }
+                at(r[0] + "/src/main/resources")?.let { entry.addSourceFolder(it, org.jetbrains.jps.model.java.JavaResourceRootType.RESOURCE) }; at(r[0] + "/src/test/resources")?.let { entry.addSourceFolder(it, org.jetbrains.jps.model.java.JavaResourceRootType.TEST_RESOURCE) }
+                for (d in r[2].split(',').filter(String::isNotBlank)) { val q = d.split(':'); val e = m.addModuleOrderEntry(by[q[0]] ?: continue); e.scope = when (q[1]) { "T" -> DependencyScope.TEST; "P" -> DependencyScope.PROVIDED; else -> DependencyScope.COMPILE }; if (q.size > 2) e.isProductionOnTestDependency = true }
+                m.addLibraryEntry(lib)
+            }
+        }
+    }
+
+    fun testDump() {
+        val (folder, branch) = given[3].split('|'); val sections = given[2].split(',').toSet()
+        val repo = File(folder); val root = repo.toPath(); val out = ArrayList<String>(); val base = repo.invariantSeparatorsPath + "/"
+        fun one(s: String) = s.replace(Regex("[\\t\\r\\n]+"), " ")
+        val keys = LinkedHashSet<String>()
+        fun loc(n: MethodNode) = "${n.filePath?.removePrefix(base) ?: "-"}:${n.line ?: "-"}:${if ('#' in n.key) n.key.substringAfter('#').substringBefore('(') else n.key}".also { l -> keys += "KEY\t$l\t${n.key}" }
+        fun under(u: List<List<Condition>>) = one(u.joinToString(" ¦¦ ") { it.joinToString(" › ") { c -> c.full } })
+        val places = LinkedHashMap<String, Int>(); fun place(l: String) = places.getOrPut(l) { places.size }
+        val logged = ArrayList<String>()
+        val quiet = object : LoggedErrorProcessor() { override fun processError(category: String, message: String, details: Array<out String>, t: Throwable?): Set<Action> { logged += one(message + " / " + generateSequence(t) { it.cause }.last().message); return Action.NONE } }
+        fun timed(what: String, block: () -> Unit) { val s = System.nanoTime(); try { LoggedErrorProcessor.executeWith<RuntimeException>(quiet) { block() } } catch (e: Throwable) { println("WENTWRONG $what " + e.stackTraceToString().take(6000)); out += "ERROR\t$what\t$e\t${e.stackTrace.take(6)}" }; out += "TIME\t$what\t${(System.nanoTime() - s) / 1_000_000}" }
+        open(repo)
+        com.intellij.openapi.module.ModuleManager.getInstance(project).modules.let { all -> out += "SETUP\t${all.size} modules\t${MODULES.size} in the list\t${all.sumOf { ModuleRootManager.getInstance(it).getSourceRoots(true).size }} source folders\t${given.size} lines given" }
+        lateinit var map: ChangeMap
+        timed("map") {
+            map = ChangeMapBuilder.build(project, root, project.service<BranchDiffService>().compare(root, "master", CompareScope.Branch) as BranchDiff)
+            out += "HEAD\t${OverviewText.counts(map)}\t${OverviewText.methodCounts(map)}"
+            for (f in map.files) { out += "FILE\t${f.file.path}\t${f.group.title}\t${f.mechanical}"; for (m in f.members) out += "CH\t${m.kind}\t${m.type}\t${m.key}\t${m.line ?: ""}\t${m.baseLine ?: ""}\t${f.file.path}" }
+        }
+        val changed = map.files.filterNot { ImportanceGroups.isTestPath(it.file.path) }.flatMap { it.members }.filter { it.isMethod && it.kind != ChangeKind.DELETED && it.kind != ChangeKind.MECHANICAL }
+        if ("flows" in sections) timed("flows") {
+            val flows = FlowBuilder(project).build(map, root = root); val steps = LinkedHashSet<String>()
+            flows.flows.forEachIndexed { i, f ->
+                var arrows = 0; val seen = HashSet<String>(); val on = LinkedHashSet<String>()
+                fun visit(s: FlowStep) { if (s.change != null) on += loc(s.method); for (c in s.children) { arrows++; steps += "STEP\t${loc(s.method)}\t${loc(c.method)}\t${listOfNotNull("message".takeIf { c.byMessage != null }, "library".takeIf { c.method.outsideProject }, "sql".takeIf { c.method.sql }, "simple".takeIf { c.method.trivial }, "new".takeIf { c.newCall }).joinToString(",")}\t${under(c.under)}\t${c.method.display}\t${s.method.key}\t${c.method.key}"; visit(c) } }
+                visit(f.root)
+                var no = 0; fun tree(s: FlowStep, up: Int) { val me = no++; out += "TREE\t$i\t$me\t$up\t${place(loc(s.method))}\t${if (s.byMessage != null) "message" else ""}\t${s.change ?: ""}\t${s.more}"; s.children.forEach { tree(it, me) } }; tree(f.root, -1)
+                out += "FLOW\t${f.entryPoint.kind}\t${one(f.entryPoint.label)}\t${loc(f.root.method)}\t$arrows"
+                on.forEach { out += "PAIR\t${loc(f.root.method)}\t$it" }
+                fun removed(s: FlowStep) { s.removed.forEach { steps += "REMOVED\t${loc(s.method)}\t${it.target.key}\t${it.deleted}" }; s.sends.forEach { steps += "SENDS\t${loc(s.method)}\t${it.message.text}\t${it.why}" }; s.children.forEach(::removed) }; removed(f.root)
+                for (simple in listOf(false, true)) {
+                    val d = MermaidGenerator.flowchart(f, simple); val q = MermaidGenerator.sequence(f, simple); var kept = 0; val pairs = HashSet<Pair<String, String>>()
+                    fun count(s: FlowStep) { for (c in s.children) { kept++; pairs += s.method.key to c.method.key; count(c) } }; count(if (simple) f.root else f.root.withoutSimpleCalls())
+                    out += "PICTURE\t${one(f.entryPoint.label)}\t$simple\tsteps $kept\tpairs ${pairs.size}\tarrows ${d.source.lines().count { "-->" in it || "-.->" in it }}\tchars ${d.source.length}\tparts ${q.size}\tmessages ${q.sumOf { p -> p.source.lines().count { ">>" in it } }}\tlongest ${q.maxOf { it.source.length }}"
+                }
+            }
+            out += steps.sorted()
+            for (r in flows.readingOrder) out += "READ\t${r.section}\t${r.member.key}\t${one(r.flow ?: "")}\t${one(r.note ?: "")}"
+            out += "EFFORT\t${flows.effort}"; out += "OVER\t${FlowText.entryPoints(flows)}"
+            val seenOff = LinkedHashSet<String>(); fun off(s: FlowStep) { for (c in s.children) { seenOff += "OFF\t${loc(s.method)}\t${loc(c.method)}\t${if (c.method.outsideProject) "library" else ""}\t${under(c.under)}\t${c.method.display}\t${s.method.key}\t${c.method.key}"; off(c) } }; flows.offFlow.values.forEach(::off); out += seenOff
+        }
+        if ("hints" in sections) timed("hints") { for (h in io.github.ravivarmachaluvadi.reviewbuddy.hints.HintEngine(project).build(root, map)) out += "HINT\t${h.kind}\t${h.path}\t${h.line ?: ""}\t${h.baseLine ?: ""}\t${one(h.text)}" }
+        if ("hints" in sections) timed("points") { for (input in io.github.ravivarmachaluvadi.reviewbuddy.hints.HintEngine.inputs(project, root, map) { it.endsWith(".java") }) for ((key, points) in com.intellij.openapi.application.ReadAction.compute<Map<String, List<io.github.ravivarmachaluvadi.reviewbuddy.testing.TestPoint>>, RuntimeException> { io.github.ravivarmachaluvadi.reviewbuddy.testing.TestPoints.of(io.github.ravivarmachaluvadi.reviewbuddy.hints.rules.ChangedText(project, input)) }) for (p in points) out += "POINT\t${input.path}\t${p.line}\t$key\t${one(p.text)}" }
+        if ("entries" in sections) timed("entries") { for (e in ProjectEntryPoints(project).find().found) out += "ENTRY\t${e.entryPoint.kind}\t${one(e.entryPoint.label)}\t${loc(e.method)}\t${e.senders}" }
+        if ("seq" in sections) timed("seq") {
+            for (m in changed) readPsiInSmartMode(project) {
+                val psi = MemberLocator.findInProject(project, m) as? PsiMethod ?: return@readPsiInSmartMode
+                val s = CallSequenceBuilder(project, 1).build(psi); var i = 0
+                fun walk(es: List<SeqEvent>) { for (e in es) when (e) { is SeqCall -> out += "SEQ\t${loc(s.start)}\t${loc(e.method)}\t${i++}\t${e.site.line}\t${e.site.column}\t${if (e.method.outsideProject) "library" else if (e.message != null) "message" else ""}\t${one(e.under.joinToString(" › ") { it.full })}\t${e.method.display}"; is SeqBlock -> e.branches.forEach { walk(it.events) }; is SeqSend -> Unit } }
+                walk(s.events); if (s.truncated) out += "CUT\t${loc(s.start)}"
+                for (depth in listOf(3, 6)) { val d = CallSequenceBuilder(project, depth).build(psi); val h = FlowFromHere.diagram(d, FromHereOptions(depth, true)); val c = FlowFromHere.diagram(d, FromHereOptions(depth, true), kind = DiagramKind.FLOWCHART); if (d.truncated || h.diagram.source.length > 49_000 || c.diagram.source.length > 49_000) out += "BIG\t${loc(s.start)}\t$depth\t${h.size}\t${h.diagram.source.length}\t${c.size}\t${c.diagram.source.length}" }
+            }
+        }
+        if ("wide" in sections) timed("wide") { // calls and callers of methods drawn from the truth's list, changed or not: wide.txt has path <tab> key
+            val wanted = File(System.getenv("LOCALAPPDATA"), "wide.txt").readLines().filter(String::isNotBlank).groupBy({ it.substringBefore('\t') }, { it.substringAfter('\t') }); val graph = CallGraphBuilder(project)
+            for ((path, ks) in wanted) readPsiInSmartMode(project) {
+                val file = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(File(repo, path))?.let { com.intellij.psi.PsiManager.getInstance(project).findFile(it) } ?: return@readPsiInSmartMode; val set = ks.toSet()
+                for (psi in com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(file, PsiMethod::class.java)) {
+                    val node = CallTargets.node(psi); if (node.key !in set) continue
+                    val s = CallSequenceBuilder(project, 1).build(psi); var i = 0
+                    fun walk(es: List<SeqEvent>) { for (e in es) when (e) { is SeqCall -> out += "SEQ\t${loc(node)}\t${loc(e.method)}\t${i++}\t${e.site.line}\t${e.site.column}\t${if (e.method.outsideProject) "library" else if (e.message != null) "message" else ""}\t${one(e.under.joinToString(" › ") { it.full })}\t${e.method.display}"; is SeqBlock -> e.branches.forEach { walk(it.events) }; else -> {} } }
+                    walk(s.events); if (s.truncated) out += "CUT\t${loc(node)}"
+                    out += "WIDE\t${loc(node)}"; for (c in graph.callers(CallGraphBuilder.MethodCode(psi))) out += "UPC\t${loc(node)}\t${loc(c.code.node)}\t${if (c.message != null) "message" else ""}"
+                }
+            }
+        }
+        if ("ways" in sections) timed("ways") {
+            val step = maxOf(1, changed.size / (System.getenv("WAYS") ?: "150").toInt())
+            for (m in changed.filterIndexed { i, _ -> i % step == 0 }) readPsiInSmartMode(project) {
+                val psi = MemberLocator.findInProject(project, m) as? PsiMethod ?: return@readPsiInSmartMode
+                val from = System.nanoTime(); val w = WayFinder(project).find(psi); val me = loc(CallTargets.node(psi)); out += "WAYTIME\t$me\t${(System.nanoTime() - from) / 1_000_000}"; out += "WAYS\t$me\t${w.ways.size}\t${w.rest() ?: ""}\t${w.entryLabels.size}\t${w.ways.mapNotNull { x -> x.entryPoint?.let { loc(x.methods.first()) } }.distinct().joinToString(",")}\t${one(w.why)}"
+                for (x in w.ways) out += "WAYP\t$me\t${x.entryPoint != null}\t${x.methods.withIndex().joinToString(">") { (i, z) -> (if (i > 0 && x.calls[i - 1].message != null) "~" else "") + loc(z) }}"
+                for (x in w.ways) x.methods.zipWithNext().forEachIndexed { i, (a, b) -> out += "WAY\t${loc(a)}\t${loc(b)}\t${if (x.calls[i].message != null) "message" else ""}\t${one(x.calls[i].under.joinToString(" › ") { it.full })}" }
+            }
+        }
+        if ("tests" in sections) timed("tests") {
+            val finder = TestFinder(project)
+            for (m in changed) readPsiInSmartMode(project) { val psi = MemberLocator.findInProject(project, m) as? PsiMethod; if (psi?.body != null) finder.find(psi).let { t -> out += "TEST\t${loc(CallTargets.node(psi))}\t${t.steps}\t${t.cut}\t${t.tests.joinToString(",") { loc(it) }}" } }
+        }
+        if ("counts" in sections) timed("counts") {
+            fun once(): Map<String, List<String>> {
+                com.intellij.psi.PsiManager.getInstance(project).also { m -> com.intellij.openapi.application.ApplicationManager.getApplication().invokeAndWait { m.dropPsiCaches() } }
+                val again = ChangeMapBuilder.build(project, root, project.service<BranchDiffService>().compare(root, "master", CompareScope.Branch) as BranchDiff)
+                val flows = FlowBuilder(project).build(again, root = root)
+                val rows = FlowsTree.build(flows, groups = again.sameEdits); val tests = TestMapBuilder(project).build(root, again); val testRows = TestsTree.build(again, flows, tests)
+                val found = ProjectEntryPoints(project).find(); val entryRows = EntryPointsTree.build(found)
+                var bad = 0; fun check(what: String, title: String, said: Int, have: Int) { if (said != have) { bad++; out += "COUNT\t$what\t${one(title)}\t$said\t$have" } }
+                fun num(t: String) = Regex("(\\d+) changed").find(t)?.groupValues?.get(1)?.toInt()
+                fun under(r: FlowsRow): Set<String> = setOfNotNull(r.item?.member?.key) + r.children.flatMap(::under)
+                for (r in rows) num(r.detail)?.let { check("Flows", r.label, it, under(r).size) }
+                for (r in rows.filter { it.changes > 0 }) for (c in r.children.filter { it.file != null }) check("Flows file", c.label, num(c.detail)!!, c.children.size)
+                for (r in rows.flatMap { listOf(it) + it.children }.filter { it.group != null }) Regex("\\d+").find(r.label)?.let { check("Flows group", r.label, it.value.toInt(), r.children.size) }
+                val placed = HashSet<String>(); fun all(r: FlowsRow) { r.item?.let { placed += it.member.key }; r.children.forEach(::all) }; rows.forEach(::all); check("Flows, every changed member has a row", "", flows.readingOrder.map { it.member.key }.distinct().size, placed.size)
+                for (g in testRows) Regex("(\\d+) of (\\d+) without").find(g.detail)?.let { check("What to test, without", g.label, it.groupValues[1].toInt(), g.children.count { c -> c.untested }); check("What to test, of", g.label, it.groupValues[2].toInt(), g.children.count { c -> tests.methods[c.member!!.key] != null }) }
+                check("What to test, every method has a row", "", tests.methods.size, testRows.flatMap { it.children }.mapNotNull { it.member?.key }.distinct().size)
+                for (g in testRows) for (m in g.children) { val t = m.children.count { it.kind == TestsRow.Kind.TEST } + (m.children.firstOrNull { it.kind == TestsRow.Kind.NOTE }?.label?.filter(Char::isDigit)?.toInt() ?: 0); check("What to test, tests", m.label, tests.methods[m.member!!.key]?.tests?.size ?: 0, t) }
+                for (g in entryRows) check("Entry points", g.label, g.detail.substringBefore(',').toInt(), g.children.size)
+                check("Entry points, all", "", found.found.size, entryRows.sumOf { it.children.size })
+                val overview = OverviewText.counts(again); check("Overview files", overview, Regex("\\d+").find(overview)!!.value.toInt(), again.files.size)
+                out += "CHECKED\tflows ${rows.size}\ttests ${testRows.size}\tentries ${entryRows.sumOf { it.children.size }}\twrong $bad\ttitle ${TestsTree.title(again, tests)}\theader ${FlowText.entryPoints(flows)} / ${FlowText.deeper(flows.flows)}\t${flows.effort.breakdown}"
+                fun pictures() = flows.flows.flatMap { f -> listOf(MermaidGenerator.flowchart(f).source) + MermaidGenerator.sequence(f).map { it.source } }
+                return mapOf("Overview" to again.files.map { it.toString().replace(Regex("@[0-9a-f]+"), "") }.map { it.take(4000) }, "Flows" to FlowsTree.lines(rows), "Diagrams" to pictures(), "What to test" to TestsTree.lines(testRows), "Entry points" to EntryPointsTree.lines(entryRows))
+            }
+            val first = once(); val second = once()
+            for ((tab, lines) in first) { val other = second.getValue(tab); val i = lines.indices.firstOrNull { other.getOrNull(it) != lines[it] }; out += "AGAIN\t$tab\t${if (lines == other) "same" else "DIFFERENT at $i: ${one(lines[i ?: 0]).take(200)} / ${one(other.getOrNull(i ?: 0).orEmpty()).take(200)}"}\t${lines.size}" }
+        }
+        places.forEach { (l, i) -> out += "PLACE\t$i\t$l" }
+        out += keys
+        logged.distinct().forEach { out += "LOGGED\t$it" }
+        File(given[0]).writeText(out.joinToString("\n") + "\n"); println("DUMP ${repo.name} ${out.size}")
+    }
+
+    private fun open(repo: File) {
+        if (MODULES.isNotEmpty()) { IndexingTestUtil.waitUntilIndexesAreReady(project); return }
+        fun roots(what: String) = repo.walkTopDown().onEnter { it.name !in setOf(".git", "node_modules", "target", "build", "resources", "webapp", "frontend", "ui") || "src/$what/java" in it.invariantSeparatorsPath }.filter { it.isDirectory && it.invariantSeparatorsPath.endsWith("src/$what/java") }.toList()
+        val fs = LocalFileSystem.getInstance()
+        val dirs = roots("main").map { fs.refreshAndFindFileByIoFile(it)!! to false } + roots("test").map { fs.refreshAndFindFileByIoFile(it)!! to true }
+        ModuleRootModificationUtil.updateModel(module) { model ->
+            model.contentEntries.filter { it.file?.fileSystem is LocalFileSystem || it.file == null }.forEach(model::removeContentEntry)
+            dirs.forEach { (dir, test) -> model.addContentEntry(dir).addSourceFolder(dir, test) }
+        }
+        IndexingTestUtil.waitUntilIndexesAreReady(project)
+    }
+}

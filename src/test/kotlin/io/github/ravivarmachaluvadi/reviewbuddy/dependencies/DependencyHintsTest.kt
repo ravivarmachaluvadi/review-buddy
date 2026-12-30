@@ -174,6 +174,21 @@ class DependencyHintsTest {
         edit("2.0", "2.2", "pom.xml" to pom("root", managed(dep("org.yaml:snakeyaml:2.2"))), "a/pom.xml" to pom("a", parent = "shop:root:1.0")),
     )
 
+    /** YunaiV/yudao-cloud: a module that names its way to the library as optional has it, and the modules that depend on that one don't. */
+    @Test
+    fun anOptionalDependencyEndsTheWay() = assertEquals(
+        listOf("core/pom.xml: a.b:lib 1.0 → 1.1 (minor) · used by core · 1 more module gets it through that one"),
+        edit(
+            "1.0", "1.1",
+            "pom.xml" to pom("root"),
+            "core/pom.xml" to pom("core", deps(dep("a.b:lib:1.1")), parent = "shop:root:1.0"),
+            "excel/pom.xml" to pom("excel", deps(dep("shop:core:1.0", "optional=true")), parent = "shop:root:1.0"),
+            "app/pom.xml" to pom("app", deps(dep("shop:excel:1.0")), parent = "shop:root:1.0"),
+            "without/pom.xml" to pom("without", deps(dep("shop:core:1.0", "optional=true", "not=a.b:lib")), parent = "shop:root:1.0"),
+            "test/pom.xml" to pom("test", deps(dep("shop:core:1.0", "optional=true", "scope=test")), parent = "shop:root:1.0"),
+        ),
+    )
+
     /** What isn't handed on: a test, provided or optional dependency, a test-jar, and one that excludes the library. */
     @Test
     fun modulesThatDontGetItThroughAnother() = assertEquals(

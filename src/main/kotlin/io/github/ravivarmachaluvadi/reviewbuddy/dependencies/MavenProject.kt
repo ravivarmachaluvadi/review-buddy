@@ -35,8 +35,11 @@ class LibraryUse(
     val undecided: Set<VersionPlace>,
     val scope: String,
 ) {
-    /** Handed on to the modules that depend on this one. */
-    val handedOn: Boolean get() = (scope == "compile" || scope == "runtime") && !declared.optional && !declared.type.startsWith("test-jar") && !declared.type.endsWith(":tests")
+    /** The module's own application has it: not only its tests, and not only the compiler. */
+    val inApplication: Boolean get() = (scope == "compile" || scope == "runtime") && !declared.type.startsWith("test-jar") && !declared.type.endsWith(":tests")
+
+    /** Handed on to the modules that depend on this one. An optional one isn't, but the module that names it has it. */
+    val handedOn: Boolean get() = inApplication && !declared.optional
 
     fun excludes(other: String): Boolean = declared.exclusions.any { exclusion ->
         exclusion.split(':').zip(other.split(':')).all { (pattern, name) -> pattern == "*" || pattern == name }

@@ -1,0 +1,26 @@
+[
+{
+"name": "openelis-5569",
+"sections": "flows,entries,hints,events,entries12,tx,real,mig,tables",
+"os": "ubuntu-latest",
+"template": "Fresh12-openelis-5569.txt",
+"heap": "6g",
+"folder": "fresh12-a"
+},
+{
+"name": "apitable-1528",
+"sections": "flows,entries,hints,events,entries12,tx,real,mig,tables",
+"os": "ubuntu-latest",
+"template": "Fresh12-apitable-1528.txt",
+"heap": "6g",
+"folder": "fresh12-a"
+},
+{
+"name": "thingsboard-15540",
+"sections": "flows,entries,hints,events,entries12,tx,real,mig,tables",
+"os": "ubuntu-latest",
+"template": "Fresh12-thingsboard-15540.txt",
+"heap": "6g",
+"folder": "fresh12-a"
+}
+]
