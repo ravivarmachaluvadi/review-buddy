@@ -69,6 +69,13 @@ class OverviewPanelTest : BasePlatformTestCase() {
         assertNull("gone once the comparison no longer finds it", panel.remoteAheadText())
     }
 
+    /** The line is drawn as HTML, and git allows `<` and `&` in a branch's name. */
+    fun testABranchNameInTheLineIsShownAsWritten() {
+        model.showForTests(ready(RemoteAhead("origin/<b>x</b>", ahead = 1, inBranch = 1), base = "<b>x"))
+        assertTrue(panel.remoteAheadHtml(), panel.remoteAheadHtml()!!.startsWith("origin/&lt;b&gt;x&lt;/b&gt; is 1 commit ahead of &lt;b&gt;x"))
+        assertTrue(panel.remoteAheadText()!!.startsWith("origin/<b>x</b> is"))
+    }
+
     /** Phase 6a: on shenyu the Overview said "No entry point reaches these changes" while Maven was still importing. */
     fun testDuringAnImportTheHeaderDoesNotSayThatNothingReachesTheChanges() {
         val file = ChangedFile("src/main/java/shop/A.java", null, FileChangeStatus.MODIFIED, 1, 1, false)

@@ -1,0 +1,26 @@
+[
+{
+"name": "webapi-2500",
+"sections": "flows,entries,hints,events,entries12,tx,real",
+"os": "ubuntu-latest",
+"template": "Fresh12-webapi-2500.txt",
+"heap": "5g",
+"folder": "fresh12-a"
+},
+{
+"name": "orcid-7655",
+"sections": "flows,entries,hints,events,entries12,tx,real",
+"os": "ubuntu-latest",
+"template": "Fresh12-orcid-7655.txt",
+"heap": "5g",
+"folder": "fresh12-a"
+},
+{
+"name": "cognora-398",
+"sections": "flows,entries,hints,events,entries12,tx,real",
+"os": "ubuntu-latest",
+"template": "Fresh12-cognora-398.txt",
+"heap": "5g",
+"folder": "fresh12-a"
+}
+]
