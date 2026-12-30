@@ -4,17 +4,26 @@ package io.github.ravivarmachaluvadi.reviewbuddy.hints
  * One pass over a YAML text for [ConfigKeys.yaml]: block maps line by line, flow maps (`{...}`) and flow lists (`[...]`)
  * character by character from where they start, wherever they end. Anchors, aliases and merge keys are resolved as
  * SnakeYAML (Spring's YAML reader) resolves them, so the keys are the ones Spring binds.
+ *
+ * A stranger's file must not stop the IDE: past [MOST_LOOKED_AT] an alias copies nothing more, and a flow map deeper than
+ * [DEEPEST] is one key.
  */
 internal class YamlKeys(private val lines: List<String>) {
 
     private val keys = LinkedHashMap<String, Int>()
     private val parents = HashSet<String>()
 
+    /** Every value a key is given, whichever document it is in ([ConfigKeys.yamlValues]). */
+    val values = LinkedHashMap<String, LinkedHashSet<String?>>()
+
     /** Keys that came in by a merge or an alias, until the map writes them itself (the written line wins). */
     private val copied = HashSet<String>()
 
     /** Anchor name → the full key of the node it is on (a document's anchors are its own). */
     private val anchors = HashMap<String, String>()
+
+    /** How many keys the aliases have looked at so far. */
+    private var lookedAt = 0L
 
     fun read(): Map<String, Int> {
         val open = ArrayList<Pair<Int, String>>() // (indent, full key) of the keys whose children may follow
@@ -42,7 +51,7 @@ internal class YamlKeys(private val lines: List<String>) {
                 continue
             }
             val match = ConfigKeys.yamlKey.matchEntire(content) ?: continue
-            val name = match.groupValues[1].removeSurrounding("\"").removeSurrounding("'")
+            val name = match.groupValues[1].trimEnd().removeSurrounding("\"").removeSurrounding("'")
             var value = withoutComment(match.groupValues[2].trim())
             val valueFrom = indent + (match.groups[2]?.range?.first ?: content.length)
 
@@ -86,24 +95,37 @@ internal class YamlKeys(private val lines: List<String>) {
                     put(full, index)
                     skipDeeperThan = indent
                 }
-                else -> put(full, index)
+                else -> {
+                    val c = cursor()
+                    put(full, index, if (value[0] == '"' || value[0] == '\'') c.scalar(inKey = false) else plain(value))
+                }
             }
         }
+        values.keys.removeAll(parents)
         return keys.filterKeys { it !in parents }
     }
+
+    /** A value without quotes ends at its comment. */
+    private fun plain(value: String): String = value.substringBefore(" #").trimEnd()
 
     private fun withoutComment(value: String): String = if (value.startsWith("#")) "" else value
 
     /** A key written in the text: it takes the place of a copied one; otherwise the first line wins. */
-    private fun put(full: String, line: Int) {
+    private fun put(full: String, line: Int, value: String? = null) {
+        if (full in copied) values.remove(full)
+        values.getOrPut(full) { LinkedHashSet() } += value
         if (copied.remove(full)) keys[full] = line else keys.putIfAbsent(full, line)
     }
 
     /** A key copied in by a merge or an alias: a key the map already has wins. */
-    private fun putCopy(full: String, line: Int) {
+    private fun putCopy(full: String, line: Int, source: String?) {
         if (full !in keys) {
             keys[full] = line
             copied += full
+            values.getOrPut(full) { LinkedHashSet() } += source?.let(values::get) ?: setOf(null)
+        } else {
+            // Written by the map itself, or in another document: no certain value
+            values.getOrPut(full) { LinkedHashSet() } += null
         }
     }
 
@@ -113,16 +135,17 @@ internal class YamlKeys(private val lines: List<String>) {
      */
     private fun alias(name: String, into: String?, line: Int, merging: Boolean = false) {
         val source = anchors[name]
-        val leaves = source?.let { s -> keys.keys.filter { it.startsWith("$s.") && it !in parents } }.orEmpty()
+        lookedAt += keys.size
+        val leaves = source?.takeIf { lookedAt <= MOST_LOOKED_AT }?.let { s -> keys.keys.filter { it.startsWith("$s.") && it !in parents } }.orEmpty()
         if (leaves.isEmpty()) {
-            if (!merging && into != null) put(into, line)
+            if (!merging && into != null) put(into, line, source?.let(values::get)?.singleOrNull())
             return
         }
         for (leaf in leaves) {
             val relative = leaf.removePrefix("$source.")
             into?.let(parents::add)
             relative.indices.filter { relative[it] == '.' }.forEach { parents += join(into, relative.substring(0, it)) }
-            putCopy(join(into, relative), line)
+            putCopy(join(into, relative), line, leaf)
         }
     }
 
@@ -156,8 +179,12 @@ internal class YamlKeys(private val lines: List<String>) {
     }
 
     /** A flow map at the cursor (on its `{`): its keys under [into], each at the line it is on; `{}` is [into] itself. */
-    private fun flowMap(c: Cursor, into: String) {
+    private fun flowMap(c: Cursor, into: String, depth: Int = 1) {
         val startLine = c.line
+        if (depth > DEEPEST) {
+            put(into, startLine)
+            return skipFlow(c)
+        }
         c.take()
         var entries = 0
         while (true) {
@@ -190,7 +217,7 @@ internal class YamlKeys(private val lines: List<String>) {
                 next = c.next()
             }
             when (next) {
-                '{' -> flowMap(c, full)
+                '{' -> flowMap(c, full, depth + 1)
                 '[' -> {
                     put(full, keyLine)
                     skipFlow(c)
@@ -200,10 +227,7 @@ internal class YamlKeys(private val lines: List<String>) {
                     alias(c.name(), full, keyLine)
                 }
                 ',', '}', null -> put(full, keyLine) // a key with no value
-                else -> {
-                    c.scalar(inKey = false)
-                    put(full, keyLine)
-                }
+                else -> put(full, keyLine, c.scalar(inKey = false))
             }
         }
         if (entries == 0) put(into, startLine)
@@ -227,6 +251,11 @@ internal class YamlKeys(private val lines: List<String>) {
                 else -> c.take()
             }
         }
+    }
+
+    private companion object {
+        const val MOST_LOOKED_AT = 1_000_000L
+        const val DEEPEST = 100
     }
 
     /** A position in the text that moves past line ends, for what flow style spreads over several lines. */

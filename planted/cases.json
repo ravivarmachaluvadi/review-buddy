@@ -1,0 +1,42 @@
+[
+{
+"name": "hapifhir-8217",
+"sections": "flows,entries,hints",
+"os": "ubuntu-latest",
+"template": "FreshDump-hapifhir-8217.txt",
+"heap": "2g",
+"folder": "fresh-2g"
+},
+{
+"name": "hapifhir-8217",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-hapifhir-8217.txt",
+"heap": "2g",
+"folder": "fresh-2g"
+},
+{
+"name": "hapifhir-8217",
+"sections": "ways",
+"os": "ubuntu-latest",
+"template": "FreshDump-hapifhir-8217.txt",
+"heap": "2g",
+"folder": "fresh-2g"
+},
+{
+"name": "keycloak-48256",
+"sections": "flows,entries,hints",
+"os": "ubuntu-latest",
+"template": "FreshDump-keycloak-48256.txt",
+"heap": "2g",
+"folder": "fresh-2g"
+},
+{
+"name": "keycloak-48256",
+"sections": "ways",
+"os": "ubuntu-latest",
+"template": "FreshDump-keycloak-48256.txt",
+"heap": "2g",
+"folder": "fresh-2g"
+}
+]
