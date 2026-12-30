@@ -1,0 +1,173 @@
+[
+{
+"name": "8r a profile file counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/KeysBefore.kt",
+"old": "(application|bootstrap)\\.(ya?ml|properties)",
+"new": "(application|bootstrap)(-.*)?\\.(ya?ml|properties)",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r bootstrap does not count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/KeysBefore.kt",
+"old": "(application|bootstrap)\\.",
+"new": "(application)\\.",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r test configuration counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/KeysBefore.kt",
+"old": "MAIN in path && FILE",
+"new": "FILE",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r every module sets for every other",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/KeysBefore.kt",
+"old": "keys[application(path)] ?: keys.values.flatten().toSet()",
+"new": "keys.values.flatten().toSet()",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r a library module finds nothing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/KeysBefore.kt",
+"old": "keys[application(path)] ?: keys.values.flatten().toSet()",
+"new": "keys[application(path)].orEmpty()",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r a place in a list",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/KeysBefore.kt",
+"old": "key.substringBefore('[')",
+"new": "key",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r any way of writing",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/KeysBefore.kt",
+"old": "!name.contains(NOT_CANONICAL) && set.any",
+"new": "set.any",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r one way of writing only",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/KeysBefore.kt",
+"old": "name in set || !name.contains(NOT_CANONICAL) && set.any { plain(it) == plain(name) }",
+"new": "name in set",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r properties read as yaml",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/KeysBefore.kt",
+"old": "if (path.endsWith(\".properties\")) ConfigKeys.properties(text) else ConfigKeys.yaml(text)",
+"new": "ConfigKeys.yaml(text)",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r the branch is read, not the base",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/HintEngine.kt",
+"old": "service.filesAt(root, map.diff.mergeBase, KeysBefore::counts).map { map.diff.mergeBase to it }",
+"new": "service.filesAt(root, map.diff.head, KeysBefore::counts).map { map.diff.head to it }",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r always read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/HintEngine.kt",
+"old": "if (inputs.none(ConfigKeyRule::asksForMore)) return KeysBefore(emptyMap())\n",
+"new": "",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r not asked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/ConfigKeyRule.kt",
+"old": " || file.keysBefore.has(file.path, key)",
+"new": "",
+"test": [
+"HintEngineTest"
+]
+},
+{
+"name": "8r a spy is unknown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NewObjects.kt",
+"old": "call.methodExpression.referenceName == \"spy\" && ProjectCode",
+"new": "false && ProjectCode",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "8r spy of a class is unknown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NewObjects.kt",
+"old": "if (value is PsiClassObjectAccessExpression) addClass(PsiUtil.resolveClassInType(value.operand.type), null, found) else add(value, found, seen)",
+"new": "add(value, found, seen)",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "8r a spy bean counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NewObjects.kt",
+"old": "setOf(\"Spy\", \"InjectMocks\")",
+"new": "setOf(\"Spy\", \"InjectMocks\", \"MockitoSpyBean\")",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "8r any annotation counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NewObjects.kt",
+"old": "it.nameReferenceElement?.referenceName in BY_MOCKITO && ProjectCode",
+"new": "ProjectCode",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "8r an injected one is unknown",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NewObjects.kt",
+"old": "setOf(\"Spy\", \"InjectMocks\")",
+"new": "setOf(\"Spy\")",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "8r only what Mockito makes",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NewObjects.kt",
+"old": "return (isMade || values.isNotEmpty()) && values.all",
+"new": "return isMade || values.isNotEmpty() && values.all",
+"test": [
+"TestFinderTest"
+]
+},
+{
+"name": "8r a child in the spy is lost",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NewObjects.kt",
+"old": "val isMade = to is PsiField && !to.hasInitializer() &&",
+"new": "val isMade = to is PsiField &&",
+"test": [
+"TestFinderTest"
+]
+}
+]

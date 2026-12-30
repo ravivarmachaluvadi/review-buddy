@@ -118,6 +118,13 @@ class ChangeMarksTest {
         assertEquals(listOf("Reading order: 3 of 5"), marks.find(servicePath, constructor.key)!!.details)
     }
 
+    /** Phase 7p: where there may be callers that can't be found, the reason stands behind "on no flow" only, not twice. */
+    @Test
+    fun aMethodThatMayHaveCallersIsNotSaidToHaveNone() {
+        val marks = ChangeMarks.of(ready().copy(callers = mapOf(constructor.key to CallerCount(0, 0, "from Web.a: IntelliJ can't tell which Order is meant"))))
+        assertEquals("Added · no callers found · on no flow: may be called dynamically (no entry point found)", marks.text(servicePath, constructor))
+    }
+
     /** Phase 6a: why a method is on no flow can't be known before the project is imported; the flows found are right. */
     @Test
     fun duringAnImportAMethodOnNoFlowIsNotExplained() {
