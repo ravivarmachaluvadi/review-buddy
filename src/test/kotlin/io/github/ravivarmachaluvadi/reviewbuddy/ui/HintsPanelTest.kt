@@ -7,6 +7,7 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.FileReview
@@ -33,6 +34,7 @@ class HintsPanelTest : BasePlatformTestCase() {
     private lateinit var panel: HintsPanel
     private lateinit var root: Path
     private val opened = ArrayList<HintTarget>()
+    private val asked = ArrayList<String>()
 
     private val servicePath = "src/main/java/shop/order/OrderService.java"
     private val placeOrder = ChangedMember(
@@ -59,7 +61,7 @@ class HintsPanelTest : BasePlatformTestCase() {
         Files.writeString(root.resolve("REVIEW_GUIDE.md"), "# Review guide\n\n## Every change\n- The pull request says why\n- New behaviour has a test\n")
         model = BranchReviewModel(project)
         Disposer.register(testRootDisposable, model)
-        panel = HintsPanel(project, model) { _, target -> opened += target }
+        panel = HintsPanel(project, model, ask = { asked += it }) { _, target -> opened += target }
         Disposer.register(testRootDisposable, panel)
     }
 
@@ -136,6 +138,19 @@ class HintsPanelTest : BasePlatformTestCase() {
     }
 
     /** Edit the guide and save it: the checklist follows without a refresh; ticks on unchanged items stay. */
+    /** An underscore in a menu's text is taken for the key to press, and left out: `t_order` would read "torder". */
+    fun testARightClickOnAMigrationAsksWhoUsesItsTables() {
+        val path = "src/main/resources/db/migration/V2__more.sql"
+        val migration = Hint(HintKind.MIGRATION, "V2__more.sql added", path, null, tables = listOf("t_order", "carts"))
+        panel.show(ready(hints = listOf(migration, configHint)))
+        fun menu(hint: Hint?) = panel.menu(rows(panel.rows).first { it.hint == hint })
+        assertEquals(listOf("Open in Editor", "Show Diff Against Base", "Who Uses t_order", "Who Uses carts"), menu(migration).map { it.templatePresentation.text })
+        assertEquals("no table: only what the toolbar has", listOf("Open in Editor", "Show Diff Against Base"), menu(configHint).map { it.templatePresentation.text })
+        assertEquals("a heading has no menu", emptyList<Any>(), menu(null))
+        menu(migration).last().actionPerformed(TestActionEvent.createTestEvent())
+        assertEquals(listOf("carts"), asked)
+    }
+
     fun testSavingTheGuideShowsItsNewItems() {
         panel.show(ready())
         panel.setTicked("Every change › The pull request says why", true)
