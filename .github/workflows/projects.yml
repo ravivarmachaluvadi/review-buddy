@@ -1,0 +1,75 @@
+# Shows public projects with the plugin and keeps what it showed, to compare two versions line by line. The projects are read, never built. Only on branches named projects-*.
+name: Compare on public projects
+
+on:
+  push:
+    branches: ['projects-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: projects-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cases:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.read.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: read
+        run: echo "list=$(python3 planted/list.py)" >> "$GITHUB_OUTPUT"
+  show:
+    needs: cases
+    name: ${{ matrix.case.title }}
+    runs-on: ${{ matrix.case.os }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ${{ fromJSON(needs.cases.outputs.list) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        id: full
+        with:
+          distribution: oracle
+          java-version: 25
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/jars
+          key: jars-${{ matrix.case.jars }}
+          enableCrossOsArchive: true
+      - name: Name for the commits the tests make
+        run: |
+          git config --global user.name "Tests"
+          git config --global user.email "tests@example.invalid"
+      - name: Libraries
+        run: ${{ startsWith(matrix.case.os, 'windows') && 'python' || 'python3' }} planted/dump.py jars ${{ matrix.case.number }}
+      - name: Show it
+        env:
+          FULL_JDK: ${{ steps.full.outputs.path }}
+          LOCALAPPDATA: ${{ runner.temp }}/local
+        run: |
+          "$FULL_JDK/bin/java" -version
+          ${{ startsWith(matrix.case.os, 'ubuntu') && 'xvfb-run -a python3' || 'python' }} planted/dump.py run ${{ matrix.case.number }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shown-${{ matrix.case.number }}
+          path: planted/out/*
+          retention-days: 10
