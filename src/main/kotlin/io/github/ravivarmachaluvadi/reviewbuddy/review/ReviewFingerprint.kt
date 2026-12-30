@@ -23,6 +23,9 @@ object ReviewFingerprint {
     /** The fingerprint of a member that isn't in the project (deleted on the branch), so a deletion can be ticked too. */
     const val ABSENT = "absent"
 
+    /** For everything in one commit, whose code can't change. */
+    const val AT_COMMIT = "commit"
+
     /**
      * The fingerprint of a whole file (a mapper XML, a config file: a Tour step with no member to stop at), unsaved edits
      * included. A text file's whitespace is left out, as above, so reformatting keeps the tick; a binary file's bytes
