@@ -5,10 +5,8 @@ import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.TestLoggerFactory
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.xmlb.XmlSerializer
-import java.nio.file.Files
 import java.util.concurrent.Callable
 
 /** Claude in the settings: what empty fields mean, and where the key in ANTHROPIC_API_KEY may go. */
@@ -212,10 +210,7 @@ class ClaudeSettingsTest : BasePlatformTestCase() {
         assertTrue(file, "CLAUDE" in file && "claude-opus-5-6" in file)
         assertFalse(file, fromEnvironment in file)
         assertFalse("the variable's address isn't copied: a change there must count", "127.0.0.1" in file)
-        val marker = "marker-${System.nanoTime()}"
-        com.intellij.openapi.diagnostic.logger<ClaudeSettingsTest>().info(marker)
-        val log = Files.readString(TestLoggerFactory.getTestLogDir().resolve("idea.log"))
-        assertTrue("the log is read", marker in log)
+        val log = wholeLog()
         assertFalse(fromEnvironment in log)
         assertFalse("code-under-review" in log)
     }

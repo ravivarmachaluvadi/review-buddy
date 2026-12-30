@@ -4,13 +4,11 @@ import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiClassInitializer
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiExpressionStatement
 import com.intellij.psi.PsiField
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
-import com.intellij.psi.PsiMethodCallExpression
 import com.intellij.psi.PsiModifier
-import com.intellij.psi.PsiStatement
+import com.intellij.util.JavaPsiConstructorUtil
 
 /**
  * The order a piece of code runs what it calls, for the Flows tab (phase 4h-2): the keys of the methods, constructors
@@ -18,17 +16,17 @@ import com.intellij.psi.PsiStatement
  * level deep; a block's branches are read in order, so an `if`'s calls come before its `else`'s.
  *
  * What runs before the code's own body comes first:
- * - a constructor runs its parent class's constructor (the `super(…)` written first, or Java's own call to the no-argument
- *   one), then its class's field initializers and `{ }` blocks in the order they are written, then the rest of its body;
- *   one that starts with `this(…)` runs that constructor first, which runs those;
+ * - a constructor runs its parent class's constructor (the `super(…)` written in it, after what stands before that, or Java's own call to
+ *   the no-argument one), then its class's field initializers and `{ }` blocks in the order they are written, then the rest of its body;
+ *   one that calls `this(…)` runs that constructor instead, which runs those;
  * - an instance `main` that Java starts (Java 25) first creates its class with the no-argument constructor;
  * - the constructor Java writes for a class with none runs the parent's, then the initializers.
  *
  * Call inside a read action, in smart mode.
  */
-internal class RunOrder(project: Project) {
+internal class RunOrder(project: Project, messages: MessageLinks? = null) {
 
-    private val builder = CallSequenceBuilder(project, depth = 1, javaWrittenConstructors = true)
+    private val builder = CallSequenceBuilder(project, depth = 1, javaWrittenConstructors = true, messages)
 
     /** A method's or a written constructor's run order. */
     fun of(method: PsiMethod): List<String> {
@@ -36,10 +34,12 @@ internal class RunOrder(project: Project) {
         val cls = method.containingClass
         val statements = method.body?.statements.orEmpty().toList()
         if (method.isConstructor && cls != null) {
-            val first = statements.firstOrNull()?.takeIf { constructorCall(it) != null }
-            if (first != null) keys += keysOf(first, method) else superConstructor(cls)?.let(keys::add)
-            if (first == null || constructorCall(first) == "super") keys += initializers(cls)
-            statements.filter { it !== first }.forEach { keys += keysOf(it, method) }
+            val call = CallTargets.constructorCall(method)
+            val before = if (call == null) emptyList() else statements.takeWhile { it != call.parent }
+            before.forEach { keys += keysOf(it, method) }
+            if (call != null) keys += keysOf(call, method) else superConstructor(cls)?.let(keys::add)
+            if (!JavaPsiConstructorUtil.isChainedConstructorCall(call)) keys += initializers(cls)
+            statements.drop(if (call == null) 0 else before.size + 1).forEach { keys += keysOf(it, method) }
             return keys.toList()
         }
         if (cls != null && CallTargets.instanceMain(cls) == method) creation(cls)?.let(keys::add)
@@ -66,20 +66,15 @@ internal class RunOrder(project: Project) {
             when (event) {
                 is SeqCall -> into += event.method.key
                 is SeqBlock -> event.branches.forEach { flatten(it.events, into) }
+                is SeqSend -> Unit
             }
         }
     }
 
-    /** "super" or "this" when [statement] is a constructor's call to another constructor, else null. */
-    private fun constructorCall(statement: PsiStatement): String? {
-        val text = ((statement as? PsiExpressionStatement)?.expression as? PsiMethodCallExpression)?.methodExpression?.text
-        return text?.takeIf { it == "super" || it == "this" }
-    }
-
-    /** The parent constructor Java calls when none is written: the parent's no-argument one, written or Java's own. */
+    /** The parent constructor Java calls when none is written. */
     private fun superConstructor(cls: PsiClass): String? {
         val parent = cls.superClass?.takeIf { !it.isInterface && ProjectCode.isSource(it) } ?: return null
-        return creation(parent)
+        return if (parent.constructors.isEmpty()) CallTargets.defaultConstructor(parent).key else CallTargets.parentsConstructor(cls)?.let { CallTargets.node(it).key }
     }
 
     /** The key of the constructor that creates [cls] with no arguments: the written one, or the one Java writes. */
