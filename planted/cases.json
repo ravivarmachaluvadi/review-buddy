@@ -1,0 +1,34 @@
+[
+{
+"name": "openelis-5569",
+"sections": "evflow",
+"os": "ubuntu-latest",
+"template": "Fresh12-openelis-5569.txt",
+"heap": "6g",
+"folder": "fresh12-d"
+},
+{
+"name": "thingsboard-15540",
+"sections": "evflow",
+"os": "ubuntu-latest",
+"template": "Fresh12-thingsboard-15540.txt",
+"heap": "6g",
+"folder": "fresh12-d"
+},
+{
+"name": "lilishop-80",
+"sections": "evflow",
+"os": "ubuntu-latest",
+"template": "Fresh12-lilishop-80.txt",
+"heap": "4g",
+"folder": "fresh12-d"
+},
+{
+"name": "himarket-233",
+"sections": "evflow",
+"os": "ubuntu-latest",
+"template": "Fresh12-himarket-233.txt",
+"heap": "4g",
+"folder": "fresh12-d"
+}
+]

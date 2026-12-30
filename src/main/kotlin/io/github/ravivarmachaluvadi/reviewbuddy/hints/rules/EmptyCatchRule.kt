@@ -21,7 +21,7 @@ internal object EmptyCatchRule : HintRule {
 
     override fun check(file: ChangedText): List<Hint> {
         val hints = ArrayList<Hint>()
-        for (member in file.members) {
+        for (member in file.compared) {
             if (!member.isMethod || member.kind == ChangeKind.DELETED) continue
             val new = file.branchOf(member) as? PsiMethod ?: continue
             val before = (file.baseOf(member) as? PsiMethod)?.let(::emptyCatches).orEmpty().groupingBy(::caught).eachCount().toMutableMap()

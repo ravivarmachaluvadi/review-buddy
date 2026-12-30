@@ -40,7 +40,10 @@ object ClientChains {
 
     fun isSetupStep(call: PsiMethodCallExpression): Boolean = inTheMiddle(call) && configures(call)
 
-    fun isRemote(method: PsiMethod): Boolean = marked(method) || method.containingClass?.let(::marked) == true
+    fun isRemote(method: PsiMethod): Boolean = marked(method) || method.containingClass?.let(::isRemote) == true
+
+    /** Whether [cls] is a client of another service: all its methods are sent there. */
+    fun isRemote(cls: PsiClass): Boolean = marked(cls)
 
     private fun marked(owner: PsiModifierListOwner): Boolean = owner.modifierList?.annotations.orEmpty().any { annotation ->
         val name = annotation.nameReferenceElement?.referenceName ?: return@any false

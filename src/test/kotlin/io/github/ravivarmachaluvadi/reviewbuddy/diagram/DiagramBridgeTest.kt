@@ -117,13 +117,19 @@ class DiagramBridgeTest : TestCase() {
     }
 
     fun testTheCallsTheTabMakes() {
-        assertEquals("""FlowLens.load("flowchart TD\n  ep", {keepView: false});""", DiagramBridge.loadScript("flowchart TD\n  ep", keepView = false))
-        assertEquals("""FlowLens.load("x", {keepView: true});""", DiagramBridge.loadScript("x", keepView = true))
+        assertEquals("""window.reviewBuddyTips = {}; FlowLens.load("flowchart TD\n  ep", {keepView: false}).then(window.reviewBuddyDrawn, window.reviewBuddyDrawn);""", DiagramBridge.loadScript("flowchart TD\n  ep", keepView = false))
+        assertEquals("""window.reviewBuddyTips = {}; FlowLens.load("x", {keepView: true}).then(window.reviewBuddyDrawn, window.reviewBuddyDrawn);""", DiagramBridge.loadScript("x", keepView = true))
+        assertEquals(
+            "a condition is the repository's text",
+            """window.reviewBuddyTips = {"L_n1_n2_0": "if a \u003c \"b\"\nif c"}; FlowLens.load("x", {keepView: true}).then(window.reviewBuddyDrawn, window.reviewBuddyDrawn);""",
+            DiagramBridge.loadScript("x", keepView = true, tips = mapOf("L_n1_n2_0" to "if a < \"b\"\nif c")),
+        )
         assertEquals("""FlowLens.select("n2");""", DiagramBridge.selectScript(DiagramSelection.Box("n2")))
         assertEquals("""FlowLens.select({message: 3});""", DiagramBridge.selectScript(DiagramSelection.Message(3)))
         assertEquals("""FlowLens.select(null);""", DiagramBridge.selectScript(null))
         assertEquals("""FlowLens.theme("dark");""", DiagramBridge.themeScript(dark = true))
         assertEquals("""FlowLens.theme("light");""", DiagramBridge.themeScript(dark = false))
+        assertEquals("window.FlowLens && FlowLens.pinch(1.25, 30, 40);", DiagramBridge.pinchScript(1.25, 30, 40))
     }
 
     /** The hooks send each double-click and walk step through the IDE's own call, in the format [DiagramBridge.parse] reads. */
@@ -134,6 +140,9 @@ class DiagramBridgeTest : TestCase() {
         assertTrue(script, "FlowLens.onWalk(function (info) { report('walk', info); });" in script)
         assertTrue(script, Regex("""IDE\.send\(\w+\);""").containsMatchIn(script))
         assertTrue(script, "'\\t'" in script)
+        assertTrue("and says when a drawing is finished", Regex("""window\.reviewBuddyDrawn = function \(\) \{\s*var message = 'drawn';\s*IDE\.send\(message\);\s*};""").containsMatchIn(script))
+        assertNull("which is no click", DiagramBridge.parse(DiagramBridge.DRAWN))
+        assertTrue("and hovering an arrow shows its condition", DiagramBridge.TIPS_SCRIPT in script)
     }
 
     /**
@@ -166,6 +175,13 @@ class DiagramBridgeTest : TestCase() {
         assertEquals(source, JsonParser.parseString(given[0].groupValues[1]).asString)
         assertEquals("it runs before every other script", page.indexOf("<script"), given[0].range.first)
         assertEquals("nothing else changes", flowLens.length + given[0].value.length, page.length)
+    }
+
+    /** The copy shows the whole conditions on hover too; their text can't end the script it is in. */
+    fun testTheBrowserCopyCarriesTheConditions() {
+        val page = FlowLensPage.withSource(flowLens, "flowchart TD", mapOf("L_n1_n2_0" to "if a </script>"))
+        assertTrue("""window.reviewBuddyTips = {"L_n1_n2_0": "if a \u003c/script\u003e"};""" in page)
+        assertEquals(1, page.split(DiagramBridge.TIPS_SCRIPT).size - 1)
     }
 
     fun testAPageWithoutAHeadIsRefused() {
