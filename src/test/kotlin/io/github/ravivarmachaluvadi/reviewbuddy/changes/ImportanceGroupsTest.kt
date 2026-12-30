@@ -45,6 +45,18 @@ class ImportanceGroupsTest {
         assertEquals(TESTS, group("module-a/OrderServiceTests.kt"))
     }
 
+    /** OpenTripPlanner, GoCD, Spring Boot and Iceberg keep helpers of tests in these (phase 8h): they were read as main code. */
+    @Test
+    fun aTeamsOwnTestFoldersAreTests() {
+        for (folder in listOf("test-integration", "ext-test", "test-fixtures", "testFixtures", "integrationTest", "dockerTest", "intTest", "systemTests", "test_helpers", "test-providers", "integration", "tests")) {
+            assertEquals(folder, TESTS, group("app/src/$folder/java/shop/Orders.java"))
+        }
+        for (folder in listOf("ext", "latest", "contest", "testimonials", "main/java/shop/test", "integrations")) {
+            assertEquals(folder, CORE_LOGIC, group("app/src/$folder/java/shop/Orders.java"))
+        }
+        assertEquals("a frontend's own code", CORE_LOGIC, group("web/src/integration/stripe.ts"))
+    }
+
     /**
      * Phase 4g-3: a frontend's test folders and file names (Jest, Vitest, Jasmine) are tests too. Seen on apache/
      * dolphinscheduler #18830: `dolphinscheduler-ui/tests/cluster-data.test.cjs` was grouped "Docs & other".
@@ -59,6 +71,16 @@ class ImportanceGroupsTest {
         assertEquals(TESTS, group("tests/kafkatest/services/connect.py"))
         // JHipster keeps each Angular spec beside its component, under src/main: the name says test, so it is one
         assertEquals(TESTS, group("src/main/webapp/app/order/order.component.spec.ts"))
+    }
+
+    /** Phase 7m, gravitee-api-management #25185: under `src/main/java` a folder is a package, and one called `tests` ships with the app. */
+    @Test
+    fun aPackageCalledTestsIsMainCode() {
+        assertEquals(CORE_LOGIC, group("sdk/src/main/java/io/gravitee/gateway/tests/sdk/Runner.java"))
+        assertEquals(CORE_LOGIC, group("src/main/kotlin/lab/tests/BloodTests.kt"))
+        assertEquals("the folder is above the sources", TESTS, group("tests/load/src/main/java/shop/Load.java"))
+        assertEquals("no package", TESTS, group("src/main/webapp/tests/cart.js"))
+        assertEquals(TESTS, group("src/test/java/shop/tests/OrderChecks.java"))
     }
 
     /** Only the exact folder names and the `.test.` / `.spec.` part count, not any word with "test" in it. */
