@@ -1,0 +1,18 @@
+[
+{
+"name": "webapi-2500",
+"sections": "flows,tx,real",
+"os": "ubuntu-latest",
+"template": "Fresh12-webapi-2500.txt",
+"heap": "5g",
+"folder": "fresh12-c"
+},
+{
+"name": "cognora-398",
+"sections": "tx",
+"os": "ubuntu-latest",
+"template": "Fresh12-cognora-398.txt",
+"heap": "5g",
+"folder": "fresh12-c"
+}
+]
