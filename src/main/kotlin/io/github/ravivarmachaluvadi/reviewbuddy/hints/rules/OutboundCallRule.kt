@@ -21,8 +21,8 @@ internal object OutboundCallRule : HintRule {
 
     override fun check(file: ChangedText): List<Hint> {
         val hints = ArrayList<Hint>()
-        val wholeClasses = file.members.filter { it.type == MemberType.CLASS && (it.kind == ChangeKind.ADDED || it.kind == ChangeKind.DELETED) }.map { it.classFqn }.toSet()
-        for (member in file.members) {
+        val wholeClasses = file.compared.filter { it.type == MemberType.CLASS && (it.kind == ChangeKind.ADDED || it.kind == ChangeKind.DELETED) }.map { it.classFqn }.toSet()
+        for (member in file.compared) {
             val element = file.branchOf(member) ?: file.baseOf(member)
             val cls = element as? PsiClass ?: element?.containingClass
             val client = cls?.let { Code.annotation(it, declarativeClients) }
