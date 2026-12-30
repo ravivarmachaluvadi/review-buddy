@@ -114,6 +114,68 @@ class RepositoryQueryRuleTest : HintTestCase() {
         )
     }
 
+    /** Phase 7p: what a new method of [name] is said to be, when it [extends] something and has [annotations] above it. */
+    private fun added(name: String, extends: String, annotations: String = "", imports: String = ""): List<String> {
+        val base = "package shop;\n$imports\n$annotations\npublic interface $name $extends {\n    int count();\n}\n"
+        return run(base.edit("    int count();", "    int count();\n    int countByState(String state);"), base, "src/main/java/shop/$name.java")
+    }
+
+    /** Only Spring Data makes a query of a method's name. gravitee's `UserRepository extends CrudRepository` means gravitee's own interface. */
+    fun testAProjectsOwnRepositoryIsNoSpringData() {
+        unchanged("src/main/java/shop/CrudRepository.java", "package shop; public interface CrudRepository<T, I> { }")
+        assertEquals(emptyList<String>(), added("UserRepository", "extends CrudRepository<User, String>"))
+        assertEquals(
+            listOf("PlanRepository.countByState(String) added: query made from the method name"),
+            added("PlanRepository", "extends CrudRepository<Plan, String>", imports = "import org.springframework.data.repository.CrudRepository;"),
+        )
+    }
+
+    fun testARepositoryBelowTheProjectsOwnBase() {
+        unchanged("src/main/java/shop/base/Named.java", "package shop.base; public interface Named { }")
+        unchanged("src/main/java/shop/base/BaseRepository.java", "package shop.base; import org.springframework.data.jpa.repository.*; public interface BaseRepository<T> extends Named, JpaRepository<T, Long> { }")
+        assertEquals(
+            listOf("PlanRepository.countByState(String) added: query made from the method name"),
+            added("PlanRepository", "extends BaseRepository<Plan>", imports = "import shop.base.BaseRepository;"),
+        )
+    }
+
+    /** A parent in a library isn't read: the hint says what it depends on. */
+    fun testARepositoryBelowALibrarysBase() {
+        assertEquals(
+            listOf("PlanRepository.countByState(String) added: query made from the method name, if AcmeRepository is one of Spring Data's"),
+            added("PlanRepository", "extends AcmeRepository<Plan>", imports = "import com.acme.data.AcmeRepository;"),
+        )
+        assertEquals(emptyList<String>(), added("SessionRepository", "extends ReactiveSessionRepository", imports = "import org.springframework.session.ReactiveSessionRepository;"))
+        assertEquals(
+            listOf("BookRepository.countByState(String) added: query made from the method name"),
+            added("BookRepository", "extends CrudRepository<Book, Long>", imports = "import io.micronaut.data.repository.CrudRepository;"),
+        )
+    }
+
+    /** `@Repository` alone says nothing about a query: such an interface is the part of a repository that is written by hand. */
+    fun testAnInterfaceThatIsOnlyMarkedAsARepository() {
+        assertEquals(
+            listOf("UserRepositoryCustom.countByState(String) added: data access in a @Repository interface"),
+            added("UserRepositoryCustom", "", "@Repository", "import org.springframework.stereotype.Repository;"),
+        )
+        assertEquals(
+            listOf("Plans.countByState(String) added: query made from the method name"),
+            added("Plans", "", "@RepositoryDefinition(domainClass = Plan.class, idClass = Long.class)", "import org.springframework.data.repository.RepositoryDefinition;"),
+        )
+    }
+
+    /** Micronaut's `@Delete` is a web address, and a GraphQL `@Query` an entry point. */
+    fun testAnnotationsOfTheSameNameThatAreNoQuery() {
+        fun changedBody(imports: String, annotation: String): List<String> {
+            val base = "package shop;\n$imports\npublic class OrderController {\n    $annotation\n    public int drop(long id) {\n        return 0;\n    }\n}\n"
+            return run(base.edit("return 0;", "return 1;"), base, "src/main/java/shop/OrderController.java")
+        }
+        assertEquals(emptyList<String>(), changedBody("import io.micronaut.http.annotation.Delete;", "@Delete(\"/{id}\")"))
+        assertEquals(emptyList<String>(), changedBody("import io.micronaut.http.annotation.*;", "@Delete(\"/{id}\")"))
+        assertEquals(emptyList<String>(), changedBody("import org.eclipse.microprofile.graphql.Query;", "@Query"))
+        assertEquals(listOf("OrderController.drop(long) changed: query written in @Delete"), changedBody("import org.apache.ibatis.annotations.Delete;", "@Delete(\"delete from orders\")"))
+    }
+
     /** A method named like a query in an interface that isn't a repository is ordinary code. */
     fun testOrdinaryInterfaceIsQuiet() {
         val base = """

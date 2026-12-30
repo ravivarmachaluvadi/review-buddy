@@ -26,6 +26,11 @@ class FlowLensResourceTest : TestCase() {
         listOf("window.FlowLens", "load:", "select:", "onOpen:", "onWalk:").forEach { assertTrue("missing $it", it in page) }
     }
 
+    /** Phase 7i. What typing there does is checked in personal-apps (check-flow-lens.py). */
+    fun testTheZoomIsAFieldToTypeIn() {
+        assertTrue(Regex("""<input id="zoomLbl"[^>]* aria-label="Zoom in percent"""").containsMatchIn(page))
+    }
+
     fun testItHasMermaidInsideAndLoadsNothingFromOutside() {
         val own = Regex("""<script id="mermaid-lib">[\s\S]*?</script>""").replace(page, "")
         assertTrue("Mermaid is written into the file", page.length - own.length > 3_000_000)
