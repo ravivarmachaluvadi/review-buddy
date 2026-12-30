@@ -1,0 +1,90 @@
+[
+{
+"name": "broadleaf-3085",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "tables-12n"
+},
+{
+"name": "cloudstack-14270",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "tables-12n"
+},
+{
+"name": "dolphinscheduler-18919",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "tables-12n"
+},
+{
+"name": "fineract-7227",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "tables-12n"
+},
+{
+"name": "flowable-4206",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "tables-12n"
+},
+{
+"name": "hawkbit-2833",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "tables-12n"
+},
+{
+"name": "hertzbeat-4668",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "tables-12n"
+},
+{
+"name": "jeecg-6036",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "tables-12n"
+},
+{
+"name": "metersphere-35724",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "tables-12n"
+},
+{
+"name": "streampark-4475",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "tables-12n"
+},
+{
+"name": "syncope-1360",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Tables12.kt.txt",
+"heap": "4g",
+"folder": "tables-12n"
+}
+]
