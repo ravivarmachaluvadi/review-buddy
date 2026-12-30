@@ -1,0 +1,104 @@
+package io.github.ravivarmachaluvadi.reviewbuddy.ui
+
+import com.intellij.openapi.components.service
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.roots.*
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.pom.java.LanguageLevel
+import com.intellij.psi.PsiMethod
+import com.intellij.testFramework.*
+import com.intellij.testFramework.fixtures.*
+import io.github.ravivarmachaluvadi.reviewbuddy.changes.*
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.*
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.*
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.*
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.*
+import io.github.ravivarmachaluvadi.reviewbuddy.testing.*
+import java.io.File
+
+/** Throwaway (phase 7m, scratch copy only): everything the tabs show for public projects, which are read, never built or run. */
+class Dump7jTest : LightJavaCodeInsightFixtureTestCase() {
+    private val given = File(System.getenv("LOCALAPPDATA"), "dump7j.txt").readLines().filter(String::isNotBlank)
+    override fun runInDispatchThread() = false
+    override fun setUp() { com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, given[4]); super.setUp() }
+    override fun getProjectDescriptor(): LightProjectDescriptor = object : DefaultLightProjectDescriptor({ com.intellij.openapi.projectRoots.JavaSdk.getInstance().createJdk("full", given[2 + 2], false) }) {
+        override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
+            super.configureModule(module, model, contentEntry)
+            model.getModuleExtension(LanguageLevelModuleExtension::class.java).languageLevel = LanguageLevel.JDK_21
+            PsiTestUtil.addProjectLibrary(model, "jars", File(given[1]).readLines().filter(String::isNotBlank))
+        }
+        /** One module per Maven module with the dependencies of the poms, as an import gives them (phase 7o). */
+        override fun setUpProject(project: com.intellij.openapi.project.Project, handler: SetupHandler) {
+            super.setUpProject(project, handler); if (given.size < 6) return
+            val repo = File(given[3].substringBefore('|')); val rows = File(given[5]).readLines().filter(String::isNotBlank).map { it.split('\t') }
+            val fs = LocalFileSystem.getInstance(); val by = LinkedHashMap<String, Module>(); fun at(path: String) = fs.refreshAndFindFileByIoFile(File(repo, path))
+            val lib = com.intellij.openapi.roots.libraries.LibraryTablesRegistrar.getInstance().getLibraryTable(project).getLibraryByName("jars")!!
+            com.intellij.openapi.application.WriteAction.runAndWait<Exception> { val m = com.intellij.openapi.module.ModuleManager.getInstance(project).getModifiableModel(); for (r in rows) by[r[0]] = m.newNonPersistentModule(r[1], "JAVA_MODULE"); m.commit() }
+            for (r in rows) ModuleRootModificationUtil.updateModel(by[r[0]]!!) { m ->
+                m.sdk = sdk; m.getModuleExtension(LanguageLevelModuleExtension::class.java).languageLevel = LanguageLevel.JDK_21; val entry = m.addContentEntry(at(r[0])!!)
+                for ((path, test) in listOf("src/main/java" to false, "src/test/java" to true)) at(r[0] + "/" + path)?.let { entry.addSourceFolder(it, test) }
+                at(r[0] + "/src/main/resources")?.let { entry.addSourceFolder(it, org.jetbrains.jps.model.java.JavaResourceRootType.RESOURCE) }; at(r[0] + "/src/test/resources")?.let { entry.addSourceFolder(it, org.jetbrains.jps.model.java.JavaResourceRootType.TEST_RESOURCE) }
+                for (d in r[2].split(',').filter(String::isNotBlank)) { val q = d.split(':'); val e = m.addModuleOrderEntry(by[q[0]] ?: continue); e.scope = when (q[1]) { "T" -> DependencyScope.TEST; "P" -> DependencyScope.PROVIDED; else -> DependencyScope.COMPILE }; if (q.size > 2) e.isProductionOnTestDependency = true }
+                m.addLibraryEntry(lib)
+            }
+        }
+    }
+
+    /** Phase 8d: what is around every method, and the calls to other services inside a transaction. */
+    fun testDump() {
+        val (folder, _) = given[3].split('|'); val repo = File(folder); val base = repo.invariantSeparatorsPath + "/"; val out = java.util.Collections.synchronizedList(ArrayList<String>())
+        com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(testRootDisposable, folder)
+        val fs = LocalFileSystem.getInstance()
+        fun roots(end: String) = repo.walkTopDown().onEnter { it.name !in setOf(".git", "node_modules") }.filter { it.isDirectory && it.invariantSeparatorsPath.endsWith(end) }.mapNotNull { fs.refreshAndFindFileByIoFile(it) }.toList()
+        if (given.size < 6) ModuleRootModificationUtil.updateModel(module) { model ->
+            model.contentEntries.filter { it.file?.fileSystem is LocalFileSystem || it.file == null }.forEach(model::removeContentEntry)
+            val entry = model.addContentEntry(fs.refreshAndFindFileByIoFile(repo)!!)
+            roots("src/main/java").forEach { entry.addSourceFolder(it, false) }; roots("src/test/java").forEach { entry.addSourceFolder(it, true) }
+            roots("src/main/resources").forEach { entry.addSourceFolder(it, org.jetbrains.jps.model.java.JavaResourceRootType.RESOURCE) }; roots("src/test/resources").forEach { entry.addSourceFolder(it, org.jetbrains.jps.model.java.JavaResourceRootType.TEST_RESOURCE) }
+        }
+        IndexingTestUtil.waitUntilIndexesAreReady(project)
+        val began = System.nanoTime(); fun ms() = (System.nanoTime() - began) / 1_000_000
+        fun <T> read(what: () -> T): T = com.intellij.openapi.application.ReadAction.compute<T, RuntimeException> { what() }
+        fun place(e: com.intellij.psi.PsiElement): String { val f = e.containingFile; return f.virtualFile.path.removePrefix(base) + ":" + (com.intellij.openapi.util.text.StringUtil.offsetToLineNumber(f.viewProvider.contents, e.textRange.startOffset) + 1) }
+        try {
+            // Every method of the main code: what Spring does around it, what it calls outside, and which of its own class's it calls with nothing around
+            val names = read { val found = LinkedHashSet<com.intellij.openapi.vfs.VirtualFile>(); com.intellij.openapi.roots.ProjectFileIndex.getInstance(project).iterateContent { if (it.extension == "java" && "/src/main/" in it.path) found += it; true }; found.sortedBy { it.path } }
+            val outside = OutsideCalls(MessageLinks(project)); val calling = LinkedHashMap<PsiMethod, Int>(); var around = 0L; var asked = 0L
+            for (file in names) read {
+                val psi = com.intellij.psi.PsiManager.getInstance(project).findFile(file) ?: return@read
+                for (m in com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(psi, PsiMethod::class.java)) {
+                    val at = place(m.nameIdentifier ?: m)
+                    var from = System.nanoTime(); val a = Transactions.around(m); around += System.nanoTime() - from
+                    if (a != null) out += "AROUND\t$at\t${CallTargets.node(m).key}\t${a.asks}\t${a.readOnly}\t${a.async}\t${a.why}"
+                    from = System.nanoTime(); val calls = outside.of(m); asked += System.nanoTime() - from
+                    for (c in calls) out += "OUT\t${at.substringBeforeLast(':')}:${c.line + 1}\t${CallTargets.node(m).key}\t${c.what}\t${c.way}"
+                    if (calls.isNotEmpty()) calling[m] = calls.size
+                    for (call in com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(m.body, com.intellij.psi.PsiMethodCallExpression::class.java)) {
+                        val target = call.resolveMethod() ?: continue; if (target.containingClass != m.containingClass) continue
+                        val b = Transactions.around(target) ?: continue; val way = CallWay.of(call)
+                        out += "SELF\t${place(call.methodExpression.referenceNameElement ?: call)}\t${CallTargets.node(target).key}\t${b.asks}\t$way"
+                    }
+                }
+            }
+            out += "TIME\twhat is around\t${around / 1_000_000}"; out += "TIME\toutside calls\t${asked / 1_000_000}"
+            // As if a branch had changed every method that calls outside: which of them are in a transaction
+            fun review(methods: List<PsiMethod>): ChangeMap = read {
+                val files = methods.groupBy { it.containingFile.virtualFile.path.removePrefix(base) }.map { (path, own) ->
+                    val members = own.map { val n = CallTargets.node(it); ChangedMember(MemberType.METHOD, it.containingClass?.qualifiedName.orEmpty(), it.name, n.display, n.key, ChangeKind.MODIFIED, n.line, n.line) }
+                    FileReview(ChangedFile(path, null, FileChangeStatus.MODIFIED, 1, 1, false), members, false, ImportanceGroups.classify(path, emptySet(), false))
+                }
+                ChangeMap(BranchDiff("x", "master", "1", files.map { it.file }), files)
+            }
+            for (part in calling.keys.chunked(40)) {
+                val from = System.nanoTime(); val map = FlowBuilder(project).build(review(part))
+                out += "TIME\tflows of ${part.size} methods, ${map.flows.size} flows\t${(System.nanoTime() - from) / 1_000_000}"
+                val at = System.nanoTime(); val graph = CallGraphBuilder(project); val again = CallsInTransactions { key -> read { graph.methodOf(key)?.let(outside::of).orEmpty() } }.on(map.flows.map { it.root } + map.offFlow.values)
+                out += "TIME\tcalls in transactions, ${again.size}\t${(System.nanoTime() - at) / 1_000_000}"
+                for (c in map.callsInTransactions) out += "HINT\t${c.caller.filePath.orEmpty().removePrefix(base)}:${c.line + 1}\t${io.github.ravivarmachaluvadi.reviewbuddy.hints.TransactionHints.words(c)}\t${c.startedBy.joinToString(", ") { it.display }}"
+                fun walk(s: FlowStep, above: String) { if (s.boundary.words.isNotEmpty()) out += "MARK\t$above > ${s.method.display}\t${s.boundary.words}\t${s.boundary.why}"; s.children.forEach { walk(it, s.method.display) } }
+                map.flows.forEach { walk(it.root, it.entryPoint.label) }; map.offFlow.values.forEach { walk(it, "off flow") }
+            }
+        } catch (e: Throwable) { println("WENTWRONG " + e.stackTraceToString().take(4000)); out += "ERROR\t$e\t${e.stackTrace.take(6)}" }
+        File(given[0]).writeText(out.distinct().joinToString("\n") + "\n"); println("DUMP ${repo.name} ${out.size}")
+    }
+}
