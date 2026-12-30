@@ -1,0 +1,74 @@
+[
+{
+"name": "8u an optional dependency ends the way too early",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/dependencies/DependencyHints.kt",
+"old": "uses.getValue(pom).any { it.inApplication && isThrough(it) }",
+"new": "uses.getValue(pom).any { it.handedOn && isThrough(it) }",
+"test": [
+"DependencyHintsTest"
+]
+},
+{
+"name": "8u an optional dependency is handed on",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/dependencies/MavenProject.kt",
+"old": "inApplication && !declared.optional",
+"new": "inApplication",
+"test": [
+"DependencyHintsTest"
+]
+},
+{
+"name": "8u an optional one that leaves the library out has it",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/dependencies/DependencyHints.kt",
+"old": "&& (many || !change.libraries.keys.all(use::excludes))\n        do",
+"new": "\n        do",
+"test": [
+"DependencyHintsTest"
+]
+},
+{
+"name": "8u test-integration is main code",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/changes/ImportanceGroups.kt",
+"old": "tests?([-_A-Z][^/]*)?|[a-z0-9]+Tests?",
+"new": "tests?|[a-z0-9]+Tests?",
+"test": [
+"ImportanceGroupsTest"
+]
+},
+{
+"name": "8u ext-test is main code",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/changes/ImportanceGroups.kt",
+"old": "([a-z0-9]+[-_])*tests?",
+"new": "tests?",
+"test": [
+"ImportanceGroupsTest"
+]
+},
+{
+"name": "8u dockerTest is main code",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/changes/ImportanceGroups.kt",
+"old": "|[a-z0-9]+Tests?([-_A-Z][^/]*)?",
+"new": "",
+"test": [
+"ImportanceGroupsTest"
+]
+},
+{
+"name": "8u a frontend that integrates something is a test",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/changes/ImportanceGroups.kt",
+"old": "integration(?=/(java|kotlin|groovy|scala|resources)/)",
+"new": "integration",
+"test": [
+"ImportanceGroupsTest"
+]
+},
+{
+"name": "8u any folder that begins with test",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/changes/ImportanceGroups.kt",
+"old": "tests?([-_A-Z][^/]*)?|[a-z0-9]+Tests?",
+"new": "tests?[^/]*|[a-z0-9]+Tests?",
+"test": [
+"ImportanceGroupsTest"
+]
+}
+]
