@@ -1,0 +1,26 @@
+[
+{
+"name": "lilishop-80",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Fresh12-lilishop-80.txt",
+"heap": "4g",
+"folder": "fresh12-f"
+},
+{
+"name": "openelis-5569",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Fresh12-openelis-5569.txt",
+"heap": "6g",
+"folder": "fresh12-f"
+},
+{
+"name": "thingsboard-15540",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Fresh12-thingsboard-15540.txt",
+"heap": "6g",
+"folder": "fresh12-f"
+}
+]
