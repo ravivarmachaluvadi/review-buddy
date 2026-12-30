@@ -46,6 +46,22 @@ internal class ChangedText(private val project: Project, val input: HintInput, v
     val base: PsiJavaFile? by lazy { input.baseText?.takeIf { isJava }?.let { ChangedSymbolMapper.parse(project, fileName, it) } }
     val branch: PsiJavaFile? by lazy { input.branchText?.takeIf { isJava }?.let { ChangedSymbolMapper.parse(project, fileName, it) } }
 
+    /**
+     * [members] for the rules that say what is new in the code. A class that moved to another package with its file is deleted and added in
+     * [members], as its full name changed; here it is compared with what it was, so that nothing is new only because it moved.
+     */
+    val compared: List<ChangedMember> by lazy {
+        val before = base?.packageStatement?.packageReference
+        val moved = branch?.packageName.orEmpty()
+        if (before == null || moved.isEmpty() || base?.packageName == moved) return@lazy members
+        val range = before.textRange
+        ChangedSymbolMapper(project).map(fileName, base!!.text.replaceRange(range.startOffset, range.endOffset, moved), input.branchText).members
+            .filter { it.kind != ChangeKind.MECHANICAL }
+            .map { if (it.kind == ChangeKind.DELETED) it.copy(classFqn = movedBack(it.classFqn, moved), key = movedBack(it.key, moved)) else it }
+    }
+
+    private fun movedBack(name: String, moved: String): String = base!!.packageName + name.removePrefix(moved)
+
     /** The member as it was on the base; null when the branch added it. */
     fun baseOf(member: ChangedMember): PsiMember? = member.baseLine?.let { line -> base?.let { memberAt(it, member, line) } }
 
@@ -61,7 +77,8 @@ internal class ChangedText(private val project: Project, val input: HintInput, v
 
     /** Found by class, name and the line of its name, which the change map recorded for each side. */
     private fun memberAt(file: PsiJavaFile, member: ChangedMember, line: Int): PsiMember? {
-        val cls = JavaMembers.classes(file).firstOrNull { JavaMembers.classKey(it) == member.classFqn } ?: return null
+        val names = setOf(member.classFqn, file.packageName + member.classFqn.removePrefix(branch?.packageName.orEmpty())) // it may have moved
+        val cls = JavaMembers.classes(file).firstOrNull { JavaMembers.classKey(it) in names } ?: return null
         val candidates: List<PsiMember> = when (member.type) {
             MemberType.CLASS -> return cls
             MemberType.FIELD -> JavaMembers.fields(cls)

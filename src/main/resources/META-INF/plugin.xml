@@ -6,26 +6,40 @@
         <p>See what a Java branch really changes, before you read the diff. Review Buddy is for reviewing a branch you don't know,
         or checking your own before you open a pull request.</p>
         <p>It compares the Git branch you have checked out with <code>master</code> or <code>main</code>, finds the changed methods,
-        and follows the calls back to where work enters the code: REST endpoints, message listeners, scheduled jobs.</p>
+        and follows the calls back to where work enters the code: REST endpoints, message listeners, scheduled jobs. It can also show
+        a single commit, or only what isn't committed yet.</p>
         <ul>
             <li><b>Overview:</b> changed files and methods, sorted by what matters, with the same edit in many places shown once</li>
             <li><b>Flows:</b> each path from an entry point to the changes, numbered in reading order, with ticks for what you have read</li>
-            <li><b>Diagram:</b> the same path as a flowchart or sequence diagram; double-click a box to open its code</li>
+            <li><b>Diagram:</b> the same path as a flowchart, with the conditions on its arrows, or as a sequence diagram</li>
             <li><b>Hints:</b> 11 checks for things that often cause trouble after a merge, such as a changed public signature, a changed
             query, an empty catch or a new version of a library</li>
+            <li><b>What to test:</b> which changed methods no test was found for, and what a test should try</li>
             <li><b>Tour:</b> the changes one by one, with notes the author of the branch left for you</li>
-            <li><b>Flow from here:</b> right-click any Java method to see the calls it makes, in the order they run</li>
+            <li><b>Flow from here:</b> right-click any Java method to see the calls it makes, and every way that leads to it</li>
+            <li><b>Entry points:</b> every endpoint, listener, job and start-up method of the project, without a branch</li>
         </ul>
         <p>Works best with Spring; JAX-RS, Kafka, JMS, RabbitMQ and MyBatis are known too. It follows calls in Java code only: files in
         other languages are listed but not traced, and calls made by reflection are not found.</p>
         <p>Everything is worked out inside the IDE. Review Buddy sends nothing anywhere, collects no data, and has no AI in it.</p>
     ]]></description>
     <change-notes><![CDATA[
-        <p>The first public release:</p>
+        <p>New in 1.1.0:</p>
         <ul>
-            <li>Overview, Flows, Diagram, Hints, Tour and Flow from here, in one tool window</li>
-            <li>An icon in the editor beside each method the branch changed, with its callers and entry points</li>
-            <li>Changed library versions in Maven and Gradle builds, with the modules that get them</li>
+            <li><b>What to test:</b> a new tab with the changed methods no test was found for, and what a test should try</li>
+            <li><b>Entry points:</b> a new tab with every endpoint, listener, job and start-up method of the project</li>
+            <li><b>Compare with</b> also shows a single commit, or only what isn't committed yet</li>
+            <li><b>Messages:</b> a flow goes on from the method that sends to Kafka, RabbitMQ or JMS to the one that listens</li>
+            <li><b>Conditions:</b> the arrows of a flowchart say when a call runs</li>
+            <li><b>Flow from here</b> also draws a flowchart, and lists every way that leads to the method</li>
+            <li><b>Overview:</b> sections that open and close, and one list of files; long rows wrap instead of being cut off</li>
+            <li>Diagrams leave no old pieces behind after zooming, and you can type the zoom</li>
+            <li><b>Large branches:</b> long flows are cut to a size that can be drawn, and the tabs say what is left out</li>
+            <li><b>Not read:</b> the Overview says which code it can't follow, such as Kotlin or a module that isn't imported, and which
+                classes are missing for some calls</li>
+            <li>Fixed: some flows went through a class that can't run there</li>
+            <li>Fixed: the time of a scheduled job is shown in its own unit, such as seconds</li>
+            <li>Fixed: a long text in a Java or MyBatis file could stop the whole comparison</li>
         </ul>
     ]]></change-notes>
 

@@ -1,11 +1,15 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.changes
 
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.thisLogger
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiff
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.BranchDiffService
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.ChangedFile
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CommitNotShown
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.FileChangeStatus
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.NoBaseBranch
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.RemoteAhead
@@ -25,7 +29,8 @@ import java.nio.file.Path
  * Modified or Signature-changed method no longer makes and its new ones, by what the text says (the flows match them to
  * the project). [mapper]: a MyBatis mapper XML file, whose members are its changed statements (phase 4f); [mapperFile]
  * its statements on the branch (null when the branch deleted it), so the flows can find the statements that `<include>`
- * a changed fragment (phase 4f-2).
+ * a changed fragment (phase 4f-2). [syntaxErrors]: a Java file whose version on the branch can't be read whole (phase 7m).
+ * [failed]: comparing it ended in an error, so what changed in it isn't known (phase 7o).
  */
 data class FileReview(
     val file: ChangedFile,
@@ -36,6 +41,8 @@ data class FileReview(
     val calls: Map<String, CallChange> = emptyMap(),
     val mapper: Boolean = false,
     val mapperFile: MapperFile? = null,
+    val syntaxErrors: Boolean = false,
+    val failed: Boolean = false,
 ) {
     val isJava: Boolean get() = file.path.endsWith(".java") || file.basePath.endsWith(".java")
 }
@@ -55,10 +62,11 @@ object ChangeMapBuilder {
     /**
      * Reads both versions of every changed Java and XML file from git (in one git call) and compares them: Java files
      * member by member, MyBatis mapper XML files statement by statement (any other XML file has no members). Not on the
-     * UI thread.
+     * UI thread. A file whose comparison ends in an error is only listed, and said to be: the others are shown (phase 7o).
+     *
+     * @param compare the comparison of one file, given its text before and after
      */
-    fun build(project: Project, root: Path, diff: BranchDiff): ChangeMap {
-        val mapper = ChangedSymbolMapper(project)
+    fun build(project: Project, root: Path, diff: BranchDiff, compare: (ChangedFile, String?, String?) -> FileReview = comparison(project)): ChangeMap {
         val readFiles = diff.files.filter { isJava(it) || isXml(it) }
         val requests = readFiles.flatMap { file ->
             listOfNotNull(
@@ -72,28 +80,50 @@ object ChangeMapBuilder {
             ProgressManager.checkCanceled()
             val baseText = if (file.status == FileChangeStatus.ADDED) null else texts[diff.mergeBase to file.basePath]
             val branchText = if (file.status == FileChangeStatus.DELETED) null else texts[diff.head to file.path]
+            try {
+                compare(file, baseText, branchText)
+            } catch (e: ProcessCanceledException) {
+                throw e
+            } catch (e: Exception) {
+                failed(file, e)
+            } catch (e: StackOverflowError) {
+                failed(file, e)
+            }
+        }
+        return ChangeMap(diff, reviews)
+    }
+
+    private fun failed(file: ChangedFile, problem: Throwable): FileReview {
+        thisLogger().warn("Review Buddy: comparing ${file.path} failed", problem)
+        return unread(file).copy(failed = true)
+    }
+
+    private fun comparison(project: Project): (ChangedFile, String?, String?) -> FileReview {
+        val mapper = ChangedSymbolMapper(project)
+        return { file, baseText, branchText ->
             val statements = if (isXml(file)) MapperStatements.map(baseText, branchText) else null
             when {
                 isJava(file) -> {
                     val mapping = mapper.map(file.path.substringAfterLast('/'), baseText, branchText)
-                    FileReview(file, mapping.members, mapping.mechanical, ImportanceGroups.classify(file.path, mapping.classAnnotations, mapping.mechanical), mapping.edits, mapping.calls)
+                    FileReview(file, mapping.members, mapping.mechanical, ImportanceGroups.classify(file.path, mapping.classAnnotations, mapping.mechanical), mapping.edits, mapping.calls, syntaxErrors = mapping.syntaxErrors)
                 }
                 statements != null -> FileReview(
                     file, statements.members, statements.mechanical, ImportanceGroups.classify(file.path, emptySet(), statements.mechanical), statements.edits,
                     mapper = true, mapperFile = MapperXml.parse(branchText),
                 )
-                else -> FileReview(file, emptyList(), mechanical = false, ImportanceGroups.classify(file.path, emptySet(), mechanical = false))
+                else -> unread(file)
             }
         }
-        return ChangeMap(diff, reviews)
     }
+
+    private fun unread(file: ChangedFile) = FileReview(file, emptyList(), mechanical = false, ImportanceGroups.classify(file.path, emptySet(), mechanical = false))
 
     private fun isJava(file: ChangedFile): Boolean = !file.binary && (file.path.endsWith(".java") || file.basePath.endsWith(".java"))
 
     private fun isXml(file: ChangedFile): Boolean = !file.binary && (file.path.endsWith(".xml") || file.basePath.endsWith(".xml"))
 }
 
-/** The Overview header. The file counts copy git's own `--stat` summary line word for word, so the two can be compared. */
+/** The Overview's texts. The file counts copy git's own `--stat` summary line word for word, so the two can be compared. */
 object OverviewText {
 
     /** Same wording as git: a zero count is left out unless both are zero. */
@@ -105,10 +135,18 @@ object OverviewText {
 
     fun gitStat(diff: BranchDiff): String = gitStat(diff.files.size, diff.files.sumOf { it.insertions }, diff.files.sumOf { it.deletions })
 
-    fun title(diff: BranchDiff): String = "${diff.branch} compared with ${diff.base} (branched at ${diff.mergeBase.take(7)})"
+    fun title(diff: BranchDiff): String = when (diff.scope) {
+        CompareScope.Branch -> "${diff.branch} compared with ${diff.base} (branched at ${diff.mergeBase.take(7)})"
+        CompareScope.Uncommitted -> "Not committed yet on ${diff.branch}, compared with the last commit (${diff.mergeBase.take(7)})"
+        is CompareScope.Commit -> "Commit ${diff.head.take(7)} on ${diff.branch}: ${diff.commit?.subject.orEmpty()}"
+    }
 
     /** An empty diff says so plainly; it must never look like "everything reviewed". */
-    fun counts(map: ChangeMap): String = if (map.diff.files.isEmpty()) "No changes compared with ${map.diff.base}" else gitStat(map.diff)
+    fun counts(map: ChangeMap): String = if (map.diff.files.isNotEmpty()) gitStat(map.diff) else when (map.diff.scope) {
+        CompareScope.Branch -> "No changes compared with ${map.diff.base}"
+        CompareScope.Uncommitted -> "Nothing to commit: your files are as in the last commit"
+        is CompareScope.Commit -> "This commit changes no files"
+    }
 
     /**
      * "3 methods changed in 2 classes", then the SQL statements of mapper XML files, which aren't methods (phase 4f):
@@ -116,37 +154,46 @@ object OverviewText {
      */
     fun methodCounts(map: ChangeMap): String {
         if (map.diff.files.isEmpty()) return ""
-        val methods = map.files.flatMap { it.members }.filter { it.isMethod }
-        val real = methods.filter { it.kind != ChangeKind.MECHANICAL }
-        val reformatted = methods.size - real.size
-        val classes = real.map { it.classFqn }.distinct().size
+        val (changed, reformatted, classes, _, statements) = counted(map)
         val text = when {
-            real.isEmpty() && reformatted == 0 -> "No Java methods changed"
-            real.isEmpty() -> "No methods changed, $reformatted only reformatted"
-            reformatted == 0 -> "${real.size} ${plural(real.size, "method")} changed in $classes ${plural(classes, "class")}"
-            else -> "${real.size} ${plural(real.size, "method")} changed in $classes ${plural(classes, "class")}, $reformatted more only reformatted"
+            changed == 0 && reformatted == 0 -> NO_METHODS
+            changed == 0 -> "No methods changed, $reformatted only reformatted"
+            reformatted == 0 -> "$changed ${plural(changed, "method")} changed in $classes ${plural(classes, "class")}"
+            else -> "$changed ${plural(changed, "method")} changed in $classes ${plural(classes, "class")}, $reformatted more only reformatted"
         }
-        val statements = map.files.flatMap { it.members }.count { it.isStatement && it.kind != ChangeKind.MECHANICAL }
         return if (statements == 0) text else "$text; $statements SQL ${plural(statements, "statement")} changed"
     }
+
+    /** What the branch changed: methods, those only [reformatted], the [classes] of the changed ones, how many are [inTests], SQL [statements]. */
+    data class Counted(val changed: Int, val reformatted: Int, val classes: Int, val inTests: Int, val statements: Int)
+
+    fun counted(map: ChangeMap): Counted {
+        val methods = map.files.flatMap { file -> file.members.filter { it.isMethod }.map { it to ImportanceGroups.isTestPath(file.file.path) } }
+        val real = methods.filter { it.first.kind != ChangeKind.MECHANICAL }
+        return Counted(
+            real.size, methods.size - real.size, real.map { it.first.classFqn }.distinct().size, real.count { it.second },
+            map.files.flatMap { it.members }.count { it.isStatement && it.kind != ChangeKind.MECHANICAL },
+        )
+    }
+
+    const val NO_METHODS = "No Java methods changed"
 
     /**
      * Where the changed methods are, e.g. "9 in main code, 3 in tests": on real pull requests tests were two thirds of
      * the changed methods, so the total alone overstates the work. Whitespace-only changes are left out, as above.
      */
     fun methodSplit(map: ChangeMap): String {
-        val methods = map.files.flatMap { file -> file.members.filter { it.isMethod && it.kind != ChangeKind.MECHANICAL }.map { ImportanceGroups.isTestPath(file.file.path) } }
-        if (methods.isEmpty()) return ""
-        val tests = methods.count { it }
-        return "${methods.size - tests} in main code, $tests in tests"
+        val counted = counted(map)
+        return if (counted.changed == 0) "" else "${counted.changed - counted.inTests} in main code, ${counted.inTests} in tests"
     }
 
     /**
-     * The Overview table's Methods column: "3 changed", "2 changed, 1 reformatted", for a mapper XML file "2 statements
+     * How many methods a file changed, as the pull request reports print it: "3 changed", "2 changed, 1 reformatted", for a mapper XML file "2 statements
      * changed" (phase 4f), "—" for any other file. A file with methods (or statements) in a same-edit group ([grouped]
      * holds their keys) adds how many: "3 changed, 2 same edit".
      */
     fun methods(review: FileReview, grouped: Set<String>): String {
+        if (review.failed) return "not compared"
         if (review.mapper) {
             val statements = review.members.filter { it.isStatement && it.kind != ChangeKind.MECHANICAL }
             if (statements.isEmpty()) return "no statement changed"
@@ -168,7 +215,56 @@ object OverviewText {
         return if (same > 0) "$text, $same same edit" else text
     }
 
-    const val SHALLOW ="This clone is shallow: commits from before it was cut off may be listed too."
+    /** [methods] in words, for a row without a column title (phase 7f): "3 methods changed, 2 same edit"; "" for a file without methods. */
+    fun methodsInWords(review: FileReview, grouped: Set<String>): String {
+        val text = methods(review, grouped)
+        return when {
+            review.mapper || review.failed -> text
+            !review.isJava -> ""
+            text == "none" -> "no method changed"
+            else -> text.substringBefore(' ').let { "$it ${plural(it.toInt(), "method")} ${text.substringAfter(' ')}" }
+        }
+    }
+
+    /** What is shown when it isn't the whole branch, and what an older commit can't show: in every tab (phase 7b). */
+    fun scope(diff: BranchDiff, leftOut: Int = 0, editedSince: Boolean = false): List<String> = when (diff.scope) {
+        CompareScope.Branch -> emptyList()
+        CompareScope.Uncommitted -> listOfNotNull(
+            "Only what isn't committed yet: your files compared with the last commit (${diff.mergeBase.take(7)})",
+            "Files were edited since this comparison. Refresh shows them.".takeIf { editedSince },
+        )
+        is CompareScope.Commit -> {
+            val before = when (diff.commit?.parents) {
+                0 -> " (the first commit, everything in it is new)"
+                null, 1 -> ""
+                else -> " (a merge, compared with the branch before it)"
+            }
+            val traced = diff.since.keys.count { it.substringAfterLast('.') in TRACED }
+            listOfNotNull("Only commit ${diff.head.take(7)}: ${diff.commit?.subject.orEmpty()}$before", notTodays(traced, leftOut).takeIf { traced > 0 })
+        }
+    }
+
+    /** Files that callers, flows and messages are read from: a changed README can't make a flow go missing. */
+    private val TRACED = setOf("java", "xml", "yml", "yaml", "properties")
+
+    private fun notTodays(files: Int, leftOut: Int): String =
+        "$files ${plural(files, "file")} ${if (files == 1) "is" else "are"} different today, and IntelliJ knows only today's code. So callers and tests are today's, and flows can be missing: " +
+            "calls that are gone today aren't found, calls this commit didn't have aren't followed${if (leftOut > 0) " ($leftOut)" else ""}. Changes, hints and diffs are the commit's own."
+
+    /** What is compared, in a line of its own: "feature/x compared with master". */
+    fun what(diff: BranchDiff): String = when (diff.scope) {
+        CompareScope.Branch -> "${diff.branch} compared with ${diff.base}"
+        CompareScope.Uncommitted -> "what isn't committed yet on ${diff.branch}"
+        is CompareScope.Commit -> "commit ${diff.head.take(7)} (${diff.commit?.subject.orEmpty()}) on ${diff.branch}"
+    }
+
+    fun notShown(result: CommitNotShown): String =
+        if (result.cutOff) "Commit ${result.sha.take(7)} can't be compared: this shallow clone doesn't have the commit before it" else "Commit ${result.sha.take(7)} is not on ${result.branch}"
+
+    fun notShownAdvice(result: CommitNotShown): String =
+        (if (result.cutOff) "Fetch the whole history (git fetch --unshallow), pick another commit" else "Pick another commit") + " in \"Compare with\", or a branch to see the whole branch again."
+
+    const val SHALLOW = "This clone is shallow: commits from before it was cut off may be listed too."
 
     /** Subjects shown in the header; the rest are counted, and all are in [commitTooltip]. */
     const val MAX_COMMITS = 10
@@ -212,7 +308,7 @@ object OverviewText {
         else -> "Create or fetch master or main to compare with, or pick a branch in \"Compare with\"."
     }
 
-    private fun plural(count: Int, word: String): String = when {
+    fun plural(count: Int, word: String): String = when {
         count == 1 -> word
         word.endsWith("s") -> "${word}es"
         else -> "${word}s"
