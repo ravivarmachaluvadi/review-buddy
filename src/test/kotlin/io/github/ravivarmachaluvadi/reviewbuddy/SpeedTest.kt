@@ -12,7 +12,11 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FlowFromHere
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FromHere
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallGraphBuilder
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallerWalk
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SpringStubs
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.WayFinder
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.Ways
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedMember
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
@@ -47,6 +51,36 @@ class SpeedTest : LightJavaCodeInsightFixtureTestCase() {
         println("SPEED method over the call limit: ${lineCount(file)} lines, ${first.second.size}; first draw ${first.first} ms, redraws after an edit $again ms")
         assertTrue("it stopped at the limit: ${first.second.size}", "stopped at 500 calls" in first.second.size)
         assertWithin(first.first, again)
+    }
+
+    /**
+     * Phase 7m, flowable #4206: a `Command<T>` with hundreds of versions, all run by one executor. For each of them every other
+     * one was asked again whether its types fit, and the flows weren't there after 8 minutes.
+     */
+    fun testAnInterfaceWithHundredsOfVersions() {
+        val versions = 400
+        fun add(name: String, code: String) = myFixture.addFileToProject("big/$name.java", "package big;\n$code")
+        add("Command", "public interface Command<T> { T execute(int context); }")
+        add("Entry", "public class Entry { }")
+        add("Store", "public class Store { public int save(int x) { int y = x * 2; return y + 1; } }")
+        add("Executor", "public class Executor { public <T> T run(Command<T> command) { T made = command.execute(1); return made; } public <T> T again(Command<T> command) { T made = command.execute(2); return made; } }")
+        for (i in 0 until versions) {
+            add("Command$i", "public class Command$i implements Command<${if (i % 2 == 0) "Entry" else "java.util.List<Entry>"}> { Store store; public ${if (i % 2 == 0) "Entry" else "java.util.List<Entry>"} execute(int context) { store.save($i); return null; } }")
+        }
+        for (i in 0 until 45) add("Start$i", "public class Start$i { Executor executor; public static void main(String[] args) { new Start$i().go(); } void go() { executor.run(new Command$i()); } }")
+        val save = JavaPsiFacade.getInstance(project).findClass("big.Store", GlobalSearchScope.projectScope(project))!!.methods.single { it.name == "save" }
+        lateinit var walk: CallerWalk
+        val took = time { walk = CallGraphBuilder(project).callersUp(save) }
+        println("SPEED an interface with $versions versions: $took ms")
+        assertEquals(listOf("Executor.again"), walk.dynamicTops.map { it.display })
+        assertEquals(45, walk.entryPaths.size)
+        assertTrue("took $took ms", took < AGAIN_LIMIT_MS)
+        lateinit var ways: Ways
+        val waysTook = time { ways = WayFinder(project).find(save) }
+        println("SPEED every way through an interface with $versions versions: $waysTook ms")
+        assertEquals(45, ways.entryLabels.size) // with the versions just under the 500 methods it looks at
+        assertFalse(ways.searchCut)
+        assertTrue("the ways took $waysTook ms", waysTook < AGAIN_LIMIT_MS)
     }
 
     /** A branch with 400 changed methods in 40 files, all ticked: the re-check after an edit fingerprints every one. */

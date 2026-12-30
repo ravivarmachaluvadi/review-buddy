@@ -1,0 +1,427 @@
+[
+{
+"name": "8c constructors too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "if (method.isConstructor) return emptyList()",
+"new": "",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c any number of one name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "if (found.cls == null) alone else found.means(cls)",
+"new": "if (found.cls == null) true else found.means(cls)",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c never without the class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "if (found.cls == null) alone else found.means(cls)",
+"new": "if (found.cls == null) false else found.means(cls)",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c the types don't matter",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "found.fits(method.parameterList.parameters.map { it.type }) && if",
+"new": "if",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c all places",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "}.map { it.place }.distinct().take(SHOWN)\n    }\n\n    /**\n     * The same",
+"new": "}.map { it.place }.distinct()\n    }\n\n    /**\n     * The same",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c each place twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "}.map { it.place }.distinct().take(SHOWN)\n    }\n\n    /**\n     * The same",
+"new": "}.map { it.place }.take(SHOWN)\n    }\n\n    /**\n     * The same",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c deleted: the number of values doesn't matter",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "(found.types == null || found.types.size == parameters) && if",
+"new": "if",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c deleted: another class's doesn't matter",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "others(project, name, parameters).isEmpty()",
+"new": "true",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c deleted: another of the class doesn't matter",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "found.cls.findMethodsByName(name, true).none { it.parameterList.parametersCount == parameters } && (",
+"new": "(",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c deleted: any class meant",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "(found.cls.qualifiedName == classFqn || cls != null && found.means(cls))",
+"new": "true",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c deleted: the class meant is not known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "(found.cls.qualifiedName == classFqn || cls != null && found.means(cls))",
+"new": "false",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c six is few",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "private const val FEW = 5",
+"new": "private const val FEW = 6",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c five is many",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "private const val FEW = 5",
+"new": "private const val FEW = 4",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c parents' methods are not meant",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "InheritanceUtil.isInheritorOrSelf(cls, owner, true) || !exact",
+"new": "cls == owner || !exact",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c a class below is not meant",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": " || !exact && cls != null && InheritanceUtil.isInheritorOrSelf(owner, cls, true)",
+"new": "",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c a class below is always meant",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "!exact && cls != null &&",
+"new": "cls != null &&",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c tests count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": " && !ProjectCode.isTest(file)",
+"new": "",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c constants are not followed",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "val constant = text.parent as? PsiVariable ?: return listOf(text)",
+"new": "val constant = (text.parent as? PsiVariable)?.takeIf { false } ?: return listOf(text)",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c any call with the name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "if (lookup !in LOOKING_UP) return null",
+"new": "",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c the object before the name is not read",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "if (at == 0) call.methodExpression.qualifierExpression else arguments.expressions[at - 1]",
+"new": "call.methodExpression.qualifierExpression",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c an object is not known",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "isObject -> cls",
+"new": "isObject -> null",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c values are taken for types",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "types.filterNotNull().takeIf { it.size == types.size && (lookup in BY_TYPES || it.isNotEmpty()) }",
+"new": "types.filterNotNull()",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c a class that isn't here is any",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "PsiUtil.resolveClassInType(bare.operand.type)?.let { it to true }",
+"new": "PsiUtil.resolveClassInType(bare.operand.type) to true",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c Class of ? extends",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": "type.bound.takeIf { type.isExtends }",
+"new": "null",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c the line is one off",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/NamedMethods.kt",
+"old": ":${line + 1}",
+"new": ":$line",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c not said on flows",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "if (paths.isEmpty()) named(tops) else emptyMap())",
+"new": "emptyMap())",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c not said for a dead end",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallGraphBuilder.kt",
+"old": "named(walks)?.let { reasons += it }",
+"new": "",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c not said in how work gets here",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/WayFinder.kt",
+"old": "marks = graph.marks(dynamic), named = graph.named(dynamic))",
+"new": "marks = graph.marks(dynamic))",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c added ones are deleted",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/HintEngine.kt",
+"old": "it.type == MemberType.METHOD && it.kind == ChangeKind.DELETED",
+"new": "it.type == MemberType.METHOD",
+"test": [
+"NamedMethodsTest",
+"HintEngineTest"
+]
+},
+{
+"name": "8c the number of values is one off",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/HintEngine.kt",
+"old": "if (\"()\" in member.signature) 0 else 1",
+"new": "1",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8c no line",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/HintEngine.kt",
+"old": "file.path, null, member.baseLine, member)",
+"new": "file.path, null, null, member)",
+"test": [
+"NamedMethodsTest"
+]
+},
+{
+"name": "8d Seata is like the others",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallsInTransactions.kt",
+"old": "|| at.acrossServices ",
+"new": "",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d alike ones are all named",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallsInTransactions.kt",
+"old": ".filter { it.size > ALIKE }",
+"new": ".filter { false }",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d three alike are one",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallsInTransactions.kt",
+"old": "private const val ALIKE = 3",
+"new": "private const val ALIKE = 2",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d a changed one is among the others",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallsInTransactions.kt",
+"old": "it.classes > 1 && !it.changed",
+"new": "it.classes > 1",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d the others are one too many",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallsInTransactions.kt",
+"old": "it.first() to it.size - 1",
+"new": "it.first() to it.size",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d one name twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/TransactionHints.kt",
+"old": ".map { it.display }.distinct()",
+"new": ".map { it.display }",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d more methods is one off",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/TransactionHints.kt",
+"old": "val left = named.size - SHOWN",
+"new": "val left = named.size - SHOWN + 1",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d itself is not named",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/TransactionHints.kt",
+"old": "val named = (if (itself) listOf(\"itself\") else emptyList()) + others",
+"new": "val named = others",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d the others are not said",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/TransactionHints.kt",
+"old": "if (call.more > 0) \" · and ${call.more} more such calls in the other classes\" else \"\"",
+"new": "\"\"",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d line breaks stay",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Transactions.kt",
+"old": "annotation.text.replace(Regex(\"\\\\s+\"), \" \")",
+"new": "annotation.text",
+"test": [
+"TransactionsTest",
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d the inner before the outer",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallWay.kt",
+"old": "copy(through = outer.through + through)",
+"new": "copy(through = through + outer.through)",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d a field of an anonymous class too",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallWay.kt",
+"old": "if (member is PsiMethod) runner(at.parent as? PsiExpression, member, at)",
+"new": "runner(at.parent as? PsiExpression, member as? PsiMethod, at)",
+"test": [
+"CallWayTest"
+]
+},
+{
+"name": "8d static code goes on",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallWay.kt",
+"old": "if (at is PsiMethod && isInStaticCode(cls)) break",
+"new": "if (at is PsiMethod && at.name == \"x\") break",
+"test": [
+"CallWayTest"
+]
+},
+{
+"name": "8d the template opens a second one",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "CallWay.Runner.TRANSACTION -> if (inside.open != Transaction.Open.YES) {",
+"new": "CallWay.Runner.TRANSACTION -> if (true) {",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d outside is said with none open",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "if (open == Transaction.Open.YES) words += \"outside the transaction\"",
+"new": "words += \"outside the transaction\"",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "8d the reason stays without words",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "if (words.isEmpty()) \"\" else around.why",
+"new": "around.why",
+"test": [
+"TransactionFlowsTest"
+]
+}
+]
