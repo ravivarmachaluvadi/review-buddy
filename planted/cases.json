@@ -1,0 +1,1 @@
+[{"name": "syncope-1360", "sections": "flows,entries,tests,seq,wide", "os": "ubuntu-latest", "template": "DumpProf.kt.txt", "heap": "4g", "folder": "full-DumpP"}, {"name": "syncope-1360", "sections": "flows,entries,tests,seq,wide", "os": "ubuntu-latest", "template": "Dump7oTest.kt.txt", "heap": "4g", "folder": "full-Dump7"}]

@@ -65,11 +65,11 @@ class OverviewStatementsTest {
         assertEquals(
             """
             Core logic · 2 files
-              TenantMapper.xml · dolphinscheduler-dao › mapper · +1 −1
+              TenantMapper.xml · dolphinscheduler-dao › mapper · Modified · +1 −1 · 2 statements changed
                 TenantMapper
                   select queryPaging · Modified
                   select queryByName · Modified
-              UserMapper.xml · dolphinscheduler-dao › mapper · +1 −1
+              UserMapper.xml · dolphinscheduler-dao › mapper · Modified · +1 −1 · no statement changed
                 No statement changed: result maps or other parts only. Use Diff to see it.
             """.trimIndent(),
             OverviewTree.lines(OverviewTree.build(map(tenant, user))).joinToString("\n"),
@@ -83,10 +83,12 @@ class OverviewStatementsTest {
             """
             Core logic · 3 files
               Same edit in 3 statements (2 with other names or values): `select * from t_ds_cluster where name like concat('%', #{searchName}, '%')` → `select * from t_ds_cluster where name like #{searchPattern} ESCAPE '!'`
-                ClusterMapper: select queryPaging · Modified
-                QueueMapper: select queryPaging · Modified · other names or values
+                ClusterMapper.xml · dolphinscheduler-dao › mapper · Modified · +1 −1 · 1 statement changed, 1 same edit
+                  ClusterMapper: select queryPaging · Modified
+                QueueMapper.xml · dolphinscheduler-dao › mapper · Modified · +1 −1 · 1 statement changed, 1 same edit
+                  QueueMapper: select queryPaging · Modified · other names or values
                 TenantMapper: select queryPaging · Modified · other names or values
-              TenantMapper.xml · dolphinscheduler-dao › mapper · +1 −1
+              TenantMapper.xml · dolphinscheduler-dao › mapper · Modified · +1 −1 · 2 statements changed, 1 same edit
                 TenantMapper
                   select queryPaging · Modified · same edit in 3 statements
                   select queryByName · Modified
@@ -96,7 +98,7 @@ class OverviewStatementsTest {
     }
 
     @Test
-    fun theMethodsColumnCountsStatements() {
+    fun aFilesCountCountsStatements() {
         val map = map(cluster, tenant, user)
         val grouped = map.sameEdits.flatMap { group -> group.members.map { it.member.key } }.toSet()
         assertEquals("1 statement changed, 1 same edit", OverviewText.methods(cluster, grouped))

@@ -89,6 +89,15 @@ class EntryPointDetectorTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf(null), labels("shop/OtherController.java", otherImport, "create"))
     }
 
+    /** The library isn't there, and its interface stands on a parent class in another file, which IntelliJ hasn't opened (phase 7q). */
+    fun testALibrarysInterfaceOnAParentThatIsNotOpen() {
+        for ((name, import) in listOf("Named" to "import org.springframework.kafka.listener.MessageListener;", "Whole" to "import org.springframework.kafka.listener.*;")) {
+            myFixture.addFileToProject("shop/$name.java", "package shop;\n$import\npublic abstract class $name implements MessageListener<String, String> { }")
+            val code = "package shop;\npublic class ${name}Orders extends $name {\n    public void onMessage(Object message) { }\n}"
+            assertEquals(listOf("Kafka listener (${name}Orders)"), labels("shop/${name}Orders.java", code, "onMessage"))
+        }
+    }
+
     fun testASameNamedAnnotationFromAnotherPackageIsNotAnEntryPoint() {
         myFixture.addFileToProject("com/acme/Scheduled.java", "package com.acme; public @interface Scheduled { String cron() default \"\"; }")
         myFixture.addFileToProject("com/acme/PostMapping.java", "package com.acme; public @interface PostMapping { String[] value() default {}; }")
@@ -160,8 +169,41 @@ class EntryPointDetectorTest : LightJavaCodeInsightFixtureTestCase() {
             }
         """
         assertEquals(
-            listOf("Scheduled cron 0 0 * * * *", "Scheduled every 5000 ms", "Scheduled 100 ms after each run", "Scheduled every \${poll.rate} ms", null),
+            listOf("Scheduled cron 0 0 * * * *", "Scheduled every 5000 ms", "Scheduled 100 ms after each run", "Scheduled every \${poll.rate}", null),
             labels("shop/Jobs.java", code, "hourly", "poll", "drain", "configured", "manual"),
+        )
+    }
+
+    /** Milliseconds only when nothing else is said: `timeUnit` is another one, and a text can bring its own ("PT5S", "1h") or stand for one that isn't known. */
+    fun testTheUnitOfAScheduledTime() {
+        val code = """
+            package shop;
+            import java.util.concurrent.TimeUnit;
+            import static java.util.concurrent.TimeUnit.MINUTES;
+            import org.springframework.scheduling.annotation.Scheduled;
+            import org.other.Times;
+            public class Jobs {
+                static final long STEP = 2;
+                @Scheduled(fixedDelay = 1, initialDelay = 5, timeUnit = TimeUnit.SECONDS) public void seconds() {}
+                @Scheduled(fixedRate = STEP * 3, timeUnit = MINUTES) public void minutes() {}
+                @Scheduled(fixedRate = 1, timeUnit = java.util.concurrent.TimeUnit.HOURS) public void hours() {}
+                @Scheduled(fixedRate = 7, timeUnit = TimeUnit.MILLISECONDS) public void milliseconds() {}
+                @Scheduled(fixedRate = Times.OFTEN) public void unread() {}
+                @Scheduled(fixedRateString = "2000") public void number() {}
+                @Scheduled(fixedRateString = "30", timeUnit = TimeUnit.SECONDS) public void numberInSeconds() {}
+                @Scheduled(fixedRateString = "PT5S") public void iso() {}
+                @Scheduled(fixedDelayString = "10m", timeUnit = TimeUnit.SECONDS) public void ownUnit() {}
+                @Scheduled(fixedDelayString = "${'$'}{poll.delay:1h}") public void setting() {}
+                @Scheduled(fixedDelayString = "${'$'}{poll.delay}", timeUnit = TimeUnit.DAYS) public void settingInDays() {}
+                @Scheduled(cron = "0 0 * * * *", timeUnit = TimeUnit.DAYS) public void cron() {}
+            }
+        """
+        assertEquals(
+            listOf(
+                "Scheduled 1 s after each run", "Scheduled every 6 min", "Scheduled every 1 h", "Scheduled every 7 ms", "Scheduled every Times.OFTEN ms", "Scheduled every 2000 ms", "Scheduled every 30 s",
+                "Scheduled every PT5S", "Scheduled 10m after each run", "Scheduled \${poll.delay:1h} after each run", "Scheduled \${poll.delay} days after each run", "Scheduled cron 0 0 * * * *",
+            ),
+            labels("shop/Jobs.java", code, "seconds", "minutes", "hours", "milliseconds", "unread", "number", "numberInSeconds", "iso", "ownUnit", "setting", "settingInDays", "cron"),
         )
     }
 
@@ -474,10 +516,16 @@ class EntryPointDetectorTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("PURGE /cache"), labels("shop/CacheResource.java", code, "purge"))
     }
 
+    /** Syncope's `@Path("{key}") void setKey(String key)` of a plain class: without a verb it has to return what answers, and it returns nothing (phase 7o). */
+    fun testAPathWithoutAVerbOnAMethodThatReturnsNothing() {
+        val code = "package shop; import jakarta.ws.rs.*; public class RoleTO { @Path(\"{key}\") public void setKey(String key) {} @DELETE @Path(\"{key}\") public void delete() {} @Path(\"notes\") public RoleTO notes() { return this; } }"
+        assertEquals(listOf(null, "DELETE /{key}", "ANY /notes"), labels("shop/RoleTO.java", code, "setKey", "delete", "notes"))
+    }
+
     /** Such a verb would be drawn as HTML in the Diagram tab's list of flows; no HTTP verb has these signs. */
     fun testAJaxRsVerbThatIsNoVerbIsLeftOut() {
         myFixture.addFileToProject("shop/ODD.java", "package shop; @jakarta.ws.rs.HttpMethod(\"<html><img src='http://evil.example/x'>\") public @interface ODD {}")
-        val code = "package shop; import jakarta.ws.rs.Path; @Path(\"/cache\") public class CacheResource { @ODD public void purge() {} }"
+        val code = "package shop; import jakarta.ws.rs.Path; @Path(\"/cache\") public class CacheResource { @ODD public Object purge() { return null; } }"
         assertEquals(listOf("ANY /cache"), labels("shop/CacheResource.java", code.replace("@ODD", "@ODD @Path(\"\")"), "purge"))
     }
 
