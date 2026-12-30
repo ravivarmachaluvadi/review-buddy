@@ -14,9 +14,17 @@ enum class HintKind(val title: String, val why: String) {
         "Code outside this repository that uses it (other services, plugins built against this module) no longer compiles, " +
             "or fails at run time with NoSuchMethodError if it was built against the old version.",
     ),
+    NAMED_METHOD_DELETED(
+        "Deleted method still named in the code",
+        "A call by reflection looks its method up by name when it runs, so the build stays green and the call fails later.",
+    ),
     TRANSACTIONAL(
         "@Transactional changed",
         "Where a transaction starts and ends decides what is saved or rolled back together when something fails.",
+    ),
+    CALL_IN_TRANSACTION(
+        "Call to another service in a transaction",
+        "The database connection stays taken until the other side answers, and what was sent isn't taken back when the transaction rolls back.",
     ),
     REPOSITORY_QUERY(
         "Repository query changed",
@@ -54,20 +62,26 @@ enum class HintKind(val title: String, val why: String) {
     ),
 }
 
-/** How many places in the open project call a method: in main code and in tests. */
-data class CallerCount(val main: Int, val tests: Int) {
+/**
+ * How many places in the open project call a method: in main code and in tests.
+ *
+ * @param perhaps where main code may call it though no such place was found, to follow "may be called" (phase 7p)
+ */
+data class CallerCount(val main: Int, val tests: Int, val perhaps: String? = null) {
     companion object {
         /**
          * As the reviewer reads it, the same in the Hints tab and the gutter markers: "4 callers (1 in tests)", "1 caller",
-         * "no callers in this project", or, for null, that they couldn't be counted.
+         * "no callers in this project", or, for null, that they couldn't be counted. With a [reason], where others may be.
          */
-        fun words(callers: CallerCount?): String = when {
-            callers == null -> "callers not counted (not found in the open project)"
-            callers.main + callers.tests == 0 -> "no callers in this project"
-            else -> {
-                val total = callers.main + callers.tests
-                "$total ${if (total == 1) "caller" else "callers"}" + if (callers.tests > 0) " (${callers.tests} in tests)" else ""
+        fun words(callers: CallerCount?, reason: Boolean = true): String {
+            if (callers == null) return "callers not counted (not found in the open project)"
+            val total = callers.main + callers.tests
+            val found = when {
+                total > 0 -> "$total ${if (total == 1) "caller" else "callers"}" + if (callers.tests > 0) " (${callers.tests} in tests)" else ""
+                callers.perhaps != null -> "no callers found"
+                else -> "no callers in this project"
             }
+            return found + if (reason && callers.perhaps != null) ", may be called ${callers.perhaps}" else ""
         }
     }
 }

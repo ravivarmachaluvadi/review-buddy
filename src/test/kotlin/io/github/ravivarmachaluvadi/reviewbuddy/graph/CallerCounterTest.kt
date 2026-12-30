@@ -53,6 +53,21 @@ class CallerCounterTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(CallerCount(main = 1, tests = 2), count(method("shop.OrderService", "place(String)")))
     }
 
+    /** Phase 7j: IntelliJ's search also reports calls to the other implementation, and to a child's version. */
+    fun testACallOfAnotherVersionDoesNotCount() {
+        myFixture.addFileToProject("shop/Orders.java", "package shop;\npublic interface Orders {\n    void place(String code);\n}\n")
+        myFixture.addFileToProject("shop/OrderService.java", "package shop;\npublic class OrderService implements Orders {\n    public void place(String code) { }\n}\n")
+        myFixture.addFileToProject("shop/FastOrders.java", "package shop;\npublic class FastOrders extends OrderService {\n    @Override public void place(String code) { }\n}\n")
+        myFixture.addFileToProject("shop/QuickOrders.java", "package shop;\npublic interface QuickOrders extends Orders {\n}\n")
+        myFixture.addFileToProject("shop/QuickService.java", "package shop;\npublic class QuickService implements QuickOrders {\n    public void place(String code) { }\n}\n")
+        myFixture.addFileToProject("shop/SlowOrders.java", "package shop;\npublic class SlowOrders implements Orders {\n    public void place(String code) { }\n}\n")
+        myFixture.addFileToProject(
+            "shop/Cart.java",
+            "package shop;\npublic class Cart {\n    void a(SlowOrders s) { s.place(\"a\"); }\n    void b(FastOrders f) { f.place(\"b\"); }\n    void c(Orders o) { o.place(\"c\"); }\n    void d(OrderService o) { o.place(\"d\"); }\n    void e(QuickOrders q) { q.place(\"e\"); }\n}\n",
+        )
+        assertEquals(CallerCount(main = 2, tests = 0), count(method("shop.OrderService", "place(String)")))
+    }
+
     fun testACallThroughAnInterfaceCountsForTheImplementation() {
         myFixture.addFileToProject("shop/Orders.java", "package shop;\npublic interface Orders {\n    void place(String code);\n}\n")
         myFixture.addFileToProject("shop/OrderService.java", "package shop;\npublic class OrderService implements Orders {\n    public void place(String code) { }\n}\n")
@@ -105,6 +120,43 @@ class CallerCounterTest : LightJavaCodeInsightFixtureTestCase() {
             """.trimIndent(),
         )
         assertEquals(CallerCount(main = 1, tests = 0), count(method("shop.Audit", "value()")))
+    }
+
+    /** Phase 7p: `import static shop.Rules.only` counted as one more place, and one of a name that two methods have for both. */
+    fun testAStaticImportIsNotACall() {
+        myFixture.addFileToProject("shop/Rules.java", "package shop;\npublic class Rules {\n    public static int only(int n) { return n; }\n    public static int check(int n) { return n; }\n    public static int check(String s) { return 0; }\n}\n")
+        myFixture.addFileToProject("web/Uses.java", "package web;\nimport static shop.Rules.only;\nimport static shop.Rules.check;\nclass Uses {\n    int one() { return only(1) + check(2); }\n}\n")
+        val found = listOf("only(int)", "check(int)", "check(String)").map { count(method("shop.Rules", it)) }
+        assertEquals(listOf(CallerCount(main = 1, tests = 0), CallerCount(main = 1, tests = 0), CallerCount(main = 0, tests = 0)), found)
+    }
+
+    /** Phase 7p: a `try (…)` ends with a `close()`, and a pattern reads a record's values with its methods. The gutter said "no callers in this project". */
+    fun testACallThatNobodyWritesCounts() {
+        myFixture.addFileToProject("shop/Desk.java", "package shop;\npublic class Desk implements AutoCloseable {\n    public void close() { }\n}\n")
+        myFixture.addFileToProject("shop/Size.java", "package shop;\npublic record Size(int width) {\n    public int width() { return Math.max(width, 0); }\n}\n")
+        myFixture.addFileToProject("shop/Shop.java", "package shop;\nclass Shop {\n    void a() { try (Desk desk = new Desk()) { } }\n    boolean b(Object o) { return o instanceof Size(var width); }\n}\n")
+        myFixture.addFileToProject("src/test/java/shop/ShopTest.java", "package shop;\nclass ShopTest {\n    void a(Desk desk) { try (desk) { } desk.close(); }\n    boolean b(Object o) { return o instanceof Size(int width); }\n}\n")
+        val found = listOf(count(method("shop.Desk", "close()")), count(method("shop.Size", "width()")))
+        assertEquals(listOf(CallerCount(main = 1, tests = 2), CallerCount(main = 1, tests = 1)), found)
+    }
+
+    /** Phase 7p, kestra's `fromByteString`: "no callers in this project" was untrue where IntelliJ can't tell what a call means, or the JDK calls it. */
+    fun testNoCallersFoundThoughThereMayBeSome() {
+        myFixture.addFileToProject("shop/Mapper.java", "package shop;\npublic class Mapper {\n    int map(gen.Order o) { return 1; }\n    int map(api.Order o) { return 2; }\n    int alone(int n) { return n; }\n}\n")
+        myFixture.addFileToProject("shop/Web.java", "package shop;\nclass Web {\n    int a(Mapper m, gen.Source s) { return m.map(s.order()); }\n}\n")
+        myFixture.addFileToProject("shop/Job.java", "package shop;\npublic class Job implements Runnable {\n    public void run() { }\n}\n")
+        myFixture.addFileToProject("src/test/java/shop/JobTest.java", "package shop;\nclass JobTest {\n    void runs() { new Job().run(); }\n}\n")
+        val found = listOf("shop.Mapper" to "map(gen.Order)", "shop.Mapper" to "alone(int)", "shop.Job" to "run()").map { (cls, name) ->
+            count(method(cls, name)).let { "$name: ${CallerCount.words(it)} / ${CallerCount.words(it, reason = false)}" }
+        }
+        assertEquals(
+            """
+            map(gen.Order): no callers found, may be called from Web.a: IntelliJ can't tell which map is meant / no callers found
+            alone(int): no callers in this project / no callers in this project
+            run(): 1 caller (1 in tests), may be called through Runnable.run, whose calls aren't followed / 1 caller (1 in tests)
+            """.trimIndent(),
+            found.joinToString("\n"),
+        )
     }
 
     fun testAMethodNotInTheOpenProjectIsNotCounted() {

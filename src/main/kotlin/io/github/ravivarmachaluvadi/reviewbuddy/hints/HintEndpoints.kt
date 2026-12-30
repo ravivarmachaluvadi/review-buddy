@@ -1,7 +1,7 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.hints
 
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowMap
-import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowStep
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.visitAll
 
 /**
  * Names the endpoints that reach each query hint's statement or method (phase 4f-2): "used by GET /cluster/list-paging".
@@ -20,11 +20,7 @@ object HintEndpoints {
     fun add(hints: List<Hint>, flows: FlowMap): List<Hint> {
         val reachedFrom = LinkedHashMap<String, LinkedHashSet<String>>()
         for (flow in flows.flows) {
-            fun visit(step: FlowStep) {
-                reachedFrom.getOrPut(step.method.key) { LinkedHashSet() } += flow.entryPoint.label
-                step.children.forEach(::visit)
-            }
-            visit(flow.root)
+            flow.root.visitAll { reachedFrom.getOrPut(it.method.key) { LinkedHashSet() } += flow.entryPoint.label }
         }
         var changed = false
         val named = hints.map { hint ->
