@@ -31,11 +31,10 @@ data class ReadingStep(val items: List<ReadingItem>, val group: EditGroup? = nul
 object ReadingSteps {
 
     fun of(flows: FlowMap, groups: List<EditGroup>): List<ReadingStep> {
-        val byKey = flows.readingOrder.associateBy { it.member.key }
         // A group is read once only when two or more of its members are in the reading order
         val stepOf = HashMap<String, ReadingStep>()
         for (group in groups) {
-            val items = group.members.mapNotNull { byKey[it.member.key] }
+            val items = group.members.mapNotNull { flows.itemByKey[it.member.key] }
             if (items.size < 2) continue
             val step = ReadingStep(items, group)
             items.forEach { stepOf.putIfAbsent(it.member.key, step) }

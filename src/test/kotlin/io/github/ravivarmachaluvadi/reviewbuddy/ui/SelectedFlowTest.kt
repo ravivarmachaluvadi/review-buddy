@@ -92,8 +92,8 @@ class SelectedFlowTest : LightJavaCodeInsightFixtureTestCase() {
 
     fun testBothToolbarsAreAsTheyWereWithoutAnotherPluginAndHaveItsActionLast() {
         val today = mapOf(
-            diagram to listOf("Refresh", "Copy as Mermaid", "Open in Browser", "Changed Paths Only"),
-            fromHere to listOf("Show Simple Calls", "Show Library Calls", "Show Private Methods", "Refresh", "Copy as Mermaid", "Open in Browser"),
+            diagram to listOf("Refresh", "Copy as Mermaid", "Open in Browser", "Changed Paths Only", "Show Conditions"),
+            fromHere to listOf("Show Simple Calls", "Show Library Calls", "Show Private Methods", "Show Conditions", "Refresh", "Copy as Mermaid", "Open in Browser"),
         )
         today.forEach { (panel, names) -> assertEquals(names, buttons(toolbar(panel))) }
         val slot = ActionManager.getInstance().getAction(SelectedFlow.ACTIONS) as DefaultActionGroup
