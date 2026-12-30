@@ -1,0 +1,29 @@
+[
+{
+"name": "8o a part for any entity counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": ".filterNot { it.hasTypeParameters() }",
+"new": ".toList()",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8o a part that replaces the library method is listed twice",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "if (isLibrarys || isSpringData && !ProjectCode.isSource(method)) return isLibrarys && isAboutEntities(method, place)",
+"new": "if (isLibrarys) return isAboutEntities(method, place)",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8r test configuration counts",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/rules/KeysBefore.kt",
+"old": "MAIN in path && FILE",
+"new": "FILE",
+"test": [
+"HintEngineTest"
+]
+}
+]

@@ -22,8 +22,11 @@ object MemberLocator {
 
     /** The same, anywhere in the project's own code, found through its class's full name. Call inside a read action. */
     fun findInProject(project: Project, member: ChangedMember): PsiMember? =
-        JavaPsiFacade.getInstance(project).findClasses(member.classFqn, GlobalSearchScope.projectScope(project))
-            .firstNotNullOfOrNull { findIn(it, member) }
+        classes(project, member.classFqn, GlobalSearchScope.projectScope(project)).firstNotNullOfOrNull { findIn(it, member) }
+
+    /** The classes of a full name, by path: two modules can both have it, and IntelliJ's index gives them in any order. */
+    fun classes(project: Project, fqn: String, scope: GlobalSearchScope): List<PsiClass> =
+        JavaPsiFacade.getInstance(project).findClasses(fqn, scope).sortedBy { it.containingFile?.virtualFile?.path.orEmpty() }
 
     private fun findIn(cls: PsiClass, member: ChangedMember): PsiMember? = when (member.type) {
         MemberType.CLASS -> cls

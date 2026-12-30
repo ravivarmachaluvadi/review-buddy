@@ -6,26 +6,38 @@
         <p>See what a Java branch really changes, before you read the diff. Review Buddy is for reviewing a branch you don't know,
         or checking your own before you open a pull request.</p>
         <p>It compares the Git branch you have checked out with <code>master</code> or <code>main</code>, finds the changed methods,
-        and follows the calls back to where work enters the code: REST endpoints, message listeners, scheduled jobs.</p>
+        and follows the calls back to where work enters the code: REST endpoints, message listeners, scheduled jobs. It can also show
+        a single commit, or only what isn't committed yet.</p>
         <ul>
             <li><b>Overview:</b> changed files and methods, sorted by what matters, with the same edit in many places shown once</li>
             <li><b>Flows:</b> each path from an entry point to the changes, numbered in reading order, with ticks for what you have read</li>
-            <li><b>Diagram:</b> the same path as a flowchart or sequence diagram; double-click a box to open its code</li>
-            <li><b>Hints:</b> 11 checks for things that often cause trouble after a merge, such as a changed public signature, a changed
+            <li><b>Diagram:</b> the same path as a flowchart, with the conditions on its arrows, or as a sequence diagram</li>
+            <li><b>Hints:</b> 13 checks for things that often cause trouble after a merge, such as a changed public signature, a changed
             query, an empty catch or a new version of a library</li>
+            <li><b>What to test:</b> which changed methods no test was found for, and what a test should try</li>
             <li><b>Tour:</b> the changes one by one, with notes the author of the branch left for you</li>
-            <li><b>Flow from here:</b> right-click any Java method to see the calls it makes, in the order they run</li>
+            <li><b>Flow from here:</b> right-click any Java method to see the calls it makes, and every way that leads to it</li>
+            <li><b>Entry points:</b> every endpoint, listener, job and start-up method of the project, without a branch</li>
         </ul>
         <p>Works best with Spring; JAX-RS, Kafka, JMS, RabbitMQ and MyBatis are known too. It follows calls in Java code only: files in
         other languages are listed but not traced, and calls made by reflection are not found.</p>
         <p>Everything is worked out inside the IDE. Review Buddy sends nothing anywhere, collects no data, and has no AI in it.</p>
     ]]></description>
     <change-notes><![CDATA[
-        <p>The first public release:</p>
+        <p>New in 1.2.0:</p>
         <ul>
-            <li>Overview, Flows, Diagram, Hints, Tour and Flow from here, in one tool window</li>
-            <li>An icon in the editor beside each method the branch changed, with its callers and entry points</li>
-            <li>Changed library versions in Maven and Gradle builds, with the modules that get them</li>
+            <li><b>Events:</b> a flow goes on from <code>publishEvent</code> to every Spring listener that hears the event, and says when: after the
+                commit, in another thread, or never</li>
+            <li><b>Transactions and threads:</b> each step says where a transaction starts, where another one begins, and where work leaves it</li>
+            <li><b>Hint:</b> another service is called while a transaction is open</li>
+            <li><b>Who uses this table:</b> right-click a table's name, an entity or a migration's hint to see all code that reads or writes it</li>
+            <li><b>Migrations:</b> the hint names the tables that a script creates, changes or drops</li>
+            <li><b>Entry points:</b> also RocketMQ, XXL-Job, AI tools, actuator endpoints, Guava's events, aspects, and methods whose own annotation
+                stands for <code>@KafkaListener</code>, <code>@Scheduled</code> and the like</li>
+            <li><b>Named by reflection:</b> a method that only a call by reflection names is no longer called unused</li>
+            <li><b>Modules:</b> the Overview says which modules a change touches, and in which others its flows start</li>
+            <li>A pinch on a Mac's trackpad zooms the diagram</li>
+            <li>Large projects are compared faster</li>
         </ul>
     ]]></change-notes>
 
@@ -40,7 +52,7 @@
     <depends optional="true" config-file="reviewbuddy-maven.xml">org.jetbrains.idea.maven</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <toolWindow id="Review Buddy" anchor="right" icon="/icons/reviewBuddy.svg"
+        <toolWindow id="Review Buddy" anchor="right" icon="/icons/reviewBuddy.svg" canCloseContents="true"
                     factoryClass="io.github.ravivarmachaluvadi.reviewbuddy.ui.ReviewBuddyToolWindowFactory"/>
         <!-- An icon beside each method the branch changed: "Modified · 7 callers · in POST /orders" on hover, a click opens
              its diff. Can be switched off in Settings › Editor › General › Gutter Icons. -->
@@ -62,6 +74,12 @@
                 description="Draw the calls this method makes, in the order they run, as a numbered sequence diagram">
             <!-- Beside Find Usages: at the end of this long menu it was below the visible part -->
             <add-to-group group-id="EditorPopupMenu1.FindRefactor" anchor="after" relative-to-action="FindUsages"/>
+        </action>
+        <!-- Right-click on an entity, in a query, a mapper's statement or an SQL file: the places that use the table, on the "Table" tab -->
+        <action id="ReviewBuddy.WhoUsesTable" class="io.github.ravivarmachaluvadi.reviewbuddy.ui.TableAction"
+                text="Who Uses This Table" icon="/icons/reviewBuddy.svg"
+                description="Find every query, mapper statement, entity and repository in the code that uses the table">
+            <add-to-group group-id="EditorPopupMenu1.FindRefactor" anchor="after" relative-to-action="ReviewBuddy.FlowFromHere"/>
         </action>
         <!-- Empty here: another plugin can add an action for the flow shown, and it comes last in the toolbars of the
              Flows, Diagram and Flow from here tabs. The action finds the flow through SelectedFlow.KEY. -->
