@@ -6,6 +6,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.changes.FileReview
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.ReadingItem
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ShortPath
 import io.github.ravivarmachaluvadi.reviewbuddy.review.Tickable
+import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowMap
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowText
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.ReadingSection
@@ -61,8 +62,9 @@ data class TourStep(
  * @param about the author's note on the whole branch ("" when none)
  * @param unmatched notes that match no step, e.g. on a method renamed since: kept and shown, never dropped
  * @param base the branch compared with, for "no changes compared with master"
+ * @param part only a part of the branch is shown (phase 7b): then [unmatched] notes are on the rest of it, not lost
  */
-data class Tour(val steps: List<TourStep>, val about: String, val unmatched: List<TourNote>, val base: String) {
+data class Tour(val steps: List<TourStep>, val about: String, val unmatched: List<TourNote>, val base: String, val part: Boolean = false) {
 
     /** Notes on a step, a group's members' included (not counting [unmatched] or [about]). */
     val noteCount: Int get() = steps.sumOf { it.notes.size }
@@ -128,7 +130,7 @@ object TourBuilder {
         }
 
         val used = steps.flatMap { it.notes }.toSet()
-        return Tour(steps, notes.about, notes.notes.filter { it !in used }, map.diff.base)
+        return Tour(steps, notes.about, notes.notes.filter { it !in used }, map.diff.base, part = map.diff.scope != CompareScope.Branch)
     }
 
     /**
@@ -162,9 +164,10 @@ object TourText {
             1 -> "1 note from the author"
             else -> "${tour.noteCount} notes from the author"
         }
-        val lost = when (tour.unmatched.size) {
-            0 -> ""
-            1 -> " · 1 note matches no step"
+        val lost = when {
+            tour.unmatched.isEmpty() -> ""
+            tour.part -> " · ${tour.unmatched.size} ${if (tour.unmatched.size == 1) "note" else "notes"} on other changes"
+            tour.unmatched.size == 1 -> " · 1 note matches no step"
             else -> " · ${tour.unmatched.size} notes match no step"
         }
         return "$position · $notes$lost"
@@ -202,6 +205,9 @@ object TourText {
 
     /** What a step's row and box show: a member's title, a whole file by its short path (the full one is in the tooltip). */
     fun shortTitle(step: TourStep): String = if (step.member == null) step.short.text else step.title
+
+    /** The heading over the notes no step has. */
+    fun unmatched(tour: Tour): String = if (tour.part) "Notes on other changes of the branch" else "Notes that match no step"
 
     fun about(tour: Tour): String? = tour.about.takeIf(String::isNotBlank)?.let { "About this branch: $it" }
 

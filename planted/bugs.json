@@ -1,0 +1,79 @@
+[
+{
+"name": "12v without Spring a query over it does not count",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "repeatsLibrary(method) && !hasQuery(method)) return",
+"new": "repeatsLibrary(method)) return",
+"test": [
+"RepositoryCallsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "12v a door is not asked what it is about",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "|| !isAboutEntities(method, place)) return null\n        val behind",
+"new": ") return null\n        val behind",
+"test": [
+"RepositoryCallsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "12v a door for a method of any class",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "if (!InheritanceUtil.isInheritorOrSelf(door, method.containingClass, true) || !isAbout",
+"new": "if (!isAbout",
+"test": [
+"RepositoryCallsTest",
+"TableUsesTest"
+]
+},
+{
+"name": "12v pointcut: any method of the name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Pointcuts.kt",
+"old": "?.firstOrNull { EntryPointDetector.pointcut(it) != null } ?:",
+"new": "?.firstOrNull() ?:",
+"test": [
+"MoreEntryPointsTest"
+]
+},
+{
+"name": "12v one method more is many",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/hints/TransactionHints.kt",
+"old": "${if (left == 1) \"method\" else \"methods\"}",
+"new": "methods",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12v a lambda-like listener's thread",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/EventLinks.kt",
+"old": "kindOf(it, cls) }), how = if (Transactions.isAsync(runs)) \", in another thread\" else \"\")",
+"new": "kindOf(it, cls) }), how = \"\")",
+"test": [
+"EventLinksWithoutSpringTest",
+"EventLinksTest"
+]
+},
+{
+"name": "12v a template in the finished one is not joined",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Boundaries.kt",
+"old": "TRANSACTION -> if (inside.open.isOver) {\n                inside = joined(inside)\n",
+"new": "TRANSACTION -> if (inside.open.isOver) {\n",
+"test": [
+"TransactionFlowsTest"
+]
+},
+{
+"name": "12v any afterCommit is one",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/CallWay.kt",
+"old": "if (cls != null && InheritanceUtil.isInheritor(cls, SYNCHRONIZATION)) AFTERWARDS",
+"new": "AFTERWARDS",
+"test": [
+"CallWayTest",
+"TransactionFlowsTest"
+]
+}
+]
