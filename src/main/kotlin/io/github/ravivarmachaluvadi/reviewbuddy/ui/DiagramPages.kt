@@ -13,6 +13,9 @@ internal object DiagramPages {
     const val FALLBACK_NOTE = "Diagrams are drawn in JCEF, the IDE's built-in browser, which this IDE doesn't have. " +
         "Copy the Mermaid text, or open it in your browser."
 
+    /** The two kinds of picture, as both tabs offer them. */
+    val KINDS = arrayOf("Flowchart", "Sequence diagram")
+
     /** JCEF can be switched off, or (from 2026.2, where it is a plugin) missing altogether: then the text is shown. */
     fun jcefAvailable(): Boolean = try {
         JBCefApp.isSupported()
@@ -30,7 +33,7 @@ internal object DiagramPages {
         val dir = PathManager.getSystemDir().resolve("review-buddy").resolve("diagrams")
         Files.createDirectories(dir)
         val file = dir.resolve("$prefix$name-${diagram.kind.name.lowercase()}.html")
-        Files.writeString(file, FlowLensPage.withSource(page, diagram.source))
+        Files.writeString(file, FlowLensPage.withSource(page, diagram.source, diagram.tips))
         return file
     }
 }

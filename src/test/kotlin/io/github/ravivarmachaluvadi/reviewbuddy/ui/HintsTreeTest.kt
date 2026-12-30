@@ -18,6 +18,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedMember
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.EditLines
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Path
 
@@ -120,6 +121,17 @@ class HintsTreeTest {
             "  OrderListener.onOrder(String) no longer listens: @KafkaListener(topics = \"orders\") removed · OrderListener.java, line 12 on the base",
             HintsTree.lines(HintsTree.build(listOf(gone), null, null))[2],
         )
+    }
+
+    /** Git calls a file renamed when half of it is the same. reportportal #2486: an event's class is gone, and its line was named in the converter's file. */
+    @Test
+    fun aHintOnCodeOnlyTheBaseHasNamesTheFileItWasIn() {
+        val converter = "src/main/java/shop/EventConverter.java"
+        val gone = Hint(HintKind.PUBLIC_METHOD_DELETED, "class Event deleted", converter, null, baseLine = 11, basePath = "src/main/java/shop/Event.java")
+        val there = Hint(HintKind.EMPTY_CATCH, "EventConverter.convert(Event): empty catch", converter, 20, basePath = "src/main/java/shop/Event.java")
+        val lines = HintsTree.lines(HintsTree.build(listOf(gone, there), null, null)).map { it.trim() }
+        assertTrue(lines.toString(), "class Event deleted · Event.java, line 12 on the base" in lines)
+        assertTrue(lines.toString(), "EventConverter.convert(Event): empty catch · EventConverter.java:21" in lines)
     }
 
     @Test
