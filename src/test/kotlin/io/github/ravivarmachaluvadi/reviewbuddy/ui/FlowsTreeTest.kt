@@ -139,8 +139,7 @@ class FlowsTreeTest : LightJavaCodeInsightFixtureTestCase() {
         val placeOrder = "shop.order.OrderService#placeOrder(Order,String)"
         val calculateTotal = "shop.order.OrderService#calculateTotal(Order)"
         val text = FlowsTree.text(
-            branch = "feature/order-discount",
-            base = "master",
+            what = "feature/order-discount compared with master",
             effort = map.effort,
             progress = "1 of 14 reviewed",
             rows = FlowsTree.build(map),

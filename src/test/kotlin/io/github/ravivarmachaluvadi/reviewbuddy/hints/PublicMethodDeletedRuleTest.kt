@@ -45,6 +45,19 @@ class PublicMethodDeletedRuleTest : HintTestCase() {
         )
     }
 
+    /** hawkbit #2833 took a module apart. Its IpUtil went to hawkbit-core, and the hint said that it was deleted there, where it is now. */
+    fun testAClassThatWentToAnotherModuleIsGoneFromTheOneItWasIn() {
+        val base = "package shop.security;\npublic class IpUtil { public static String ip() { return null; } public static String host() { return null; } }"
+        val from = "shop-security/src/main/java/shop/security/IpUtil.java"
+        val to = "shop-core/src/main/java/shop/core/IpUtil.java"
+        val moved = changed(to, base, base.edit("package shop.security;", "package shop.core;"), basePath = from)
+        assertEquals(listOf("2: class IpUtil deleted, with 2 public methods · module shop-security"), run(moved))
+        assertEquals("the line is one of this file", from, all(moved).single { it.kind == HintKind.PUBLIC_METHOD_DELETED }.basePath)
+        // The package stays, so the class does, too: only a method is gone
+        val without = changed(to, base, base.edit(" public static String host() { return null; }", ""), basePath = from)
+        assertEquals(listOf("2: IpUtil.host() deleted · module shop-security"), run(without))
+    }
+
     /** Protected members are part of what a subclass in another project can call; interface methods are public. */
     fun testProtectedAndInterfaceMethodsCount() {
         val base = """

@@ -119,6 +119,22 @@ class FlowCodeTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("<update id=\"markPaid\">\n    update orders set paid = 2\n</update>", statement.after)
     }
 
+    /** The statement had no database before: its old text is the one it was made from. */
+    fun testAStatementThatGotADatabase() {
+        val path = "src/main/resources/mapper/OrderMapper.xml"
+        val base = "<mapper namespace=\"shop.OrderMapper\">\n<select id=\"a\">select 1</select>\n<select id=\"open\">select 2</select>\n</mapper>"
+        val branch = base.replace("id=\"open\"", "id=\"open\" databaseId=\"mysql\"")
+        val mapping = MapperStatements.map(base, branch)!!
+        val file = ChangedFile(path, null, FileChangeStatus.MODIFIED, 1, 1, false)
+        val map = ChangeMap(BranchDiff("b", "master", "base", listOf(file), head = "head"), listOf(FileReview(file, mapping.members, false, ImportanceGroup.entries.first(), mapper = true)))
+        val step = FlowStep(MethodNode("shop.OrderMapper#sql:open (mysql)", "OrderMapper: select open (mysql)", "C:/repo/$path", 2, sql = true), ChangeKind.MODIFIED, emptyList())
+
+        val code = FlowCode.of(project, map, Flow(EntryPoint(EntryPointKind.HTTP, "GET /open"), step)) { requests -> requests.map { mapOf(("base" to path) to base, ("head" to path) to branch)[it] } }.single()
+
+        assertEquals("<select id=\"open\">select 2</select>", code.before)
+        assertEquals("<select id=\"open\" databaseId=\"mysql\">select 2</select>", code.after)
+    }
+
     /** A method that was only laid out differently is on the flow, but not a change to explain. */
     fun testAReformattedMethodOnTheFlowIsNotListed() {
         val path = "src/main/java/shop/A.java"

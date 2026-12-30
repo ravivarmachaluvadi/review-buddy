@@ -12,6 +12,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.EditLines
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberEdit
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The effort score is plain arithmetic on counts, shown with its working so a reviewer can disagree with it. */
@@ -119,6 +120,19 @@ class EffortScoreTest {
             "0 main-code methods × 1 + 0 test methods × 0.25 + 2 same-edit groups of 21 and 5 methods (1 + 20 × 0.1, 0.25 × (1 + 4 × 0.1)) + 0 signature changes × 1 + 0 multi-step flows × 2 + 0 risk hints × 1 = 3.35 points → 1 of 5 (up to 5 points)",
             effort.breakdown,
         )
+    }
+
+    /** Phase 7j: metersphere #35724 has 103 groups, and a list of them all filled the Flows tab. Past ten their sizes and sum stand for them. */
+    @Test
+    fun manyGroupsAreSummedUpInOneLine() {
+        fun groups(n: Int) = List(n) { SameEditCount(if (it == 0) 8 else 2, test = it == 1) }
+        val effort = Effort.score(0, 0, 0, 0, groups = groups(11))
+        assertEquals(
+            "0 main-code methods × 1 + 0 test methods × 0.25 + 11 same-edit groups of 2 to 8 methods (11.875 together: 1 for a group's first method, 0.1 for each other one, a quarter of that in tests)" +
+                " + 0 signature changes × 1 + 0 multi-step flows × 2 + 0 risk hints × 1 = 11.875 points → 2 of 5 (over 5, up to 15 points)",
+            effort.breakdown,
+        )
+        assertTrue("10 same-edit groups of 8, 2, 2" in Effort.score(0, 0, 0, 0, groups = groups(10)).breakdown)
     }
 
     /** A rule's hints on one same edit are one finding: the working says how many were found. */
