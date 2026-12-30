@@ -1,0 +1,50 @@
+[
+{
+"name": "lilishop-80",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Fresh12-lilishop-80.txt",
+"heap": "4g",
+"folder": "fresh12-g"
+},
+{
+"name": "orcid-7655",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Fresh12-orcid-7655.txt",
+"heap": "5g",
+"folder": "fresh12-g"
+},
+{
+"name": "apitable-1528",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Fresh12-apitable-1528.txt",
+"heap": "6g",
+"folder": "fresh12-g"
+},
+{
+"name": "yudao-65",
+"sections": "tables",
+"os": "ubuntu-latest",
+"template": "Fresh12-yudao-65.txt",
+"heap": "4g",
+"folder": "fresh12-g"
+},
+{
+"name": "openelis-5569",
+"sections": "named",
+"os": "ubuntu-latest",
+"template": "Fresh12-openelis-5569.txt",
+"heap": "6g",
+"folder": "fresh12-g"
+},
+{
+"name": "orcid-7655",
+"sections": "hints,real",
+"os": "ubuntu-latest",
+"template": "Fresh12-orcid-7655.txt",
+"heap": "5g",
+"folder": "fresh12-h"
+}
+]
