@@ -1,0 +1,38 @@
+[
+{
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"name": "fresh12 05 only the class it extends itself is looked at",
+"old": "&& isDataAccess(next, depth + 1) }",
+"new": "&& DATA_ACCESS.pattern == next.text }",
+"test": [
+"RepositoryCallsTest.testAMapperOfTheProjectsOwnForEveryEntity"
+]
+},
+{
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"name": "fresh12 05 a class that reads another entity counts as well",
+"old": "next.typeParameters.any { (it as? PsiClassType)?.resolve() is PsiTypeParameter } && isDataAccess",
+"new": "isDataAccess",
+"test": [
+"RepositoryCallsTest.testAMapperOfTheProjectsOwnForEveryEntity"
+]
+},
+{
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"name": "fresh12 05 a method with another number of arguments is taken for the called one",
+"old": "?.takeIf { count == null || it.isVarArgs || it.parameterList.parametersCount == count }",
+"new": "?.takeIf { count != -1 }",
+"test": [
+"RepositoryCallsTest.testAMapperOfTheProjectsOwnForEveryEntity"
+]
+},
+{
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/TableUses.kt",
+"name": "fresh12 06 a key is only known at its field",
+"old": "cls.findMethodsByName(\"get\" + StringUtil.capitalize(name), true).any { getter ->",
+"new": "cls.findMethodsByName(\"got\" + StringUtil.capitalize(name), true).any { getter ->",
+"test": [
+"TableUsesTest.testAKeyAtItsGetter"
+]
+}
+]

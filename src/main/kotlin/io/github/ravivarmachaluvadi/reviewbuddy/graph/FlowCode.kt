@@ -13,7 +13,9 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedMember
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedSymbolMapper
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.JavaMembers
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.readPsi
+import io.github.ravivarmachaluvadi.reviewbuddy.sql.MapperStatements
 import io.github.ravivarmachaluvadi.reviewbuddy.sql.MapperXml
+import java.io.IOException
 import java.nio.file.Path
 
 /**
@@ -64,7 +66,7 @@ object FlowCode {
         return changed.map { (file, member) ->
             fun code(revision: String, path: String, line: Int?): String? {
                 val text = read[revision to path] ?: return null
-                return if (member.isStatement) statement(text, member) else line?.let { method(project, path, text, member, it) }
+                return if (member.isStatement) statement(text, member, line) else line?.let { method(project, path, text, member, it) }
             }
             MemberCode(
                 member,
@@ -91,11 +93,26 @@ object FlowCode {
     }
 
     private fun stepsBetween(step: FlowStep, changedAbove: Boolean): List<MethodNode> =
-        listOfNotNull(step.method.takeIf { changedAbove && step.change == null && !it.outsideProject && step.leadsToChange() }) +
+        listOfNotNull(step.method.takeIf { changedAbove && step.change == null && !it.outsideProject && step.hasChange() }) +
             step.children.flatMap { stepsBetween(it, changedAbove || step.change != null) }
 
-    private fun inRepository(root: Path, file: String?): String? =
-        file?.let { FileUtil.getRelativePath(root.toString().replace('\\', '/'), it.replace('\\', '/'), '/') }?.takeUnless { it == ".." || it.startsWith("../") }
+    /**
+     * [file] relative to the repository at [root], or null when it is outside it. The same folder can be written in two ways
+     * (`C:\PROGRA~1` and its long name, a link), so when the names say outside, the folder's own name is tried.
+     */
+    internal fun inRepository(root: Path, file: String?): String? {
+        if (file == null) return null
+        relative(root, file)?.let { return it }
+        val real = try {
+            root.toRealPath()
+        } catch (_: IOException) {
+            return null
+        }
+        return if (real == root) null else relative(real, file)
+    }
+
+    private fun relative(root: Path, file: String): String? =
+        FileUtil.getRelativePath(root.toString().replace('\\', '/'), file.replace('\\', '/'), '/')?.takeUnless { it == ".." || it.startsWith("../") }
 
     /** By its key: it didn't change, so the project's file and the branch's name it alike, unless it has uncommitted edits. */
     private fun unchanged(project: Project, path: String, text: String, key: String): String? = readPsi {
@@ -107,7 +124,7 @@ object FlowCode {
             ?.let { (member, _) -> cut(file.text, member.textRange.startOffset, member.text) }
     }
 
-    /** In the key of an SQL statement, before its id. */
+    /** In the key of an SQL statement, before its name. */
     private const val STATEMENT = "#sql:"
 
     private fun changedSteps(step: FlowStep): List<FlowStep> = listOfNotNull(step.takeIf { it.change != null }) + step.children.flatMap(::changedSteps)
@@ -128,8 +145,9 @@ object FlowCode {
 
     private fun offset(method: PsiMethod): Int = method.textRange.startOffset
 
-    private fun statement(text: String, member: ChangedMember): String? =
-        MapperXml.parse(text)?.statement(member.name)?.let { cut(StringUtil.convertLineSeparators(text), it.offset, it.text) }
+    /** By its name, or by its line when it had another before: written for another database ([MapperStatements]). */
+    private fun statement(text: String, member: ChangedMember, line: Int?): String? =
+        MapperXml.parse(text)?.let { file -> file.statement(member.name) ?: file.statements.firstOrNull { it.line == line } }?.let { cut(StringUtil.convertLineSeparators(text), it.offset, it.text) }
 
     /** [code] at [offset] of [text], with its first line's indentation, so that all its lines can lose the same. */
     private fun cut(text: String, offset: Int, code: String): String {

@@ -13,7 +13,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 /**
  * A method, constructor or class code outside this project could use ([PublicApi]) that the branch deleted, with no
  * member of the same signature left in its class (the change map calls a member with a new signature "Signature
- * changed", never "Deleted"). The hint names the module, the folder before `src`: what other projects build against.
+ * changed", never "Deleted"). The hint names the module it was in, the folder before `src`: what other projects build against.
  *
  * A deleted class is one hint, counting its public methods, not one per member; a class inside it is part of it. A
  * deleted method marked `@Override` is left out: callers through the parent type still compile.
@@ -25,7 +25,7 @@ internal object PublicMethodDeletedRule : HintRule {
     override fun check(file: ChangedText): List<Hint> {
         val deleted = file.members.filter { it.kind == ChangeKind.DELETED }
         val deletedClasses = deleted.filter { it.type == MemberType.CLASS }.map { it.classFqn }
-        val module = ShortPath.module(file.path)?.let { " · module $it" }.orEmpty()
+        val module = ShortPath.module(file.input.basePath)?.let { " · module $it" }.orEmpty()
         val hints = ArrayList<Hint>()
         for (member in deleted) {
             when (member.type) {
