@@ -1,0 +1,122 @@
+[
+{
+"name": "cloudstack-14270",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-a"
+},
+{
+"name": "syncope-1360",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-a"
+},
+{
+"name": "metersphere-35724",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-a"
+},
+{
+"name": "flowable-4206",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-a"
+},
+{
+"name": "hawkbit-2833",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-a"
+},
+{
+"name": "cloudstack-14270",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-b"
+},
+{
+"name": "syncope-1360",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-b"
+},
+{
+"name": "metersphere-35724",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-b"
+},
+{
+"name": "flowable-4206",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-b"
+},
+{
+"name": "hawkbit-2833",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-b"
+},
+{
+"name": "cloudstack-14270",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-c"
+},
+{
+"name": "syncope-1360",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-c"
+},
+{
+"name": "metersphere-35724",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-c"
+},
+{
+"name": "flowable-4206",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-c"
+},
+{
+"name": "hawkbit-2833",
+"sections": "speed",
+"os": "ubuntu-latest",
+"template": "Speed12.kt.txt",
+"heap": "4g",
+"folder": "speed12f-new-c"
+}
+]

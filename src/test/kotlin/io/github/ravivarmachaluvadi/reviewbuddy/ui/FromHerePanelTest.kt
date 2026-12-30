@@ -15,12 +15,15 @@ import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramAction
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramHit
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramKind
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramSelection
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FlowFromHere
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FromHereOptions
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FromHerePlace
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallSequenceBuilder
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.DemoShop
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SpringStubs
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.WayFinder
 import java.awt.datatransfer.DataFlavor
 import java.nio.file.Files
 import java.awt.event.HierarchyEvent
@@ -56,6 +59,7 @@ class FromHerePanelTest : LightJavaCodeInsightFixtureTestCase() {
         panel.depth = 3
         panel.libraryCalls = true
         panel.privateMethods = true
+        panel.kind = DiagramKind.SEQUENCE
         map = DemoShop.changeMap(myFixture, DemoShop.DEMO, DemoShop.DEMO_UNCHANGED)
     }
 
@@ -69,6 +73,7 @@ class FromHerePanelTest : LightJavaCodeInsightFixtureTestCase() {
         caretDelayMs = 20,
         light = { lights.add(it) },
         showing = { onScreen },
+        waysWaitMs = 20_000,
     ).also { Disposer.register(testRootDisposable, it) }
 
     private fun method(name: String): PsiMethod {
@@ -78,8 +83,13 @@ class FromHerePanelTest : LightJavaCodeInsightFixtureTestCase() {
 
     private val placeOrder get() = method("shop.order.OrderService.placeOrder")
 
-    private fun expected(options: FromHereOptions = FromHereOptions(), changed: Boolean = false) =
-        FlowFromHere.draw(project, placeOrder, options, if (changed) FlowFromHere.changesOf(map) else emptyMap()).diagram.source
+    /** With the only way to it in front (phase 7g): POST /orders > OrderController.create > placeOrder. */
+    private fun expected(options: FromHereOptions = FromHereOptions(), changed: Boolean = false) = FlowFromHere.diagram(
+        CallSequenceBuilder(project, options.depth).build(placeOrder),
+        options,
+        if (changed) FlowFromHere.changesOf(map) else emptyMap(),
+        way = WayFinder(project).find(placeOrder).ways.single(),
+    ).diagram.source
 
     /** The panel works in the background; this lets it finish (and its UI-thread half run) until [condition] holds. */
     private fun await(what: String, condition: () -> Boolean) = PlatformTestUtil.waitWithEventsDispatching(what, condition, 20)
@@ -146,7 +156,7 @@ class FromHerePanelTest : LightJavaCodeInsightFixtureTestCase() {
 
         await("the edit was never drawn") { panel.shownSource != before }
         assertEquals(expected(), panel.shownSource)
-        assertEquals(2, Regex("p1->>p1: calculateTotal").findAll(panel.shownSource!!).count())
+        assertEquals(2, Regex("p2->>p2: calculateTotal").findAll(panel.shownSource!!).count())
         assertEquals(draws + 1, panel.draws)
         assertEquals("5 calls across 3 classes", panel.sizeLine)
     }
@@ -164,6 +174,13 @@ class FromHerePanelTest : LightJavaCodeInsightFixtureTestCase() {
         await("the edit was never worked out") { panel.computed > computed }
         assertEquals(before, panel.shownSource)
         assertEquals(draws, panel.draws)
+    }
+
+    /** "None" gives exactly the picture there was before the ways (phase 7g). */
+    fun testNoneIsThePictureWithoutAWay() {
+        drawPlaceOrder()
+        panel.pickedRow = 0
+        assertEquals(FlowFromHere.draw(project, placeOrder).diagram.source, panel.shownSource)
     }
 
     fun testWhenTheMethodIsDeletedItSaysSo() {
@@ -211,7 +228,7 @@ class FromHerePanelTest : LightJavaCodeInsightFixtureTestCase() {
 
         show()
         await("the edits were never drawn") { panel.shownSource == expected() }
-        assertEquals(4, Regex("p1->>p1: calculateTotal").findAll(panel.shownSource!!).count())
+        assertEquals(4, Regex("p2->>p2: calculateTotal").findAll(panel.shownSource!!).count())
         settle()
         assertEquals("once for all three edits", computed + 1, panel.computed)
     }
@@ -303,6 +320,7 @@ class FromHerePanelTest : LightJavaCodeInsightFixtureTestCase() {
 
     fun testADoubleClickOpensTheCalledMethodAndAWalkStepTheLineOfTheCall() {
         drawPlaceOrder()
+        panel.pickedRow = 0 // "None": the picture as it was before phase 7g
         panel.hit(DiagramHit(DiagramAction.OPEN, message = 2, from = "p1", to = "p1"))
         panel.hit(DiagramHit(DiagramAction.WALK, message = 2, from = "p1", to = "p1"))
         assertEquals(2, opened.size)
@@ -335,6 +353,7 @@ class FromHerePanelTest : LightJavaCodeInsightFixtureTestCase() {
      */
     fun testTheCaretOutsideTheDrawnCodeClearsTheHighlight() {
         drawPlaceOrder()
+        panel.pickedRow = 0 // "None": the picture as it was before phase 7g
         caretTo(12, 8) // applyDiscount(order, discountCode); in placeOrder
         assertEquals(listOf(DiagramSelection.Message(2)), lights)
         caretTo(9, 8) // placeOrder's own first line: nothing on the diagram stands for it
@@ -354,6 +373,7 @@ class FromHerePanelTest : LightJavaCodeInsightFixtureTestCase() {
     fun testAWalkStepOpensTheCallsColumnAndTheCaretLandingThereKeepsTheStep() {
         model.showSimpleCalls = true
         drawPlaceOrder()
+        panel.pickedRow = 0 // "None": the picture as it was before phase 7g
         panel.hit(DiagramHit(DiagramAction.WALK, message = 3, from = "p1", to = "p2"))
         val walk = opened.single().first as FromHerePlace.Line
         assertEquals(10 to orderService[10].indexOf("setTotal"), walk.line to walk.column)
