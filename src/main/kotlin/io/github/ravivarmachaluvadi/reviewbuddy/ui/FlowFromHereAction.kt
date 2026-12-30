@@ -4,10 +4,12 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiMethod
+import com.intellij.util.ui.UIUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.CaretMethod
 
 /**
@@ -26,15 +28,7 @@ class FlowFromHereAction : AnAction() {
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
-        val method = target(e) ?: return
-        val window = ToolWindowManager.getInstance(project).getToolWindow(ReviewBuddyToolWindowFactory.ID) ?: return
-        // Asking for the content manager makes the tool window build its tabs, if it hasn't yet
-        val contents = window.contentManager
-        val tab = contents.findContent(ReviewBuddyToolWindowFactory.FROM_HERE_TAB) ?: return
-        val panel = tab.component as? FromHerePanel ?: return
-        contents.setSelectedContent(tab)
-        panel.drawFrom(method)
-        window.show(null)
+        draw(project, target(e) ?: return)
     }
 
     private fun target(e: AnActionEvent): PsiMethod? {
@@ -45,6 +39,18 @@ class FlowFromHereAction : AnAction() {
 
     companion object {
         const val ID = "ReviewBuddy.FlowFromHere"
+
+        /** Draws [method] on the "Flow from here" tab and shows it: for this action, and for the "Entry points" tab. On the UI thread. */
+        fun draw(project: Project, method: PsiMethod) {
+            val window = ToolWindowManager.getInstance(project).getToolWindow(ReviewBuddyToolWindowFactory.ID) ?: return
+            // Asking for the content manager makes the tool window build its tabs, if it hasn't yet
+            val contents = window.contentManager
+            val tab = contents.findContent(ReviewBuddyToolWindowFactory.FROM_HERE_TAB) ?: return
+            val panel = UIUtil.findComponentOfType(tab.component, FromHerePanel::class.java) ?: return
+            contents.setSelectedContent(tab)
+            panel.drawFrom(method)
+            window.show(null)
+        }
 
         /** The Java method to draw from at [offset] in [file], or null when the caret isn't in one. Inside a read action. */
         fun methodAt(file: PsiFile, offset: Int): PsiMethod? {

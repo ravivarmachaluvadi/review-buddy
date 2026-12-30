@@ -3,6 +3,7 @@ package io.github.ravivarmachaluvadi.reviewbuddy.ui
 import com.google.gson.JsonParser
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBTextArea
@@ -19,6 +20,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowBuilder
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowMap
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowStep
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.MethodNode
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.ReadingSection
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SpringStubs
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 import java.awt.Component
@@ -27,6 +29,7 @@ import java.awt.datatransfer.DataFlavor
 import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.nio.file.Path
+import javax.swing.JComboBox
 import javax.swing.SwingUtilities
 
 /**
@@ -144,6 +147,15 @@ class DiagramPanelTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(MermaidGenerator.flowchart(wide).source, panel.shownSource)
     }
 
+    /** What draws at once, right after another flow was picked, starts that flow at its part 1, not at the part shown before (phase 7l). */
+    fun testAFlowJustPickedStartsAtItsFirstPart() {
+        showWideSequence(another = "POST /y")
+        panel.part = 1
+        (panel.pickers.first() as JComboBox<*>).selectedIndex = 1
+        model.showSimpleCalls = !model.showSimpleCalls
+        assertEquals("POST /y · part 1 of 2", panel.partTitles[panel.part])
+    }
+
     fun testCopyPutsTheShownTextOnTheClipboard() {
         panel.show(demo())
         panel.kind = DiagramKind.SEQUENCE
@@ -179,7 +191,8 @@ class DiagramPanelTest : LightJavaCodeInsightFixtureTestCase() {
         panel.show(ready)
         model.selectedFlow = ready.flows!!.flows[1]
         assertEquals("GET /orders/{id}/total", panel.flowTitles[panel.flowIndex])
-        assertEquals(MermaidGenerator.flowchart(ready.flows.flows[1]).source, panel.shownSource)
+        val wanted = MermaidGenerator.flowchart(ready.flows.flows[1]).source
+        PlatformTestUtil.waitWithEventsDispatching("the flow picked was never drawn", { panel.shownSource == wanted }, 20) // once the choice has rested
     }
 
     fun testShowSimpleCallsInTheFlowsTabAppliesHereToo() {
@@ -205,15 +218,26 @@ class DiagramPanelTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("GET /orders/{id}/total", panel.flowTitles[panel.flowIndex])
     }
 
+    /** Phase 7j: a flow whose last methods call more says so under the diagram; one that is whole says nothing. */
+    fun testCallsTheDiagramLeavesOutAreSaid() {
+        val ready = demo()
+        fun flow(more: Boolean) = Flow(EntryPoint(EntryPointKind.HTTP, "GET /x"), FlowStep(MethodNode("shop.A#run()", "A.run", "/src/shop/A.java", 3), null, listOf(FlowStep(MethodNode("shop.B#run()", "B.run", "/src/shop/B.java", 3), null, emptyList(), more = more))))
+        fun show(more: Boolean) = panel.show(ready.copy(flows = FlowMap(listOf(flow(more)), emptyList(), EffortScore(1, 0.0, ""))))
+        show(true)
+        assertEquals("The calls of 1 method aren't shown: calls are followed 2 levels below a change", panel.notShownText)
+        show(false)
+        assertEquals("", panel.notShownText)
+    }
+
     // ---- phase 4i-3 ----
 
     /** Seven participants, so two parts, behind a flow name as long as #18830's longest. */
-    private fun showWideSequence(label: String = "POST /x", change: ChangeKind? = null, extra: List<FlowStep> = emptyList()) {
+    private fun showWideSequence(label: String = "POST /x", change: ChangeKind? = null, extra: List<FlowStep> = emptyList(), another: String? = null) {
         val ready = demo()
         fun step(cls: String, vararg children: FlowStep) =
             FlowStep(MethodNode("shop.$cls#run()", "$cls.run", "/src/shop/$cls.java", 3), change, children.toList())
         val wide = Flow(EntryPoint(EntryPointKind.HTTP, label), step("A", step("B", step("C", step("D", step("E", step("F")))))).let { it.copy(children = it.children + extra) })
-        panel.show(ready.copy(flows = FlowMap(listOf(wide), emptyList(), EffortScore(1, 0.0, ""))))
+        panel.show(ready.copy(flows = FlowMap(listOf(wide) + listOfNotNull(another?.let { wide.copy(entryPoint = EntryPoint(EntryPointKind.HTTP, it)) }), emptyList(), EffortScore(1, 0.0, ""))))
         panel.kind = DiagramKind.SEQUENCE
     }
 
@@ -318,6 +342,11 @@ class DiagramPanelTest : LightJavaCodeInsightFixtureTestCase() {
         panel.show(ready.copy(flows = ready.flows!!.copy(flows = emptyList())))
         assertNull(panel.shownSource)
         assertEquals("No changed method on this branch is reached from an entry point", panel.status)
+
+        // Phase 7k: nor when IntelliJ doesn't have the changed methods: nothing was looked for then
+        val lost = ready.flows!!.readingOrder.first().copy(section = ReadingSection.NO_FLOW, flow = null, note = "not found in the project")
+        panel.show(ready.copy(flows = ready.flows!!.copy(flows = emptyList(), readingOrder = listOf(lost))))
+        assertEquals("No entry point found, but 1 changed method isn't in the project as IntelliJ knows it: is its source folder set?", panel.status)
 
         // Phase 6a: not while Gradle or Maven is still importing the project
         panel.show(ready.copy(flows = ready.flows!!.copy(flows = emptyList()), importing = true))
