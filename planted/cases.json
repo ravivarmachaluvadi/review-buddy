@@ -1,0 +1,122 @@
+[
+{
+"name": "modsearch-658",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-modsearch-658.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "reportportal-2486",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-reportportal-2486.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "yudao-65",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-yudao-65.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "streampipes-5397",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-streampipes-5397.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "keycloak-48256",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-keycloak-48256.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "camunda-54108",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-camunda-54108.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "artemis-14370",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-artemis-14370.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "hapifhir-8217",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-hapifhir-8217.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "openmrs-6544",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-openmrs-6544.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "dataease-19810",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-dataease-19810.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "gocd-14851",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-gocd-14851.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "otp-8133",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "FreshDump-otp-8133.txt",
+"heap": "4g",
+"folder": "fresh-h"
+},
+{
+"name": "cloudstack-14270",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "fresh-kd"
+},
+{
+"name": "syncope-1360",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "fresh-kd"
+},
+{
+"name": "jeecg-6036",
+"sections": "tests",
+"os": "ubuntu-latest",
+"template": "Dump7oTest.kt.txt",
+"heap": "4g",
+"folder": "fresh-kd"
+}
+]

@@ -41,6 +41,36 @@ class KafkaRuleTest : HintTestCase() {
         assertEquals(listOf("OrderEvents.on(OrderPlacedV2): the listener's payload type changed, was on(OrderPlaced)"), run(branch))
     }
 
+    /** Phase 7p: Spring hands these over by itself. The producer has nothing to match, so "payload type changed" would be untrue. */
+    fun testWhatSpringAddsIsNoPayload() {
+        val on = "public void on(OrderPlaced event) {"
+        assertEquals(emptyList<String>(), run(base.edit(on, "public void on(OrderPlaced event, Acknowledgment ack, Consumer<?, ?> consumer) {")))
+        assertEquals(emptyList<String>(), run(base.edit(on, "public void on(@Header(\"id\") String id, @Payload OrderPlaced event, @Headers Map<String, Object> all) {")))
+        assertEquals(emptyList<String>(), run(base.edit(on, "public void on(OrderPlaced renamed, ConsumerRecordMetadata where, MessageHeaders headers) {")))
+        assertEquals(
+            listOf("OrderEvents.on(ConsumerRecord, Acknowledgment): the listener's payload type changed, was on(OrderPlaced)"),
+            run(base.edit(on, "public void on(ConsumerRecord<String, OrderPlaced> event, Acknowledgment ack) {")),
+        )
+    }
+
+    /** Phase 7p: a class can listen, and its `@KafkaHandler` methods take the messages, each its type. */
+    fun testTheHandlersOfAListenerClass() {
+        val base = """
+            package shop;
+            @KafkaListener(topics = "orders")
+            public class OrderEvents {
+                @KafkaHandler
+                public void on(OrderPlaced event) {
+                }
+            }
+        """
+        fun run(branch: String) = hints(HintKind.KAFKA, changed(path, base, branch))
+        assertEquals(listOf("OrderEvents.on(OrderPlacedV2): the listener's payload type changed, was on(OrderPlaced)"), run(base.edit("on(OrderPlaced event)", "on(OrderPlacedV2 event)")))
+        val paid = "                @KafkaHandler\n                public void paid(OrderPaid event) {\n                }\n"
+        assertEquals(listOf("OrderEvents.paid(OrderPaid) listens on Kafka: @KafkaHandler"), run(base.edit("                @KafkaHandler\n", paid + "                @KafkaHandler\n")))
+        assertEquals(listOf("OrderEvents.on(OrderPlaced) no longer listens: @KafkaHandler removed"), run(base.edit("                @KafkaHandler\n", "")))
+    }
+
     fun testNewListener() {
         val branch = base.edit(
             "            void handle(OrderPlaced event) {",
