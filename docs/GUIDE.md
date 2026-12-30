@@ -10,12 +10,16 @@ yourself.
 | Which requests, messages or jobs are affected? In what order do I read? | **Flows** tab | [Flows](#flows) |
 | What does one of these paths look like? | **Diagram** tab | [Diagram](#diagram) |
 | What could go wrong after the merge? | **Hints** tab | [Hints](#hints) |
+| Which changed methods have no test? | **What to test** tab | [What to test](#what-to-test) |
 | Can something lead me through the changes one by one? | **Tour** tab | [Tour](#tour) |
-| What does this method do, changed or not? | **Flow from here** tab | [Flow from here](#flow-from-here) |
+| What does this method do, and how does work get to it? | **Flow from here** tab | [Flow from here](#flow-from-here) |
+| Where does work come in, in the whole project? | **Entry points** tab | [Entry points](#entry-points) |
+| What is in one commit, or in what I haven't committed? | **Compare with** | [Only a part of the branch](#only-a-part-of-the-branch) |
 | Did the branch change the method I am looking at? | Icon beside the code | [Icons in the editor](#icons-in-the-editor) |
 | Can an AI explain a flow to me? | Optional add-on | [The AI add-on](#the-ai-add-on) |
 | How do I install it, and try it? | | [Install](#install), [First five minutes](#first-five-minutes) |
 | In which order do I use all this? | | [A review routine](#a-review-routine) |
+| Where can I trust it, and where do I look myself? | | [What you can rely on](#what-you-can-rely-on) |
 | Why do I see nothing? | | [Problems and answers](#problems-and-answers) |
 
 ## What it is for
@@ -32,8 +36,8 @@ It helps most in three situations:
 | Situation | What helps |
 |---|---|
 | A big pull request | Flows gives you an order to read in, and ticks for what you have read. Same edits in many methods become one row |
-| A service you don't know | Diagram and Flow from here show how the code hangs together |
-| Before you raise your own pull request | Hints shows what a reviewer will ask about. In Tour you can leave notes for the reviewer |
+| A service you don't know | Entry points lists where work comes in. Diagram and Flow from here show how the code hangs together |
+| Before you raise your own pull request | Hints shows what a reviewer will ask about, and What to test which changes no test reaches. In Tour you can leave notes for the reviewer |
 
 **What it is not for:**
 
@@ -51,7 +55,7 @@ You need IntelliJ IDEA 2025.2 or newer. Both plugins are checked against 2025.2.
 
 ### Get the zips
 
-The quick way: download `ReviewBuddy-1.0.0.zip` from the [releases page](https://github.com/ravivarmachaluvadi/review-buddy/releases). Your browser may unpack it by itself; the plugin needs the zip.
+The quick way: download `ReviewBuddy-1.1.0.zip` from the [releases page](https://github.com/ravivarmachaluvadi/review-buddy/releases). Your browser may unpack it by itself; the plugin needs the zip.
 
 Or build it yourself:
 
@@ -64,14 +68,14 @@ build downloads over 1 GB.
 
 | Plugin | Zip, in `%LOCALAPPDATA%\ReviewBuddy\` |
 |---|---|
-| Review Buddy | `build\distributions\ReviewBuddy-1.0.0.zip` |
-| Review Buddy AI (optional) | `build-ai\distributions\ReviewBuddyAI-1.0.0.zip` |
+| Review Buddy | `build\distributions\ReviewBuddy-1.1.0.zip` |
+| Review Buddy AI (optional) | `build-ai\distributions\ReviewBuddyAI-1.1.0.zip` |
 
 ### Install Review Buddy
 
 1. In IntelliJ, open **Settings** and choose **Plugins**.
 2. Click the gear icon at the top, then **Install Plugin from Disk…**
-3. Pick `ReviewBuddy-1.0.0.zip`. Don't unpack it.
+3. Pick `ReviewBuddy-1.1.0.zip`. Don't unpack it.
 4. Press **OK**. The first install needs no restart.
 
 ![The gear menu on the Plugins page, with "Install Plugin from Disk…"](images/guide-install.png)
@@ -80,7 +84,7 @@ You now have an icon called **Review Buddy** on the right edge of the window.
 
 ### Install the AI add-on, if you want it
 
-Do the same with `ReviewBuddyAI-1.0.0.zip`, **after** Review Buddy. Without Review Buddy, IntelliJ doesn't load the add-on. Nothing is sent to an
+Do the same with `ReviewBuddyAI-1.1.0.zip`, **after** Review Buddy. Without Review Buddy, IntelliJ doesn't load the add-on. Nothing is sent to an
 AI just because the add-on is there: see [the AI add-on](#the-ai-add-on).
 
 ### Update
@@ -119,7 +123,7 @@ Haven't installed the plugin yet? This opens a separate test IntelliJ that alrea
 ```
 
 **3. Click the Review Buddy icon on the right edge.** The **Overview** opens. It says 20 files changed, 22 methods changed, reached from 7 entry
-points. If the tab names don't all fit, drag the left edge of the tool window to make it wider.
+points. If the tab names don't all fit, the rest are behind the small arrow to their right. Or drag the left edge of the tool window to make it wider.
 
 ![IntelliJ with the demo project, and Review Buddy's Overview on the right](images/guide-window.png)
 
@@ -128,7 +132,7 @@ points. If the tab names don't all fit, drag the left edge of the tool window to
 
 ![The Flows tab with two methods ticked](images/guide-flows.png)
 
-**5. Click Diagram.** You see the same flow as a picture. Double-click a box to open its method.
+**5. Click Diagram.** You see the same flow as a picture. An arrow says when its call runs: "if discountCode != null". Double-click a box to open its method.
 
 ![The Diagram tab with POST /orders as a flowchart](images/guide-diagram.png)
 
@@ -137,16 +141,21 @@ the hint to go to the line.
 
 ![The Hints tab](images/guide-hints.png)
 
-**7. Click Tour, then the right arrow** (**Next Step**), twice. The change opens on the left. On the right is a note from the author of the branch.
+**7. Click What to test.** It says "12 of 17 changed methods: no test found that reaches them". `OrderService.placeOrder` is one of them, and below it stands what a
+test should try: a discount code with null and with a value.
+
+![The What to test tab](images/guide-test.png)
+
+**8. Click Tour, then the right arrow** (**Next Step**), twice. The change opens on the left. On the right is a note from the author of the branch.
 
 ![The Tour at step 2: the change on the left, the author's note and the steps on the right](images/guide-tour.png)
 
-**8. Open `OrderController.java`. Right-click the name of the method `create`, and choose Flow from here.**
+**9. Open `OrderController.java`. Right-click the name of the method `create`, and choose Flow from here.**
 
 ![The editor's right-click menu with "Flow from here"](images/guide-menu.png)
 
-You get the calls that this method makes, in the order they run. The box "opt" says that the discount is applied only if there is a
-discount code.
+You get the calls that this method makes, in the order they run. If they come as boxes and arrows, choose **Sequence diagram** at the top left. The box "opt" says that
+the discount is applied only if there is a discount code.
 
 ![The Flow from here tab for OrderController.create](images/guide-from-here.png)
 
@@ -166,16 +175,39 @@ You seldom need Refresh. Review Buddy compares again by itself when you commit o
 `git fetch` alone, press Refresh.
 
 **Only committed changes count**, just as in a pull request. The change view does show your local file, with edits you haven't
-committed.
+committed. To look at those edits alone, see [the next part](#only-a-part-of-the-branch).
+
+### Only a part of the branch
+
+Click **Compare with: master** in the Overview's toolbar:
+
+![The list "Compare with", with "Not committed yet" and "One commit" at the top](images/guide-compare.png)
+
+| Choose | All tabs then show |
+|---|---|
+| **Not committed yet** | Your files against the last commit, staged or not, with new files. Good before you commit |
+| **One commit** | That commit alone. Good when a branch was made step by step, or to look only at the last fix |
+| A branch, or **Automatic** | The whole branch again |
+
+A line at the top of every tab says that you see only a part. **Show the whole branch** in it takes you back:
+
+![The Overview of one commit](images/guide-commit.png)
+
+- **Ticks are kept apart.** A tick in one commit doesn't count for the whole branch.
+- **Not committed yet** doesn't follow your typing. When you edited a file, the tab says so: press **Refresh**.
+- **An older commit can miss flows.** IntelliJ knows only today's code. If later commits changed the same code, the line at the top says how many files are
+  different today. The list of changes, the hints and the diffs are always the commit's own.
 
 ### Overview
 
 ![The Overview tab](images/guide-overview.png)
 
-**What it shows.** At the top: the branch, its commits, how much changed, and from which entry points the changes are reached. In the middle:
-one row for each file. At the bottom: the same files in groups, with the changed classes, methods and fields.
+**What it shows.** Two parts. **Summary** has the branch, its commits, how much changed, and from which entry points the changes are reached. **Changed files** has
+each file once, with what happened to it, its lines, and under it the changed classes, methods and fields.
 
-**How to read it.** The groups come in order of importance:
+Click a title to close or open its part. IntelliJ remembers it. A closed Summary still shows the main numbers in one line.
+
+**How to read it.** The files stand in groups, and the groups come in order of importance:
 
 | Group | What is in it |
 |---|---|
@@ -193,10 +225,18 @@ Each method has a label: **Added**, **Modified**, **Deleted**, **Signature chang
 under it. Read it once.
 
 **Compare with.** Review Buddy picks the first of `master`, `main`, `origin/master` and `origin/main` that exists. Click **Compare with: master** to
-pick another branch. Your choice is kept for this repository.
+pick another branch. Your choice is kept for this repository. The list also has [one commit and uncommitted work](#only-a-part-of-the-branch).
 
 **One real use.** A pull request changes 60 methods. The line "9 in main code, 51 in tests" tells you at once that only a few of them need
 careful reading.
+
+**Not read.** This row stands in the Summary only if there is code that Review Buddy can't follow: Kotlin, Groovy or Scala files, Java files outside the project's
+source folders, or a changed file with a syntax error. Calls in that code are missing in all tabs. "Outside the project's source folders" usually means that a module isn't
+imported: load the whole Maven or Gradle project, then press **Refresh**.
+
+The row also counts the calls that IntelliJ can't follow, and says what they need: "30 of 366 calls need 6 classes, such as ResponseStatusException and JpaRepository,
+which IntelliJ doesn't know: what they run isn't shown." Such classes come from a library that isn't loaded, are made by a build that hasn't run yet, or are written in a language
+your IntelliJ has no plugin for. If the line names Lombok, switch on IntelliJ's Lombok plugin.
 
 **Its limits.** Single changes are listed only for Java (classes, methods, fields) and for MyBatis statements. For any other file you see just the file.
 
@@ -214,12 +254,24 @@ The picture is in [step 4 above](#first-five-minutes).
 | A number and a tick box | A changed method. The number is its place in the reading order |
 | Green, blue, orange | Added, Modified, Signature changed |
 | No number | An unchanged step on the way |
+| by message, Kafka orders.placed | The step before sends a message, and this method receives it |
+| sends to Kafka … | A message is sent, but no receiver was found. The row says why |
 | *outside this project* | A call to a library |
 | new call | A changed method now calls this, and didn't before |
 | no longer calls … (struck through) | The old version called this, and the new one doesn't |
 
-Review Buddy knows these entry points: Spring and JAX-RS endpoints, Kafka, JMS and RabbitMQ listeners, scheduled jobs, event listeners, exception
-handlers, `@Bean` methods, `main`, and methods that only a library calls, such as a servlet `Filter`.
+Review Buddy knows many kinds of entry points: endpoints, listeners, jobs, start-up code, `main` and more. The list is under [Entry points](#entry-points). Flows also
+starts at methods that only a library calls, such as a servlet `Filter`.
+
+**From a sender to its receiver.** A flow doesn't stop where a message is sent. If a method in the project listens to the same Kafka topic, RabbitMQ queue or JMS
+destination, the flow goes on there. In this picture placing an order leads to the payment, the receipt and the stock, over three messages:
+
+![A flow that goes on by message](images/guide-messages.png)
+
+- This is a bigger demo. `./scripts/make-demo-repo.ps1 -Force -Messages` builds it, in place of the other one.
+- The name may stand in the code or in `application.yml`. If only the running program knows it, there is no link, and the row says so.
+- The link means that the names are the same. Whether both programs use the same message server, Review Buddy can't know.
+- Not followed: Kafka Streams, Spring Cloud Stream, `@SendTo`, and queues that are set up in `@Bean` methods.
 
 **Effort 4 of 5** is a guess at how much work the review is. The grey line under it shows the sum. It counts changed methods, signatures, flows and
 hints:
@@ -244,8 +296,15 @@ the flow as the text of a diagram (see [Diagram](#diagram) for how to paste it).
 **One real use.** In the demo, `DiscountPolicy.apply` is on two flows: `POST /orders` and `main Reprice`. So you know that both must be
 tested.
 
-**Its limits.** Review Buddy reads the code and doesn't run it. Calls made by reflection or put together at run time are not seen. It looks at
-most 8 calls up for an entry point, and shows two levels of calls below a changed method.
+**Its limits.** Review Buddy reads the code and doesn't run it.
+
+- Calls made by reflection or put together at run time are not seen.
+- Where a call goes to an interface with several implementations, all that fit are followed, though only one runs.
+- It looks at most 8 calls up for an entry point, and shows two levels of calls below a changed method. The lines above the list say when that leaves something out.
+- A flow has one way to each changed method, the shortest. [Flow from here](#flow-from-here) lists all ways.
+
+If everything in your application goes through one method such as `execute(Command)`, every endpoint seems to reach every command. The top of the tab
+then says "only through calls that can run any of 20 or more classes". Don't take those flows as proof.
 
 ### Diagram
 
@@ -256,7 +315,11 @@ most 8 calls up for an entry point, and shows two levels of calls below a change
 
 **How to read it.** The colours are explained above the picture. They differ from those in the Flows tab: here Added is green, Modified yellow, and
 Signature changed red. A cylinder is an SQL statement. In the flowchart, a dashed arrow with "no longer" is a call
-that the branch took out.
+that the branch took out, and a dotted arrow is a message.
+
+**When does a call run?** In the flowchart, text on an arrow, such as "if discountCode != null", says that the call runs only then. No text means that it always runs. A long
+condition is cut short; rest the mouse on it to read it whole. **Show Conditions** in the toolbar switches the texts off and on. The sequence diagram of this tab doesn't show conditions;
+the one of [Flow from here](#flow-from-here) does.
 
 | Do this | To |
 |---|---|
@@ -264,6 +327,8 @@ that the branch took out.
 | Click a box, then use ← and → | Walk along the path; the editor follows |
 | Put the cursor in a method in the editor | Light up its box |
 | **Fit**, at the bottom right | See the whole picture |
+| Click the percentage, type `75`, press Enter | Zoom to exactly that. 2 to 800 is possible |
+| Ctrl and the mouse wheel, or two fingers | Zoom in and out |
 | **Changed Paths Only** (the funnel) | Keep only the paths that lead to a change |
 | **Open in Browser** | See it large, in your web browser |
 
@@ -291,7 +356,7 @@ an error. It is a question to ask.
 | Rule | You see it when | Ask yourself |
 |---|---|---|
 | Public signature changed | A public or protected method has other parameters, another return type, `throws`, `static` or visibility | Who else calls it, outside this repository too? |
-| Public method deleted | A public or protected method, or a whole public class, is gone | Does another service or library still use it? |
+| Public method deleted | A public or protected method, or a whole public class, is gone. The hint names the module it was in | Does another service or library still use it? |
 | @Transactional changed | It was added, removed or changed, or a class now calls its own transactional method | What is rolled back when something fails? |
 | Repository query changed | A Spring Data, `@Query` or MyBatis query is new or changed | Is there an index? Are these the same rows as before? |
 | New outbound call | New call through RestTemplate, RestClient, WebClient or an HttpClient; a Feign client | What if the other side is slow or down? |
@@ -326,9 +391,34 @@ production?
 **Its limits.** Test code isn't checked. "No risk hints" means that these 11 rules found nothing, not that the change is safe. Callers are
 counted only in the project you have open.
 
-### Tour
+### What to test
 
 The picture is in [step 7 above](#first-five-minutes).
+
+**What it shows.** For each flow, the changed methods. First those that no test in the project reaches, then the others with their nearest tests.
+
+**How to read it.**
+
+| You see | It means |
+|---|---|
+| no test found that reaches it | No test calls this method, not even through other methods |
+| 1 test calls it | A test calls it directly. Its name stands below |
+| 1 test reaches it, through 1 other method | A test calls something that calls it |
+| branch `code.startsWith("VIP")`: true and false | A new condition. Try both sides |
+| limit … : try below, at and above the limit | A new or changed limit. Mistakes sit right at the edge |
+
+Double-click opens the method, the line or the test. **Copy as Text** copies the list, for example into your review.
+
+**One real use.** You are about to approve. The list says that nobody tests placing an order without a discount code. That is a good question for the author.
+
+**Its limits.** "No test found" is not the same as "not tested". A test that calls a URL (MockMvc) isn't seen, so for controllers it is a weak sign. Neither are tests in
+other repositories or in Kotlin. And a test that reaches a method may still skip a part of it.
+
+A test isn't listed when it can't run the method: when it uses a stand-in object (a mock) instead of the real one, or when its module doesn't have the class.
+
+### Tour
+
+The picture is in [step 8 above](#first-five-minutes).
 
 **What it shows.** Every change as one step, in the reading order. After the methods come changed files that have no methods, such as `application.yml`.
 
@@ -355,11 +445,23 @@ that match no step".
 
 ### Flow from here
 
-The picture is in [step 8 above](#first-five-minutes).
+The picture is in [step 9 above](#first-five-minutes).
 
-**What it shows.** The calls that one method makes, in the order they run. It works for **any** Java method, also without a branch to review.
+**What it shows.** The calls that one method makes, in the order they run, and the ways that lead to it. It works for **any** Java method, also without a branch to review.
 
 **How to open it.** Right-click in a method and choose **Flow from here**.
+
+**Two kinds of picture.** At the top left, choose **Sequence diagram** (who calls whom, from top to bottom) or **Flowchart** (boxes and arrows, as in the Diagram tab). Both
+show the same calls with the same numbers.
+
+**How work gets here.** The list above the picture has every way that leads to the method. Pick one, and it is drawn in front of the method. Here is
+`OrderService.calculateTotal`, reached by two requests:
+
+![The list "How work gets here", with the way from POST /orders picked](images/guide-ways.png)
+
+A way can also start at code that nothing calls. The row then says why. Very long lists are cut at 50 ways, and the list says so.
+
+In the sequence diagram:
 
 | You see | It means |
 |---|---|
@@ -369,12 +471,37 @@ The picture is in [step 8 above](#first-five-minutes).
 | one of these runs | The interface has two or more implementations |
 | A dashed arrow with "· RPC" | A call to another server |
 
+In the flowchart the same conditions stand on the arrows.
+
 **In the toolbar:** **Depth** (1 to 6, at first 3) is how many levels of calls it follows. **Show Library Calls** and **Show Private Methods** hide or show
 those calls. Click a step and use ← and → to walk through the code in the order it runs. The picture follows when you edit the code.
 
 **One real use.** You have to change a service that you have never seen. Start at its endpoint and see what happens, before you read any file.
 
-**Its limits.** It shows everything that *can* run, not what does run for one request. Above 5 classes, the least used ones are drawn together as "Others".
+**Its limits.** It shows everything that *can* run, not what does run for one request. Above 5 classes, the least used ones are drawn together as "Others". A method that comes up again below itself is
+marked "recursive, not expanded". When it can run on another kind of object the second time, open "Flow from here" on the method that calls it to see what else can run.
+
+### Entry points
+
+![The Entry points tab](images/guide-entry-points.png)
+
+**What it shows.** Every place in the project's main code where work comes in, by kind. It needs no branch to review, and no git.
+
+| Kind | For example |
+|---|---|
+| HTTP and the like | Spring and JAX-RS endpoints, servlets, GraphQL, gRPC, WebSocket. "POST …/" means that another class says how the address begins (JAX-RS) |
+| Messages | Kafka, RabbitMQ, JMS, SQS, Pulsar, Spring Cloud Stream |
+| Jobs | `@Scheduled`, Quartz, Spring Batch |
+| Events and start-up | `@EventListener`, `CommandLineRunner`, `@PostConstruct`, `main` |
+| Closed at first | Exception handlers and `@Bean` methods: they bring no work in |
+
+**How to use it.** Type in the filter: a part of a path, a topic, a class or a method. Double-click opens the method. Right-click has **Flow from here**. The orange text says what your
+branch changes there, or how many changed methods can be reached from there.
+
+**One real use.** You get a ticket about `/orders/{id}/total` in a service that you don't know. Type `total`, right-click the row, choose **Flow from here**: you see all it does.
+
+**Its limits.** Addresses that are put together at run time aren't seen, such as a `RouterFunction` or the settings of a gateway. Neither is code that isn't Java. After an edit the list
+says that it is older: press **Refresh**.
 
 ### Icons in the editor
 
@@ -388,6 +515,27 @@ has, and from where it is reached. Click it to see the change.
 **Its limits.** Deleted methods, fields and classes have no icon. To switch the icons off: **Settings → Editor → General → Gutter Icons**, "Review
 Buddy: changed methods".
 
+## What you can rely on
+
+We compared Review Buddy with lists made from the source code by another program, on twenty-seven public pull requests, twenty-two of them with 108 to 800 changed files.
+
+| You can rely on | Look yourself |
+|---|---|
+| The changed methods and fields of Java files | Files in other languages: only their names are listed |
+| Each step of a flow: this method does call that one | Which of several implementations runs. "One of these runs" means that the code doesn't tell. All that fit the type are listed, also when every caller passes the same one |
+| The condition on an arrow | An early `return` or `throw` above the call. It isn't shown as a condition |
+| The way up from a change to where an object is created | What creating an object runs further down: the first values of its fields aren't shown below `new Order()` |
+| The entry points that are listed | Addresses and calls that are put together at run time, or made by reflection |
+| Steps from one class to another that the code names | Handlers the code finds by reflection, one class for each command. A call seems to lead to all of them, also to those that can't be meant |
+| The tests that What to test names | "No test found". A test may call the URL instead |
+
+**A missing flow is no proof.** "Not on any flow" means that Review Buddy found no way, not that there is none. The reason beside it says where the search ended.
+
+**The project has to be imported whole.** If IntelliJ doesn't know a library, if a class that the build generates isn't there yet, or if Lombok's plugin is switched off, some calls are missing. The Overview's row **Not read** then says how many, and names the classes. Build the project once, then press **Refresh**. The row counts the calls in the methods that the flows show and in changed methods; a caller elsewhere that can't be followed isn't counted.
+
+**Large pull requests take a while.** With about 300 changed files the Overview is there after 10 to 30 seconds, and the flows after one to two more minutes. In a very large project
+the flows took three to five minutes. You can work in the meantime.
+
 ## A review routine
 
 ```mermaid
@@ -398,8 +546,9 @@ flowchart TD
     D --> E{"Hard to follow?"}
     E -- yes --> F["Diagram or<br>Flow from here"]
     F --> D
-    E -- no --> G["Not on any flow, tests<br>Read what is left"]
-    G --> H["Review guide<br>Tick the points"]
+    E -- no --> G["Not on any flow<br>Read what is left"]
+    G --> T["What to test<br>What has no test?"]
+    T --> H["Review guide<br>Tick the points"]
     H --> I["Write your review"]
 ```
 
@@ -409,14 +558,15 @@ flowchart TD
 3. **Flows or Tour, most of your time.** Go in the order of the numbers. Use the Tour if the author left notes, or if you like one step at a time. Use Flows if
    you want to see the whole path.
 4. **Tick only what you have understood.** When the author pushes a fix, update your branch. Methods that changed again lose their tick, so you see what to read
-   again.
+   again. **Compare with › One commit** shows the fix alone.
 5. **Diagram or Flow from here, when you are lost.**
-6. **What is left.** Read "Not on any flow" and the tests. Is there a test for each flow that changed?
-7. **Go back to the hints.** Can you answer each one from the code? If not, that is a good question for the author.
-8. **Tick the review guide**, if your team has one.
-9. **Write your review** where you always do. **Copy as Text** in the Flows tab gives you a list with your ticks to paste.
+6. **What is left.** Read "Not on any flow".
+7. **What to test, two minutes.** Which changed methods does no test reach? Which of them matter?
+8. **Go back to the hints.** Can you answer each one from the code? If not, that is a good question for the author.
+9. **Tick the review guide**, if your team has one.
+10. **Write your review** where you always do. **Copy as Text** in the Flows tab gives you a list with your ticks to paste.
 
-**Before your own pull request:** commit, then go through steps 2, 6 and 8 as if you were the reviewer. Add notes in the Tour and commit them.
+**Before your own pull request:** look at **Compare with › Not committed yet** and commit. Then go through steps 2, 6, 7 and 9 as if you were the reviewer. Add notes in the Tour and commit them.
 
 ## The AI add-on
 
@@ -512,10 +662,11 @@ gets names, paths inside the repository and line numbers, but no code. It may se
 | You see | Why | What to do |
 |---|---|---|
 | "This project is not a git repository" | The open folder isn't in git | Open the folder that has the `.git` folder in it |
-| "No changes compared with master" | You are on `master` itself, or nothing is committed yet | Check out the branch, or commit your changes |
+| "No changes compared with master" | You are on `master` itself, or nothing is committed yet | Check out the branch, or choose **Not committed yet** or **One commit** in **Compare with** |
 | "No master or main branch found" | Your repository has other branch names, or only a part was fetched | Pick a branch in **Compare with**, or fetch `master` |
 | "No branch develop found (the "Compare with" setting)" | The branch you picked before is gone | Pick another in **Compare with**, or Automatic |
-| "Finding the flows…" for a long time | IntelliJ is still indexing | Wait. The Overview works meanwhile |
+| "… have no commit in common" | The branch was started from nothing, or only a part of the history was fetched | Pick another branch in **Compare with**, or run `git fetch --unshallow` |
+| "Finding the flows…" for a long time | IntelliJ is still indexing, or the pull request is very large | Wait. The Overview works meanwhile |
 
 ### Flows are missing or look wrong
 
@@ -526,6 +677,8 @@ gets names, paths inside the repository and line numbers, but no code. It may se
 | Changes that aren't from this branch | Your `master` is older than the one on the server | Click **Compare with origin/master** in the yellow line |
 | Changes of another feature branch | The branch was started from that one, not from `master` | Choose that branch in **Compare with** |
 | Another repository's changes | The project has several git repositories | Choose one in **Repository**, in the Overview's toolbar |
+| Far fewer changes than you expect | You see only one commit, or only uncommitted work | Click **Show the whole branch** in the line at the top |
+| A flow stops at a message | No receiver of that name was found | The row says why. See [Flows](#flows) |
 | Something looks out of date | | Press **Refresh** |
 
 ### Not on any flow
@@ -536,7 +689,10 @@ No entry point reaches these changes. The row says why:
 |---|---|
 | "may be called dynamically (nothing in the code calls …)" | Nobody calls it, or a framework does in a way that the code doesn't show. It can also be dead code: ask |
 | "may be created by a framework (nothing in the code creates …)" | Usually the constructor of a Spring bean. That is normal |
-| "no entry point within 8 calls" | The way up is longer than Review Buddy looks |
+| "may be called through …", "may be called from …" | The call may be in code that Review Buddy doesn't follow: a library's own type, a Kotlin file, a module that isn't imported. Search for it yourself |
+| "every call of it runs … instead" | The code names this method, but each class that can be meant has its own version |
+| "all calls of … are on objects of other classes" | It is called, but only on other versions of the class |
+| "no entry point within 8 calls" | The way up is longer than Review Buddy looks. **Flow from here** goes up to 20 calls |
 | "fields aren't traced", "class declarations aren't traced" | Only methods and constructors are followed |
 | "deleted on this branch" | It is gone, so nothing can reach it |
 
@@ -546,7 +702,8 @@ No entry point reaches these changes. The row says why:
 |---|---|---|
 | No **Flow from here** in the menu | The cursor isn't in a Java method | Right-click inside a method |
 | The Diagram tab shows text, not a picture | This IDE has no built-in browser (JCEF) | Use **Open in Browser**, or copy the text |
-| A tick is gone | The code of that method changed | Read it again, then tick it |
+| A tab is missing | The tool window is too narrow for all eight names | Click the small arrow to the right of the names |
+| A tick is gone | The code of that method changed, or you look at another commit | Read it again and tick it, or show the whole branch |
 | "Not committed yet" in the Tour | Your notes are only on your computer | Commit the file it names |
 | No tick boxes from a review guide | There is no `REVIEW_GUIDE.md` in the repository | Add one, see [Hints](#hints) |
 

@@ -46,6 +46,13 @@
     more methods) and Hints (324 more empty catches; the 312 keys are one hint, for their file) each have over 300 rows,
     so both start folded. Build it in a folder of its own, e.g. -Path "$env:LOCALAPPDATA\ReviewBuddy\demo-repo-big".
 
+.PARAMETER Messages
+    Also send messages (phase 7c): one more commit before the tour notes, in which POST /orders announces the order on the
+    Kafka topic PaymentEvents listens to (its name comes from application.yml). PaymentEvents' own message reaches
+    ReceiptEvents, which can send the order round again (a circle) and reserves stock through RabbitMQ. A RabbitMQ queue has
+    the name of the Kafka topic, which must not be linked, and AuditEvents gets its topic's name from its caller. Build it in a
+    folder of its own, e.g. -Path "$env:LOCALAPPDATA\ReviewBuddy\demo-messages".
+
 .EXAMPLE
     ./scripts/make-demo-repo.ps1 -Force
     ./gradlew runIde -PopenProject="$env:LOCALAPPDATA\ReviewBuddy\demo-repo"
@@ -55,7 +62,8 @@ param(
     [switch]$Force,
     [switch]$BehindOrigin,
     [switch]$SecondRoot,
-    [switch]$ManyChanges
+    [switch]$ManyChanges,
+    [switch]$Messages
 )
 
 # -ManyChanges: 12 commits, 12 × 27 = 324 new methods, 12 × 26 = 312 new config keys
@@ -735,6 +743,127 @@ if ($ManyChanges) {
     }
 }
 
+# ------------------------------------------------------------------ -Messages: from a sender to its listener
+
+if ($Messages) {
+    $yml = Get-Content -Raw -Path (Join-Path $Path 'src/main/resources/application.yml')
+    Write-RepoFile 'src/main/resources/application.yml' ($yml.TrimEnd() + "`ntopics:`n  orders-placed: orders.placed")
+
+    $service = Get-Content -Raw -Path (Join-Path $Path 'src/main/java/shop/order/OrderService.java')
+    $service = $service.Replace('    private final DiscountPolicy discountPolicy;', "    private final DiscountPolicy discountPolicy;`n    private final OrderEvents events;")
+    $service = $service.Replace('OrderRepository repository, DiscountPolicy discountPolicy)', 'OrderRepository repository, DiscountPolicy discountPolicy, OrderEvents events)')
+    $service = $service.Replace('        this.discountPolicy = discountPolicy;', "        this.discountPolicy = discountPolicy;`n        this.events = events;")
+    $service = $service.Replace('        return repository.save(order);', "        Order saved = repository.save(order);`n        events.placed(saved);`n        return saved;")
+    Write-RepoFile 'src/main/java/shop/order/OrderService.java' $service.TrimEnd()
+    $test = Get-Content -Raw -Path (Join-Path $Path 'src/test/java/shop/order/OrderServiceTest.java')
+    Write-RepoFile 'src/test/java/shop/order/OrderServiceTest.java' $test.Replace('new DiscountProperties(20)))', 'new DiscountProperties(20)), mock(OrderEvents.class))').TrimEnd()
+
+    Write-RepoFile 'src/main/java/shop/order/OrderEvents.java' @'
+package shop.order;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Component;
+
+@Component
+public class OrderEvents {
+    private final KafkaTemplate<String, String> kafkaTemplate;
+
+    @Value("${topics.orders-placed}")
+    private String placedTopic;
+
+    public OrderEvents(KafkaTemplate<String, String> kafkaTemplate) {
+        this.kafkaTemplate = kafkaTemplate;
+    }
+
+    public void placed(Order order) {
+        if (order.getTotal().signum() > 0) {
+            kafkaTemplate.send(placedTopic, String.valueOf(order.getId()));
+        }
+    }
+}
+'@
+
+    Write-RepoFile 'src/main/java/shop/receipt/ReceiptEvents.java' @'
+package shop.receipt;
+
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Component;
+import shop.stock.StockQueue;
+
+@Component
+public class ReceiptEvents {
+    private final KafkaTemplate<String, String> kafkaTemplate;
+    private final RabbitTemplate rabbitTemplate;
+    private final AuditEvents audit;
+
+    public ReceiptEvents(KafkaTemplate<String, String> kafkaTemplate, RabbitTemplate rabbitTemplate, AuditEvents audit) {
+        this.kafkaTemplate = kafkaTemplate;
+        this.rabbitTemplate = rabbitTemplate;
+        this.audit = audit;
+    }
+
+    @KafkaListener(topics = "payments.charged")
+    public void onCharged(String orderId) {
+        if (orderId.isEmpty()) {
+            kafkaTemplate.send("orders.placed", orderId);
+            return;
+        }
+        rabbitTemplate.convertAndSend(StockQueue.RESERVE, orderId);
+        audit.log("audit.receipts", orderId);
+    }
+}
+'@
+
+    Write-RepoFile 'src/main/java/shop/receipt/AuditEvents.java' @'
+package shop.receipt;
+
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Component;
+
+@Component
+public class AuditEvents {
+    private final KafkaTemplate<String, String> kafkaTemplate;
+
+    public AuditEvents(KafkaTemplate<String, String> kafkaTemplate) {
+        this.kafkaTemplate = kafkaTemplate;
+    }
+
+    public void log(String topic, String text) {
+        kafkaTemplate.send(topic, text);
+    }
+}
+'@
+
+    Write-RepoFile 'src/main/java/shop/stock/StockQueue.java' @'
+package shop.stock;
+
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.stereotype.Component;
+
+@Component
+public class StockQueue {
+    public static final String PREFIX = "stock.";
+    public static final String RESERVE = PREFIX + "reserve";
+
+    private int reserved;
+
+    @RabbitListener(queues = RESERVE)
+    public void reserve(String orderId) {
+        reserved++;
+    }
+
+    @RabbitListener(queues = "orders.placed")
+    public void sameNameOnRabbit(String orderId) {
+        reserved--;
+    }
+}
+'@
+    Save-Commit 'Order messages'
+}
+
 # The author's notes for the reviewer, as Review Buddy's Tour tab writes them (Edit Note…), committed with the branch
 Write-RepoFile '.reviewbuddy/tours/feature/order-discount.json' @'
 {
@@ -925,7 +1054,7 @@ if ($status) { throw "The IntelliJ files show up in git status, they must be ign
 
 # The branch's own commits, as the Overview header counts them: Order discounts, the parts, Tour notes
 $ownCommits = [int](& git -C $Path rev-list --count --first-parent --no-merges 'master..feature/order-discount')
-$expectedCommits = 2 + $(if ($ManyChanges) { $ManyParts } else { 0 }) + $(if ($BehindOrigin) { 1 } else { 0 })
+$expectedCommits = 2 + $(if ($ManyChanges) { $ManyParts } else { 0 }) + $(if ($Messages) { 1 } else { 0 }) + $(if ($BehindOrigin) { 1 } else { 0 })
 if ($ownCommits -ne $expectedCommits) { throw "The branch has $ownCommits commits of its own, expected $expectedCommits" }
 
 Write-Host "Demo repo ready at $Path (feature/order-discount checked out)."

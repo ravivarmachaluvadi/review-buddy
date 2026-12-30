@@ -62,7 +62,7 @@ object HintsTree {
             hints == null -> rows += HintsRow("Finding the risk hints…", "waits until IntelliJ has finished indexing, to count callers", note = true)
             hints.isEmpty() -> rows += HintsRow("No risk hints", "none of the ${HintKind.entries.size} rules found anything in the changed main code", note = true)
             else -> {
-                val names = fileNames(hints.map { it.path })
+                val names = fileNames(hints.map(::file))
                 for (kind in HintKind.entries) {
                     val found = hints.filter { it.kind == kind }
                     if (found.isEmpty()) continue
@@ -157,9 +157,12 @@ object HintsTree {
         return i
     }
 
+    /** The file [hint] gives a line of: for code only the base has, the one it was in there. Git calls a file renamed when half of it is the same. */
+    private fun file(hint: Hint): String = if (hint.line == null && hint.baseLine != null) hint.basePath else hint.path
+
     /** "OrderService.java:21"; for code only the base has, "OrderService.java, line 12 on the base"; else the file name. */
     private fun where(hint: Hint, names: Map<String, String>): String {
-        val name = names[hint.path] ?: hint.path.substringAfterLast('/')
+        val name = names[file(hint)] ?: file(hint).substringAfterLast('/')
         return when {
             hint.line != null -> "$name:${hint.line + 1}"
             hint.baseLine != null -> "$name, line ${hint.baseLine + 1} on the base"
