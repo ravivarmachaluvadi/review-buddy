@@ -1,0 +1,690 @@
+[
+ {
+  "name": "yudao-65",
+  "sections": "flows,entries,hints,seq,ways,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-yudao-65.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "reportportal-2486",
+  "sections": "flows,entries,hints,seq,ways,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-reportportal-2486.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "modsearch-658",
+  "sections": "flows,entries,hints,seq,ways,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-modsearch-658.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "streampipes-5397",
+  "sections": "flows,entries,hints,seq,ways,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-streampipes-5397.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "hapifhir-8217",
+  "sections": "flows,entries,hints,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-hapifhir-8217.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "hapifhir-8217",
+  "sections": "seq,ways",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-hapifhir-8217.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "keycloak-48256",
+  "sections": "flows,entries,hints,tests",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-keycloak-48256.txt",
+  "heap": "5g",
+  "folder": "g2n"
+ },
+ {
+  "name": "keycloak-48256",
+  "sections": "seq,ways",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-keycloak-48256.txt",
+  "heap": "5g",
+  "folder": "g2n"
+ },
+ {
+  "name": "keycloak-48256",
+  "sections": "counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-keycloak-48256.txt",
+  "heap": "5g",
+  "folder": "g2n"
+ },
+ {
+  "name": "camunda-54108",
+  "sections": "flows,entries,hints,tests",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-camunda-54108.txt",
+  "heap": "5g",
+  "folder": "g2n"
+ },
+ {
+  "name": "camunda-54108",
+  "sections": "seq,ways",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-camunda-54108.txt",
+  "heap": "5g",
+  "folder": "g2n"
+ },
+ {
+  "name": "camunda-54108",
+  "sections": "counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-camunda-54108.txt",
+  "heap": "5g",
+  "folder": "g2n"
+ },
+ {
+  "name": "artemis-14370",
+  "sections": "flows,entries,hints,tests",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-artemis-14370.txt",
+  "heap": "5g",
+  "folder": "g2n"
+ },
+ {
+  "name": "artemis-14370",
+  "sections": "seq,ways",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-artemis-14370.txt",
+  "heap": "5g",
+  "folder": "g2n"
+ },
+ {
+  "name": "artemis-14370",
+  "sections": "counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-artemis-14370.txt",
+  "heap": "5g",
+  "folder": "g2n"
+ },
+ {
+  "name": "openmrs-6544",
+  "sections": "flows,entries,hints",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-openmrs-6544.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "openmrs-6544",
+  "sections": "seq,ways",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-openmrs-6544.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "openmrs-6544",
+  "sections": "tests,counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-openmrs-6544.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "dataease-19810",
+  "sections": "flows,entries,hints",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-dataease-19810.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "dataease-19810",
+  "sections": "seq,ways",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-dataease-19810.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "dataease-19810",
+  "sections": "tests,counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-dataease-19810.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "gocd-14851",
+  "sections": "flows,entries,hints",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-gocd-14851.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "gocd-14851",
+  "sections": "seq,ways",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-gocd-14851.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "gocd-14851",
+  "sections": "tests,counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-gocd-14851.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "otp-8133",
+  "sections": "flows,entries,hints",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-otp-8133.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "otp-8133",
+  "sections": "seq,ways",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-otp-8133.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "otp-8133",
+  "sections": "tests,counts",
+  "os": "ubuntu-latest",
+  "template": "FreshDump-otp-8133.txt",
+  "heap": "4g",
+  "folder": "g2n"
+ },
+ {
+  "name": "halo-7822",
+  "sections": "flows,entries,seq,ways,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2"
+ },
+ {
+  "name": "hawkbit-2833",
+  "sections": "flows,entries,seq,ways,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2"
+ },
+ {
+  "name": "hertzbeat-4668",
+  "sections": "flows,entries,seq,ways,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2"
+ },
+ {
+  "name": "streampark-4475",
+  "sections": "flows,entries,seq,ways,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2"
+ },
+ {
+  "name": "metersphere-35724",
+  "sections": "flows,entries,seq,ways,tests",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2"
+ },
+ {
+  "name": "metersphere-35724",
+  "sections": "counts",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2"
+ },
+ {
+  "name": "kafka-24501",
+  "sections": "flows,entries,seq,ways,tests",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2"
+ },
+ {
+  "name": "kafka-24501",
+  "sections": "counts",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2"
+ },
+ {
+  "name": "broadleaf-3085",
+  "sections": "flows,entries,seq,ways,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "Dump7mTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2"
+ },
+ {
+  "name": "flowable-4206",
+  "sections": "flows,entries,seq,tests",
+  "os": "ubuntu-latest",
+  "template": "Dump7mTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2"
+ },
+ {
+  "name": "flowable-4206",
+  "sections": "ways",
+  "os": "ubuntu-latest",
+  "template": "Dump7mTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2"
+ },
+ {
+  "name": "flowable-4206",
+  "sections": "counts",
+  "os": "ubuntu-latest",
+  "template": "Dump7mTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2"
+ },
+ {
+  "name": "kestra-14505",
+  "sections": "flows,entries,seq,ways,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "3g",
+  "folder": "g2"
+ },
+ {
+  "name": "dtrack-6516",
+  "sections": "flows,entries,seq,ways,tests,counts",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "3g",
+  "folder": "g2"
+ },
+ {
+  "name": "trino-32070",
+  "sections": "flows,entries,tests",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2"
+ },
+ {
+  "name": "trino-32070",
+  "sections": "seq,ways",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2"
+ },
+ {
+  "name": "trino-32070",
+  "sections": "counts",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2"
+ },
+ {
+  "name": "cloudstack-14270",
+  "sections": "flows,entries,tests,seq,wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7oTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2o"
+ },
+ {
+  "name": "cloudstack-14270",
+  "sections": "ways",
+  "os": "ubuntu-latest",
+  "template": "Dump7oTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2o"
+ },
+ {
+  "name": "syncope-1360",
+  "sections": "flows,entries,tests,seq,wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7oTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2o"
+ },
+ {
+  "name": "syncope-1360",
+  "sections": "ways",
+  "os": "ubuntu-latest",
+  "template": "Dump7oTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2o"
+ },
+ {
+  "name": "jeecg-6036",
+  "sections": "flows,entries,seq,ways,tests,counts,wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7oTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2o"
+ },
+ {
+  "name": "halo-7822",
+  "sections": "wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "hawkbit-2833",
+  "sections": "wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "hertzbeat-4668",
+  "sections": "wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "streampark-4475",
+  "sections": "wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "metersphere-35724",
+  "sections": "wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "kafka-24501",
+  "sections": "wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "broadleaf-3085",
+  "sections": "wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7mTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "flowable-4206",
+  "sections": "wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7mTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "kestra-14505",
+  "sections": "wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "3g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "dtrack-6516",
+  "sections": "wide",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "3g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "trino-32070",
+  "sections": "wide@1of2",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "trino-32070",
+  "sections": "wide@2of2",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2-wide"
+ },
+ {
+  "name": "halo-7822",
+  "sections": "pics",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-pics"
+ },
+ {
+  "name": "hawkbit-2833",
+  "sections": "pics",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-pics"
+ },
+ {
+  "name": "hertzbeat-4668",
+  "sections": "pics",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-pics"
+ },
+ {
+  "name": "streampark-4475",
+  "sections": "pics",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-pics"
+ },
+ {
+  "name": "metersphere-35724",
+  "sections": "pics",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-pics"
+ },
+ {
+  "name": "kafka-24501",
+  "sections": "pics",
+  "os": "ubuntu-latest",
+  "template": "Dump7jTest.next.txt",
+  "heap": "3g",
+  "folder": "g2-pics"
+ },
+ {
+  "name": "broadleaf-3085",
+  "sections": "pics",
+  "os": "ubuntu-latest",
+  "template": "Dump7mTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2-pics"
+ },
+ {
+  "name": "flowable-4206",
+  "sections": "pics",
+  "os": "ubuntu-latest",
+  "template": "Dump7mTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2-pics"
+ },
+ {
+  "name": "kestra-14505",
+  "sections": "pics",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "3g",
+  "folder": "g2-pics"
+ },
+ {
+  "name": "dtrack-6516",
+  "sections": "pics",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "3g",
+  "folder": "g2-pics"
+ },
+ {
+  "name": "trino-32070",
+  "sections": "pics",
+  "os": "ubuntu-latest",
+  "template": "Dump7pTest.kt.txt",
+  "heap": "4g",
+  "folder": "g2-pics"
+ },
+ {
+  "name": "hawkbit-2833",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "halo-7822",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "kafka-24501",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "streampark-4475",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "broadleaf-3085",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "flowable-4206",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "dtrack-6516",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "kestra-14505",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "trino-32070",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "metersphere-35724",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "hertzbeat-4668",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "cloudstack-14270",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "syncope-1360",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ },
+ {
+  "name": "jeecg-6036",
+  "sections": "unread",
+  "os": "ubuntu-latest",
+  "template": "Unread7q2.kt.txt",
+  "heap": "4g",
+  "folder": "g2-unread"
+ }
+]
