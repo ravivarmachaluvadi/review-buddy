@@ -4,22 +4,21 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifierListOwner
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.Hint
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.HintKind
-import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.JavaMembers
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 
 /**
  * Kafka changes a consumer or producer on the other side must match: `@KafkaListener` added, removed or with other
- * topics or settings; a listener's payload (parameter) type changed; a changed method that newly sends with a
- * KafkaTemplate. A listener whose body alone changed is ordinary code.
+ * topics or settings; a listener's payload type changed; a changed method that newly sends with a KafkaTemplate. A
+ * `@KafkaHandler` is a listener too. A listener whose body alone changed is ordinary code.
  */
 internal object KafkaRule : HintRule {
 
-    private val listeners = setOf("KafkaListener", "KafkaListeners")
+    private val listeners = setOf("KafkaListener", "KafkaListeners", "KafkaHandler")
     private val producers = setOf("KafkaTemplate", "KafkaOperations", "ReactiveKafkaProducerTemplate", "KafkaProducer")
 
-    /** Position of the parameter types in [JavaMembers.methodHeader]. */
-    private const val PARAMETERS = 4
+    /** What Spring hands to a listener by itself, beside the message (phase 7p). */
+    private val notSent = setOf("Acknowledgment", "Consumer", "ConsumerRecordMetadata", "MessageHeaders")
 
     override fun reads(path: String) = path.endsWith(".java")
 
@@ -36,8 +35,7 @@ internal object KafkaRule : HintRule {
                 before == null && after != null -> "$name listens on Kafka: ${Code.oneLine(after.text)}"
                 before != null && after == null -> "$name no longer listens: ${Code.oneLine(before.text)} removed"
                 before != null && after != null && !Code.sameCode(before, after) -> "$name: ${Code.oneLine(before.text)} → ${Code.oneLine(after.text)}"
-                after != null && member.kind == ChangeKind.SIGNATURE_CHANGED && old is PsiMethod && new is PsiMethod &&
-                    JavaMembers.methodHeader(old).split('|')[PARAMETERS] != JavaMembers.methodHeader(new).split('|')[PARAMETERS] ->
+                after != null && old is PsiMethod && new is PsiMethod && payload(old) != payload(new) ->
                     "$name: the listener's payload type changed, was ${JavaMembers.methodSignature(old)}"
                 else -> null
             }
@@ -51,4 +49,9 @@ internal object KafkaRule : HintRule {
         }
         return hints
     }
+
+    /** The types of what the producer sends: not the headers, nor what Spring adds. */
+    private fun payload(listener: PsiMethod): List<String> = listener.parameterList.parameters
+        .filter { Code.simpleType(it) !in notSent && Code.annotation(it, setOf("Header", "Headers")) == null }
+        .map { parameter -> parameter.typeElement?.text.orEmpty().filterNot(Char::isWhitespace) }
 }
