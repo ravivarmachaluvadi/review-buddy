@@ -1,8 +1,11 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.graph
 
+import com.intellij.pom.java.LanguageLevel
 import com.intellij.psi.JavaPsiFacade
+import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 
 /** The run order the Flows tab sorts its steps by (phase 4h-2), and what it adds to 3b-1's walk. */
@@ -39,6 +42,28 @@ class RunOrderTest : LightJavaCodeInsightFixtureTestCase() {
     fun testCreatingAClassWithNoConstructorRunsJavasOwnWhereItIsWritten() {
         addShop()
         assertEquals(listOf("shop.A#A()", "shop.B#B()", "shop.C#C()", "shop.D#D()"), RunOrder(project).of(method("Maker", "make")))
+    }
+
+    /** Java 25 (JEP 513): what stands before `super(…)` runs first, then the parent's constructor, the fields and the rest (phase 7p). */
+    fun testCodeBeforeTheSuperCallRunsFirst() = IdeaTestUtil.withLevel(module, LanguageLevel.JDK_25) {
+        myFixture.addFileToProject("shop/Parent.java", "package shop; public class Parent { public Parent(int n) { } }")
+        val child = myFixture.addFileToProject(
+            "shop/Child.java",
+            """
+            package shop;
+            public class Child extends Parent {
+                private final Object kept = make();
+                public Child(int n) { check(n); super(n); after(); }
+                static void check(int n) { }
+                static Object make() { return null; }
+                void after() { }
+            }
+            """.trimIndent(),
+        ) as PsiJavaFile
+        assertEquals(
+            listOf("shop.Child#check(int)", "shop.Parent#Parent(int)", "shop.Child#kept", "shop.Child#after()"),
+            RunOrder(project).of(child.classes.single().constructors.single()),
+        )
     }
 
     /**

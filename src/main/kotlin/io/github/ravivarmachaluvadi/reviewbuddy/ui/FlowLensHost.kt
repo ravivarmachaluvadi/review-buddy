@@ -7,6 +7,9 @@ import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramSelection
  * What [FlowLensBrowser] tells the Flow Lens page, and when, kept apart from JCEF so a test can drive it (a headless IDE
  * has no JCEF). UI thread only.
  *
+ * The page draws one diagram at a time: those asked for meanwhile replace each other, and the last is drawn next. Handed on
+ * at once, the page drew each of 145 large flows passed with the arrow key (phase 7j).
+ *
  * @param pageDark the theme written in the page's address, which the page starts in
  * @param run runs a script in the page
  * @param showing whether the browser is on screen
@@ -28,9 +31,16 @@ internal class FlowLensHost(
 
     /** The diagram the page should show: drawn again if the page reloads. */
     private var source: String? = null
+    private var tips: Map<String, String> = emptyMap()
 
-    /** A drawing held back while the browser is hidden; null when the page shows [source] already. */
-    private var pending: String? = null
+    /** A drawing the page hasn't been given: the browser is hidden, or the page still draws the one before. Only the last is kept. */
+    private var pending: Pending? = null
+
+    /** The page draws, and will say when it has finished ([drawn]). */
+    private var drawing = false
+
+    /** Counts the drawings given to the page, so that the time limit of one says nothing about the next. */
+    private var given = 0
 
     /** The theme the page is in. */
     private var pageIsDark = pageDark
@@ -38,15 +48,23 @@ internal class FlowLensHost(
     /** Set when the page changed theme and the browser hasn't painted its whole view since. */
     private var repaintOwed = false
 
-    fun load(source: String, keepView: Boolean) {
+    fun load(source: String, keepView: Boolean, tips: Map<String, String> = emptyMap()) {
         this.source = source
-        pending = DiagramBridge.loadScript(source, keepView)
+        this.tips = tips
+        // The view to keep would be that of the drawing this one replaces, which was never on screen
+        pending = Pending(source, keepView && pending?.keepView != false, tips)
         flush()
     }
 
     /** Ignored while a drawing is held back: it would light a box in the drawing that is about to go. */
     fun select(selection: DiagramSelection?) {
         if (loaded && pending == null && showing()) run(DiagramBridge.selectScript(selection))
+    }
+
+    /** The page has finished a drawing, or could not draw it. */
+    fun drawn() {
+        drawing = false
+        flush()
     }
 
     /** The browser came on screen. */
@@ -65,7 +83,8 @@ internal class FlowLensHost(
         pageIsDark = pageDark
         run(hook)
         tellTheme()
-        source?.let { pending = DiagramBridge.loadScript(it, keepView = false) }
+        drawing = false
+        source?.let { pending = Pending(it, keepView = false, tips) }
         flush()
     }
 
@@ -96,13 +115,21 @@ internal class FlowLensHost(
     }
 
     private fun flush() {
-        val script = pending ?: return
-        if (!loaded || !showing()) return
+        val next = pending ?: return
+        if (!loaded || drawing || !showing()) return
         pending = null
-        run(script)
+        drawing = true
+        val mine = ++given
+        run(DiagramBridge.loadScript(next.source, next.keepView, next.tips))
+        later(DRAWN_WITHIN_MS) { if (mine == given && drawing) drawn() }
     }
 
+    private class Pending(val source: String, val keepView: Boolean, val tips: Map<String, String>)
+
     private companion object {
+        /** A page that has said nothing for so long gets the next drawing all the same: the tab must not keep an old one. */
+        const val DRAWN_WITHIN_MS = 30_000
+
         /** Long enough for the page to have recoloured, short enough not to be noticed. */
         const val REPAINT_AFTER_MS = 400
     }

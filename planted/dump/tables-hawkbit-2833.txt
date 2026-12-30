@@ -1,0 +1,17 @@
+distribution
+fake_for_static_compilation
+sp_action
+sp_action_status_messages
+sp_ds_metadata
+sp_ds_sm
+sp_ds_tag
+sp_ds_type_element
+sp_rollout_target_group
+sp_sm_metadata
+sp_target
+sp_target_attributes
+sp_target_conf_status
+sp_target_metadata
+sp_target_tag
+sp_target_target_tag
+sp_target_type_ds_type

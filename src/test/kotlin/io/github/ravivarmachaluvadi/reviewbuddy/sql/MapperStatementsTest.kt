@@ -2,6 +2,7 @@ package io.github.ravivarmachaluvadi.reviewbuddy.sql
 
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedMember
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.EditLines
+import io.github.ravivarmachaluvadi.reviewbuddy.psi.FileMapping
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -103,9 +104,64 @@ class MapperStatementsTest {
         assertFalse(resultMapOnly.mechanical)
     }
 
+    /** An odd apostrophe pairs with the next one, however far away; flowable's mapper files have thousands of characters between (phase 7m). */
+    @Test
+    fun aLongTextBetweenTwoQuotesIsRead() {
+        val columns = (1..5_000).joinToString(", ") { "COLUMN_${it}_" }
+        fun mapper(status: String) = "<mapper namespace=\"shop.OrderMapper\">\n<!-- the buyer's orders -->\n" +
+            "<insert id=\"add\">insert into orders ($columns) values ('$status', 'it\\'s')</insert>\n<select id=\"find\">select '$columns' from orders</select>\n</mapper>\n"
+        val changed = MapperStatements.map(mapper("NEW"), mapper("PAID"))!!
+        assertEquals(listOf("Modified insert add"), changed.members.map { "${it.kind.label} ${it.signature}" })
+        assertEquals("a quote inside quotes ends nothing", listOf("'it\\'s'", ",", "'\\\\'", "x", "\"a'b\"", "'"), MapperStatements.tokens("'it\\'s', '\\\\' x \"a'b\" '"))
+    }
+
     @Test
     fun otherXmlIsNotAMapper() {
         assertNull(MapperStatements.map("<configuration/>", "<configuration><root/></configuration>"))
         assertNull(MapperStatements.map(null, "<beans/>"))
+    }
+
+    private fun changes(before: String, after: String) =
+        MapperStatements.map("<mapper namespace=\"shop.M\">\n$before\n</mapper>", "<mapper namespace=\"shop.M\">\n$after\n</mapper>")!!
+
+    private fun said(mapping: FileMapping) = mapping.members.map { "${it.kind.label} ${it.signature} · ${it.key} · line ${it.line} · base line ${it.baseLine}" }
+
+    @Test
+    fun aChangeInTheVersionForOneDatabase() {
+        val mysql = "<select id=\"a\" databaseId=\"mysql\">select 1</select>\n"
+        val mapping = changes("$mysql<select id=\"a\" databaseId=\"oracle\">select 1 from dual</select>", "$mysql<select id=\"a\" databaseId=\"oracle\">select 2 from dual</select>")
+        assertEquals(listOf("Modified select a (oracle) · shop.M#sql:a (oracle) · line 2 · base line 2"), said(mapping))
+        assertEquals(setOf("shop.M#sql:a (oracle)"), mapping.edits.keys)
+    }
+
+    /** One statement for all databases becomes one for MySQL and one for Oracle: the first is still the same statement. */
+    @Test
+    fun aStatementThatGetsADatabaseIsStillTheSame() {
+        val both = "<select id=\"a\" databaseId=\"oracle\">select 1 from dual</select>\n<select id=\"a\" databaseId=\"mysql\">select 1</select>"
+        assertEquals(
+            "the one with the same text",
+            listOf("Added select a (oracle) · shop.M#sql:a (oracle) · line 1 · base line null", "Modified select a (mysql) · shop.M#sql:a (mysql) · line 2 · base line 1"),
+            said(changes("<select id=\"a\">select 1</select>", both)),
+        )
+        assertEquals(
+            "none has it: the first",
+            listOf("Modified select a (oracle) · shop.M#sql:a (oracle) · line 1 · base line 1", "Added select a (mysql) · shop.M#sql:a (mysql) · line 2 · base line null"),
+            said(changes("<select id=\"a\">select 7</select>", both)),
+        )
+        assertEquals(
+            "back to one",
+            listOf("Modified select a · shop.M#sql:a · line 1 · base line 2", "Deleted select a (oracle) · shop.M#sql:a (oracle) · line null · base line 1"),
+            said(changes(both, "<select id=\"a\">select 1</select>")),
+        )
+        assertEquals(
+            "back to one, the same text first",
+            listOf("Modified select a · shop.M#sql:a · line 1 · base line 1", "Deleted select a (oracle) · shop.M#sql:a (oracle) · line null · base line 2"),
+            said(changes("<select id=\"a\" databaseId=\"mysql\">select 1</select>\n<select id=\"a\" databaseId=\"oracle\">select 1 from dual</select>", "<select id=\"a\">select 1</select>")),
+        )
+        assertEquals(
+            "another statement is another",
+            listOf("Deleted select a · shop.M#sql:a · line null · base line 1", "Added select b (mysql) · shop.M#sql:b (mysql) · line 1 · base line null"),
+            said(changes("<select id=\"a\">select 1</select>", "<select id=\"b\" databaseId=\"mysql\">select 1</select>")),
+        )
     }
 }

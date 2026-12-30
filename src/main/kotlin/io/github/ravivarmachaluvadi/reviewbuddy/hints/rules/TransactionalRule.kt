@@ -28,7 +28,7 @@ internal object TransactionalRule : HintRule {
 
     override fun check(file: ChangedText): List<Hint> {
         val hints = ArrayList<Hint>()
-        for (member in file.members) {
+        for (member in file.compared) {
             if (member.type != MemberType.METHOD && member.type != MemberType.CLASS && member.type != MemberType.CONSTRUCTOR) continue
             val old = file.baseOf(member) as? PsiModifierListOwner
             val new = file.branchOf(member) as? PsiModifierListOwner
@@ -50,13 +50,15 @@ internal object TransactionalRule : HintRule {
         val callerSettings = Code.annotation(new, names) ?: Code.annotation(cls, names)
         val before = old?.let { selfCalled(it, cls) }.orEmpty().map { it.second }.toSet()
         return selfCalled(new, cls)
-            .filter { (_, callee) -> callee != new && callee !in before.mapNotNull { sameIn(cls, it) } }
+            .filter { (_, callee) -> callee != new && callee !in before }
             .filter { (_, callee) -> callerSettings == null || !Code.sameCode(callerSettings, Code.annotation(callee, names)!!) }
             .distinctBy { it.second }
             .map { (call, callee) ->
+                // Only the text is read, so of several methods that take as many values it isn't known which one is meant (phase 7p)
+                val calls = if (JavaMembers.methods(cls).count { isMeant(it, call) } > 1) "may call" else "calls"
                 file.hint(
                     HintKind.TRANSACTIONAL,
-                    "${Code.describe(member)} calls ${JavaMembers.methodSignature(callee)} on its own class: Spring's proxy is skipped, so its @Transactional doesn't apply",
+                    "${Code.describe(member)} $calls ${JavaMembers.methodSignature(callee)} on its own class: Spring's proxy is skipped, so its @Transactional doesn't apply",
                     member,
                     Code.line(call),
                 )
@@ -75,22 +77,16 @@ internal object TransactionalRule : HintRule {
                 super.visitMethodCallExpression(expression)
                 val qualifier = expression.methodExpression.qualifierExpression
                 if (qualifier != null && !(qualifier is PsiThisExpression && qualifier.qualifier == null)) return
-                val name = expression.methodExpression.referenceName
-                val arguments = expression.argumentList.expressionCount
-                transactional.firstOrNull { it.name == name && takes(it, arguments) }?.let { found += expression to it }
+                transactional.firstOrNull { isMeant(it, expression) }?.let { found += expression to it }
             }
         })
         return found
     }
 
-    private fun takes(method: PsiMethod, arguments: Int): Boolean {
+    /** By its name and the number of its values. */
+    private fun isMeant(method: PsiMethod, call: PsiMethodCallExpression): Boolean {
+        val arguments = call.argumentList.expressionCount
         val count = method.parameterList.parametersCount
-        return count == arguments || (method.isVarArgs && arguments >= count - 1)
-    }
-
-    /** The base version's callee, matched to this side by name and parameter types. */
-    private fun sameIn(cls: PsiClass, method: PsiMethod): PsiMethod? {
-        val signature = JavaMembers.methodSignature(method)
-        return JavaMembers.methods(cls).firstOrNull { JavaMembers.methodSignature(it) == signature }
+        return method.name == call.methodExpression.referenceName && (count == arguments || (method.isVarArgs && arguments >= count - 1))
     }
 }
