@@ -75,20 +75,17 @@ internal class MessageNames(private val project: Project) {
     }
 
     /** The values [key] has in the configuration of [application], as written; one that isn't a single value is null. */
-    fun values(application: String, key: String): Set<String?> = config(application)[plain(key)].orEmpty()
+    fun values(application: String, key: String): Set<String?> = config(application)[ConfigKeys.plain(key)].orEmpty()
 
     private fun config(application: String): Map<String, Set<String?>> = configs.getOrPut(application) {
         val found = LinkedHashMap<String, LinkedHashSet<String?>>()
         for (file in files[application] ?: files.values.flatten()) {
             val text = (FileDocumentManager.getInstance().getCachedDocument(file)?.charsSequence ?: LoadTextUtil.loadText(file)).toString()
             val values = if (file.extension == "properties") ConfigKeys.propertyValues(text) else ConfigKeys.yamlValues(text)
-            values.forEach { (key, all) -> found.getOrPut(plain(key)) { LinkedHashSet() } += all }
+            values.forEach { (key, all) -> found.getOrPut(ConfigKeys.plain(key)) { LinkedHashSet() } += all }
         }
         found
     }
-
-    /** `orders-placed`, `ordersPlaced` and `ORDERS_PLACED` are one key to Spring. */
-    private fun plain(key: String) = key.lowercase().filterNot { it == '-' || it == '_' }
 
     /** How many texts the name now being worked out has needed: values that name each other again and again would never end. */
     private var steps = 0

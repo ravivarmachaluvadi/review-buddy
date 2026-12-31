@@ -33,13 +33,15 @@ internal interface HintRule {
 /**
  * One changed file as a rule sees it: its texts, both parsed versions (each parsed once, whichever rule asks first) and
  * the members the branch really changed (whitespace-only changes left out). [parents] is shared by every file of one
- * run, so each parent class is looked up in the source folders once. [all] are the files of the run, this one too.
+ * run, so each parent class is looked up in the source folders once. [all] are the files of the run, this one too, and
+ * [keysBefore] what the configuration set.
  */
 internal class ChangedText(
     private val project: Project,
     val input: HintInput,
     val parents: ParentClasses = ParentClasses(project),
     private val all: List<HintInput> = listOf(input),
+    val keysBefore: KeysBefore = KeysBefore(emptyMap()),
 ) {
 
     val path: String get() = input.path

@@ -5,6 +5,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.changes.OverviewText
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.OverviewText.plural
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowText
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.ModuleText
 
 /** One row of the Overview's summary: a short grey [label], and what it says, a line each. No label: the lines take the whole width. */
 data class SummaryRow(val label: String, val lines: List<String>)
@@ -30,6 +31,7 @@ object OverviewSummary {
             rows += SummaryRow("Methods", methods(OverviewText.counted(map), OverviewText.methodSplit(map)))
             if (statements > 0) rows += SummaryRow("SQL statements", listOf("$statements changed"))
             rows += SummaryRow("Reached from", listOf(reachedFrom(ready)))
+            ModuleText.lines(map, ready.flows, ready.root).takeIf { it.isNotEmpty() }?.let { rows += SummaryRow("Modules", it) }
             ready.flows?.notRead?.takeIf { it.isNotEmpty() }?.let { rows += SummaryRow("Not read", it) }
         }
         val commits = OverviewText.commits(diff)

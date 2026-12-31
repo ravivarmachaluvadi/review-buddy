@@ -154,6 +154,9 @@ object DiagramBridge {
         null -> "FlowLens.select(null);"
     }
 
+    /** Zooms by [factor] around a point of the page, one step of a pinch. It may come before the page has loaded. */
+    fun pinchScript(factor: Double, x: Int, y: Int): String = "window.FlowLens && FlowLens.pinch($factor, $x, $y);"
+
     fun themeScript(dark: Boolean): String = "FlowLens.theme(${jsString(if (dark) "dark" else "light")});"
 
     /**

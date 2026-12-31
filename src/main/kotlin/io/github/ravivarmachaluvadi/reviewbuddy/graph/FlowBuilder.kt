@@ -30,6 +30,7 @@ import java.nio.file.Path
  * @param sends the messages it sends to no listener that is known; only looked for where the calls it makes are
  * @param more it calls code of the project that isn't shown: the walk down ends here (phase 7j)
  * @param cut what it calls isn't shown here, because the flow is too large (phase 7p)
+ * @param boundary what changes on the way into it: a transaction starts, another thread takes over (phase 8d)
  */
 data class FlowStep(
     val method: MethodNode,
@@ -42,6 +43,7 @@ data class FlowStep(
     val sends: List<UnlinkedSend> = emptyList(),
     val more: Boolean = false,
     val cut: Boolean = false,
+    val boundary: Boundary = Boundary.NOTHING,
 )
 
 /** Calls [each] for this step and all below it, top to bottom. */
@@ -86,6 +88,7 @@ data class ReadingItem(val member: ChangedMember, val path: String, val section:
  * @param farther how many changed methods on a flow have callers farther up than the walk goes ([followed] calls), so that more entry
  *   points may reach them (phase 7j)
  * @param notRead the code whose calls and changes aren't known, a line each ([NotRead], phase 7m)
+ * @param callsInTransactions calls to other services while a transaction is open that a change of the branch has to do with (phase 8d)
  */
 data class FlowMap(
     val flows: List<Flow>,
@@ -97,6 +100,7 @@ data class FlowMap(
     val farther: Int = 0,
     val followed: Int = GraphLimits.CALLER_DEPTH,
     val notRead: List<String> = emptyList(),
+    val callsInTransactions: List<CallInTransaction> = emptyList(),
 ) {
     /**
      * The flows whose changes are all behind a call that can run any of [MANY_CLASSES] or more classes, and the methods that call so, the
@@ -190,7 +194,7 @@ class FlowBuilder(private val project: Project, private val limits: GraphLimits 
         val calleesOn = calleesOnEachObject(graph, walks, callees.values, changedMethods)
         val runOrder = HashMap<String, List<String>>().apply { walks.forEach { putAll(it.runOrder) } }
         val implementations = walked.mapNotNull { (key, found) -> found?.implementation?.let { key to it } }.toMap()
-        val trees = Trees(onFlows.mapValues { it.value.member.kind }, callees + calleesOn, removedCalls, newCalls, runOrder, graph.conditions, graph.byMessage, graph.unlinkedSends, limits)
+        val trees = Trees(onFlows.mapValues { it.value.member.kind }, callees + calleesOn, removedCalls, newCalls, runOrder, graph.conditions, graph.byMessage, graph.unlinkedSends, graph.entering, limits)
         val flows = trees.build(walks)
             .map { flow -> withImplementations(flow, implementations) }
             .sortedWith(compareByDescending<Flow> { it.root.changedKeys().size }.thenBy { it.entryPoint.label })
@@ -211,12 +215,14 @@ class FlowBuilder(private val project: Project, private val limits: GraphLimits 
         changes.filter { it.isTest }.sortedWith(byPosition).forEach {
             readingOrder += ReadingItem(it.member, it.path, ReadingSection.TESTS, null, null)
         }
-        val effort = Effort.of(map, multiStepFlows(flows, map.sameEdits), hints, hintsFound, flowsFound = multiStepFlows(flows))
         val offFlow = walked.filterKeys { it !in placed }.mapNotNull { (key, found) -> found?.let { key to trees.from(it.method) } }.toMap()
+        val outside = OutsideCalls(graph.messages)
+        val inTransactions = CallsInTransactions { key -> readPsiInSmartMode(project) { graph.methodOf(key)?.let(outside::of).orEmpty() } }.on(flows.map { it.root } + offFlow.values)
+        val effort = Effort.of(map, multiStepFlows(flows, map.sameEdits), hints?.plus(inTransactions.size), hintsFound?.plus(inTransactions.size), flowsFound = multiStepFlows(flows))
         val farther = walked.count { (key, found) -> key in placed && found?.walk?.cutAtDepth == true } + traced.count { (key, found) -> key in placed && found?.walks?.any { it.cutAtDepth } == true }
         val broken = map.files.filter { it.syntaxErrors }.mapTo(HashSet()) { it.file.path }
         val notRead = readPsiInSmartMode(project) { NotRead.lines(project, map) } + UnknownCalls(project).lines(flows.map { it.root } + offFlow.values, saidElsewhere = broken)
-        return FlowMap(flows, readingOrder, effort, removedCalls, offFlow, graph.leftOut, farther, limits.callerDepth, notRead).also { it.guessed }
+        return FlowMap(flows, readingOrder, effort, removedCalls, offFlow, graph.leftOut, farther, limits.callerDepth, notRead, inTransactions).also { it.guessed }
     }
 
     /** Phase 4e-2: what each Modified or Signature-changed method (main code and tests) no longer calls, and the keys of what it calls new. */
@@ -396,6 +402,7 @@ class FlowBuilder(private val project: Project, private val limits: GraphLimits 
         private val conditions: Map<Pair<String, String>, List<List<Condition>>>,
         private val byMessage: Map<Pair<String, String>, MessageName>,
         private val sends: Map<String, List<UnlinkedSend>>,
+        private val entering: Map<Pair<String, String>, Entering>,
         private val limits: GraphLimits,
     ) {
         private var steps = 0
@@ -407,14 +414,15 @@ class FlowBuilder(private val project: Project, private val limits: GraphLimits 
             val children = LinkedHashMap<String, Step>()
             var more = false
             var cut = false
-            fun freeze(parentsNewCalls: Set<String> = emptySet(), under: List<List<Condition>> = emptyList(), message: MessageName? = null): FlowStep {
+            fun freeze(boundary: Boundary, parentsNewCalls: Set<String> = emptySet(), under: List<List<Condition>> = emptyList(), message: MessageName? = null): FlowStep {
                 val mine = newCalls[method.key].orEmpty()
                 return FlowStep(
                     method,
                     change,
                     RunOrder.sort(children.values.toList(), runOrder[method.key].orEmpty()) { it.method.key }.map {
                         val ends = method.key to it.method.key
-                        it.freeze(mine, (conditions[CallGraphBuilder.keyOn(method.key, on) to it.method.key] ?: conditions[ends]).orEmpty(), byMessage[ends])
+                        val here = CallGraphBuilder.keyOn(method.key, on) to it.method.key
+                        it.freeze(Boundaries.enter(boundary.inside, entering[here] ?: entering[ends], method, it.method), mine, (conditions[here] ?: conditions[ends]).orEmpty(), byMessage[ends])
                     },
                     removed = if (change != null) removedCalls[method.key].orEmpty() else emptyList(),
                     newCall = method.key in parentsNewCalls && change != ChangeKind.ADDED,
@@ -423,9 +431,14 @@ class FlowBuilder(private val project: Project, private val limits: GraphLimits 
                     sends = sends[method.key].orEmpty(),
                     more = more && change == null,
                     cut = cut,
+                    boundary = boundary,
                 )
             }
         }
+
+        /** Into a flow's first step, by [entryPoint], or from nobody known. */
+        private fun first(entryPoint: EntryPoint?, method: MethodNode): Boundary =
+            Boundaries.enter(Boundaries.before(entryPoint), entering[CallGraphBuilder.NOBODY to method.key], null, method)
 
         fun build(walks: List<CallerWalk>): List<Flow> {
             val roots = LinkedHashMap<String, Step>()
@@ -443,11 +456,11 @@ class FlowBuilder(private val project: Project, private val limits: GraphLimits 
                     above += method.key to path.onThisWay(i)
                 }
             }
-            return roots.map { (key, root) -> Flow(entryPoints.getValue(key), root.freeze()) }
+            return roots.map { (key, root) -> Flow(entryPoints.getValue(key), root.freeze(first(entryPoints.getValue(key), root.method))) }
         }
 
         /** [method] with the calls it makes, for a changed one no walk up leads to. */
-        fun from(method: MethodNode): FlowStep = newStep(method, emptyList(), "", Size()).freeze()
+        fun from(method: MethodNode): FlowStep = newStep(method, emptyList(), "", Size()).freeze(first(null, method))
 
         private fun newStep(method: MethodNode, ancestors: List<Pair<String, String>>, on: String, size: Size): Step {
             val step = Step(method, changes[method.key], on)

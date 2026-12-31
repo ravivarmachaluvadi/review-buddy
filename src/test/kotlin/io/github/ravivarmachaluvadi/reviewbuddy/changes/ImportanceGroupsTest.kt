@@ -45,6 +45,18 @@ class ImportanceGroupsTest {
         assertEquals(TESTS, group("module-a/OrderServiceTests.kt"))
     }
 
+    /** OpenTripPlanner, GoCD, Spring Boot and Iceberg keep helpers of tests in these (phase 8h): they were read as main code. */
+    @Test
+    fun aTeamsOwnTestFoldersAreTests() {
+        for (folder in listOf("test-integration", "ext-test", "test-fixtures", "testFixtures", "integrationTest", "dockerTest", "intTest", "systemTests", "test_helpers", "test-providers", "integration", "tests")) {
+            assertEquals(folder, TESTS, group("app/src/$folder/java/shop/Orders.java"))
+        }
+        for (folder in listOf("ext", "latest", "contest", "testimonials", "main/java/shop/test", "integrations")) {
+            assertEquals(folder, CORE_LOGIC, group("app/src/$folder/java/shop/Orders.java"))
+        }
+        assertEquals("a frontend's own code", CORE_LOGIC, group("web/src/integration/stripe.ts"))
+    }
+
     /**
      * Phase 4g-3: a frontend's test folders and file names (Jest, Vitest, Jasmine) are tests too. Seen on apache/
      * dolphinscheduler #18830: `dolphinscheduler-ui/tests/cluster-data.test.cjs` was grouped "Docs & other".

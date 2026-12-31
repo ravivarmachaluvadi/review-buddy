@@ -21,6 +21,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.hints.Hint
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.HintEndpoints
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.HintEngine
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.HintGroups
+import io.github.ravivarmachaluvadi.reviewbuddy.hints.TransactionHints
 import io.github.ravivarmachaluvadi.reviewbuddy.settings.CompareSettings
 import io.github.ravivarmachaluvadi.reviewbuddy.tour.TourFileAtHead
 import io.github.ravivarmachaluvadi.reviewbuddy.tour.TourFiles
@@ -93,8 +94,8 @@ internal class ReviewSteps(
         val counted = hints?.let { HintGroups.collapse(it, map.sameEdits).size }
         val (found, flowProblem) = attempt("finding the flows") {
             val flows = onceMoreIfStale(root, "finding the flows") { findFlows(map, counted, hints?.size, root) }
-            // The query hints name the endpoints that reach them, which only the flows know
-            ReviewSnapshot.Ready(root, map, flows, hints = hints?.let { HintEndpoints.add(it, flows) }, hintError = hintError, tour = tour)
+            // The query hints name the endpoints that reach them, which only the flows know; so are the transactions (phase 8d)
+            ReviewSnapshot.Ready(root, map, flows, hints = hints?.let { TransactionHints.add(HintEndpoints.add(it, flows), flows, map, root) }, hintError = hintError, tour = tour)
         }
         val ready = found ?: ReviewSnapshot.Ready(
             root, map, flows = null, flowError = "Couldn't find the flows: ${flowProblem?.let { it.message ?: it.javaClass.simpleName }}", hints = hints, hintError = hintError, tour = tour,

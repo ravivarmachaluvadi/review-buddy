@@ -107,6 +107,9 @@ internal object Conditions {
         return Condition(label, CallSequenceBuilder.ONE_OF + implementations.joinToString(", "), implementations.size)
     }
 
+    /** What an event has to be, or has to say, for its listener to run (phase 8a). */
+    fun ofListener(text: String): Condition = condition("if $text")
+
     private fun isOwnCode(member: PsiMember): Boolean = if (member is PsiClass) member !is PsiAnonymousClass else member.containingClass !is PsiAnonymousClass
 
     private fun condition(full: String) = Condition(label(full), hover(full))

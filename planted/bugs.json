@@ -1,0 +1,175 @@
+[
+{
+"name": "7p 25 alike: one name for both",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/psi/JavaMembers.kt",
+"old": "return if (isShared) fullTypes(method) else simple",
+"new": "return simple",
+"test": [
+"UnusualCodeTest",
+"FlowBuilderTest",
+"ChangedSymbolMapperTest"
+]
+},
+{
+"name": "7p 34 folder: only where IntelliJ allows it",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Searches.kt",
+"old": "LocalSearchScope(files.toTypedArray<PsiElement>()), true)",
+"new": "LocalSearchScope(files.toTypedArray<PsiElement>()), false)",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"name": "7p 34 folder: only children of the class itself",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Searches.kt",
+"old": "ArrayDeque(listOf(cls) + if (direct) emptyList() else found)",
+"new": "ArrayDeque(listOf(cls))",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"name": "7p 34 folder: their children forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Searches.kt",
+"old": "                ClassInheritorsSearch.search(child, scope, true).findAll().filterTo(open, found::add)\n",
+"new": "",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"name": "7p 34 folder: versions elsewhere forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Searches.kt",
+"old": "return children.flatMapTo(found) {",
+"new": "return children.take(0).flatMapTo(found) {",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"name": "7p 34 folder: versions, the children not asked",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Searches.kt",
+"old": " && children.none { elsewhere(it).isNotEmpty() })",
+"new": ")",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"name": "7p 34 folder: versions, any method of that name",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Searches.kt",
+"old": ".filter { MethodSignatureUtil.isSuperMethod(method, it) }",
+"new": ".toList()",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"name": "7p 34 folder: lambdas elsewhere forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Searches.kt",
+"old": "elsewhere(cls).flatMap { file -> PsiTreeUtil.findChildrenOfType(file, PsiFunctionalExpression",
+"new": "elsewhere(cls).take(0).flatMap { file -> PsiTreeUtil.findChildrenOfType(file, PsiFunctionalExpression",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"name": "7p 34 folder: lambdas of any interface",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Searches.kt",
+"old": ".filter { PsiUtil.resolveClassInType(it.functionalInterfaceType) == cls }",
+"new": "",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"name": "7p 34 folder: super() beside a written this()",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Searches.kt",
+"old": "child.constructors.filter { CallTargets.constructorCall(it) == null }",
+"new": "child.constructors.toList()",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"name": "7p 34 folder: super() of another constructor",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Searches.kt",
+"old": " && CallTargets.parentsConstructor(it) == constructor }",
+"new": " }",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"name": "7a import unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WhatToTestPanel.kt",
+"old": ".takeIf { snapshot.importing }",
+"new": ".takeIf { false }",
+"test": [
+"WhatToTestPanelTest"
+]
+},
+{
+"name": "7a error unsaid",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/WhatToTestPanel.kt",
+"old": "if (snapshot.testsError != null)",
+"new": "if (false)",
+"test": [
+"WhatToTestPanelTest"
+]
+},
+{
+"name": "8o what is made is written",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "        if (onlyMakes(called.referenceName.orEmpty(), place)) return null\n",
+"new": "",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "8o a getter of rights reads",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/sql/RepositoryCalls.kt",
+"old": "holdsEntity(call.type, inProjects = !call.argumentList.isEmpty)",
+"new": "holdsEntity(call.type)",
+"test": [
+"RepositoryCallsTest"
+]
+},
+{
+"name": "7p 34 folder: creations elsewhere forgotten",
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/graph/Searches.kt",
+"old": "ReferencesSearch.search(cls, java(scope)).findAll() + usesElsewhere(cls, scope)",
+"new": "ReferencesSearch.search(cls, java(scope)).findAll()",
+"test": [
+"UnusualCodeTest"
+]
+},
+{
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowsPanel.kt",
+"name": "13 the tree in Flows isn't registered",
+"old": "        ToolTipManager.sharedInstance().registerComponent(this) //",
+"new": "        //",
+"test": [
+"SameEditTicksTest"
+]
+},
+{
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowsPanel.kt",
+"name": "13 a row keeps the text of the one drawn before",
+"old": "            toolTipText = null // one renderer draws every row\n",
+"new": "",
+"test": [
+"SameEditTicksTest"
+]
+},
+{
+"file": "src/main/kotlin/io/github/ravivarmachaluvadi/reviewbuddy/ui/FlowsPanel.kt",
+"name": "13 a group's row has no text",
+"old": "                    toolTipText = plainTooltip(\"${flowsRow.label}: ${flowsRow.detail}\")\n",
+"new": "",
+"test": [
+"SameEditTicksTest"
+]
+}
+]

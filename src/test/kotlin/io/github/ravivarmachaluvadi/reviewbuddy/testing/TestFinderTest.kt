@@ -344,6 +344,23 @@ class TestFinderTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("a spy runs the real code, and another library's `given` sets nothing", "1: CTest.c, DTest.d, ETest.e", found("OrderService", "place"))
     }
 
+    /** Phase 8h, cloudstack 14270: Mockito's `spy(new Shop())` runs a Shop's code and no child's, and so does what `@InjectMocks` and `@Spy` make. */
+    fun testASpyIsOfTheClassItWasMadeOf() {
+        add("shop/LoudService.java", "public class LoudService extends OrderService { public LoudService() { super(null); } public int place(int n) { return 2; } }")
+        fun test(name: String, field: String, first: String = "") = add("shop/${name}Test.java", "class ${name}Test { $field @Test void t() { $first orders.place(1); } }")
+        test("Field", "private OrderService orders = Mockito.spy(new OrderService(null));")
+        test("Local", "", "OrderService orders = spy(OrderService.class);")
+        test("Injected", "@InjectMocks private OrderService orders;")
+        test("Late", "@Spy @InjectMocks private OrderService orders; @BeforeEach void set() { orders = new LoudService(); }")
+        test("Child", "@Spy private OrderService orders = new LoudService();")
+        assertEquals("1: FieldTest.t, InjectedTest.t, LateTest.t, LocalTest.t", found("OrderService", "place"))
+        assertEquals("1: ChildTest.t, LateTest.t", found("LoudService", "place"))
+        test("Spring", "@MockitoSpyBean private OrderService orders;")
+        test("Open", "@InjectMocks OrderService orders;")
+        test("Given", "OrderService made; private OrderService orders = spy(made);")
+        assertEquals("Spring's bean, a field others can set, and a spy of what they set can be a child", "1: ChildTest.t, GivenTest.t, LateTest.t, OpenTest.t, SpringTest.t", found("LoudService", "place"))
+    }
+
     /** `RETURNS_DEEP_STUBS`: what a mock gives is a mock as well (streampipes 5397, camunda 54108). */
     fun testWhatAMockWithDeepStubsGives() {
         add("shop/Shop.java", "public class Shop { public OrderService orders() { return new OrderService(new PriceService()); } }")

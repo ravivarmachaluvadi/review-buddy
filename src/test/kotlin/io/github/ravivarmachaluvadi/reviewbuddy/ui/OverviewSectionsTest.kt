@@ -259,6 +259,7 @@ class OverviewSectionsTest : BasePlatformTestCase() {
         val before = heights()
         assertEquals("all rows are equally tall", 1, before.distinct().size)
         layOut(NARROW)
+        draw() // IntelliJ measures a row when it draws it, and may take one line for it until then
         val last = tree.getRowBounds(tree.rowCount - 1) // asked first: a tree measures a row it is asked for, but not the ones above it
         assertTrue("some rows wrap", heights().max() > before.max())
         assertNothingCut(NARROW)
@@ -266,6 +267,33 @@ class OverviewSectionsTest : BasePlatformTestCase() {
         assertEquals("the rows above it were measured again too", heights().dropLast(1).sum() + tree.getRowBounds(0).y, last.y)
         layOut(WIDE)
         assertEquals(before, heights())
+    }
+
+    /**
+     * Made narrower, the tree is right the first time it is drawn, not only the next time: also when the rows that now wrap bring a scroll bar,
+     * which takes more of the width while the rows are being measured.
+     */
+    fun testRightTheFirstTimeItIsDrawnAfterNarrowing() {
+        var bars = 0
+        for (height in 500..1100 step 50) {
+            show(WIDE, height)
+            draw()
+            val barBefore = tree.height > tree.parent.height
+            layOut(NARROW, height)
+            if (!barBefore && tree.height > tree.parent.height) bars++
+            val first = draw()
+            layOut(NARROW, height)
+            assertTrue("$height px high", first.contentEquals(draw()))
+        }
+        assertTrue("at $bars heights the scroll bar comes with the wrapping", bars > 0) // else this shows less than it says
+    }
+
+    /** All rows of the tree as they are on the screen, by their pixels. Below the last one is some empty space, on Windows not always the same. */
+    private fun draw(): IntArray {
+        val picture = BufferedImage(tree.width, tree.height, BufferedImage.TYPE_INT_RGB).also { tree.paint(it.graphics) }
+        val end = tree.getRowBounds(tree.rowCount - 1).let { it.y + it.height }
+        assertTrue("$end px of rows in ${tree.height}", tree.height == tree.parent.height || tree.height - end in 0..JBUI.scale(30)) // a short tree fills the view
+        return picture.getRGB(0, 0, picture.width, end, null, 0, picture.width)
     }
 
     /** Every line of a row is really painted: something is drawn where it stands. */

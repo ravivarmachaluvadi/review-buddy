@@ -8,9 +8,13 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.util.ui.UIUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.SameEditFixture as F
 import io.github.ravivarmachaluvadi.reviewbuddy.review.ReviewState
+import java.awt.event.MouseEvent
 import java.nio.file.Path
+import javax.swing.JTree
+import javax.swing.ToolTipManager
 
 /**
  * Phase 4d-2: ticking a same-edit group ticks its members, in the Flows tab and the Tour alike, and a group counts as
@@ -109,6 +113,22 @@ class SameEditTicksTest : BasePlatformTestCase() {
         tourPanel.openMember(F.activateUser.key)
         assertEquals(listOf(F.activateUser.key), opened)
         assertEquals("the current step is the group's", 1, tourPanel.current)
+    }
+
+    /** Seen on a Mac: what a group's row says is longer than the window, and pointing at it showed nothing. */
+    fun testPointingAtARowInFlowsShowsTheWholeGroupOrPath() {
+        compared()
+        val tree = UIUtil.findComponentOfType(flowsPanel, JTree::class.java)!!
+        assertTrue("Swing asks only trees that are registered", tree.mouseListeners.any { it === ToolTipManager.sharedInstance() })
+        PlatformTestUtil.expandAll(tree)
+        tree.size = tree.preferredSize
+        val tips = (0 until tree.rowCount).associate { row ->
+            val at = tree.getRowBounds(row)
+            tree.getPathForRow(row).lastPathComponent.toString() to tree.getToolTipText(MouseEvent(tree, MouseEvent.MOUSE_MOVED, 0, 0, at.x + 3, at.y + 3, 0, false))
+        }
+        val same = tips.filterKeys { it.startsWith("Same edit in 6 methods") }
+        assertEquals("$tips", listOf(plainTooltip("Same edit in 6 methods (1 with other names or values): removed `${F.ESCAPE}`")), same.values.toList())
+        assertEquals("a row that is short has none, also after one that has", setOf(null), tips.filterKeys { "(String)" in it }.values.toSet())
     }
 
     fun testReviewedNextOnAGroupTicksItAllAndSkipReviewedPassesIt() {

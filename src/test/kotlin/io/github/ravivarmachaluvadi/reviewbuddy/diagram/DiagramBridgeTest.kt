@@ -129,6 +129,7 @@ class DiagramBridgeTest : TestCase() {
         assertEquals("""FlowLens.select(null);""", DiagramBridge.selectScript(null))
         assertEquals("""FlowLens.theme("dark");""", DiagramBridge.themeScript(dark = true))
         assertEquals("""FlowLens.theme("light");""", DiagramBridge.themeScript(dark = false))
+        assertEquals("window.FlowLens && FlowLens.pinch(1.25, 30, 40);", DiagramBridge.pinchScript(1.25, 30, 40))
     }
 
     /** The hooks send each double-click and walk step through the IDE's own call, in the format [DiagramBridge.parse] reads. */

@@ -21,6 +21,9 @@ object ConfigKeys {
     /** `key:` or `key: value`; the key may be quoted, else spaces can follow it. A `:` inside a value (`url: jdbc:x`) is part of the value. */
     internal val yamlKey = Regex("""("[^"]*"|'[^']*'|[^\s#'"][^:#]*+)\s*:(?:\s+(.*))?""")
 
+    /** `orders-placed`, `ordersPlaced` and `ORDERS_PLACED` are one key to Spring. */
+    fun plain(key: String): String = key.lowercase().filterNot { it == '-' || it == '_' }
+
     fun yaml(text: String): Map<String, Int> = YamlKeys(text.lines()).read()
 
     /**

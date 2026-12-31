@@ -110,8 +110,8 @@ object FlowsTree {
             }
 
         fun step(step: FlowStep): FlowsRow {
-            val children = step.sends.map { FlowsRow("$SENDS_TO ${it.message.text}", it.why, send = it) } + step.children.map(::step)
-            val message = step.byMessage?.let { "$BY_MESSAGE, ${it.text}" }
+            val children = step.sends.map { FlowsRow(it.message.sends(), it.why, send = it) } + step.children.map(::step)
+            val message = listOfNotNull(step.byMessage?.by(), step.boundary.shown).joinToString(" · ").ifEmpty { null }
             val item = step.change?.let { map.itemByKey[step.method.key] }
             val newCall = NEW_CALL.takeIf { step.newCall }
             val sql = SQL.takeIf { step.method.sql }
@@ -225,12 +225,6 @@ object FlowsTree {
 
     /** After a method its Modified or Signature-changed caller didn't call on the base. */
     const val NEW_CALL = "new call"
-
-    /** After a step that its caller doesn't call, but reaches with a message (phase 7c). */
-    const val BY_MESSAGE = "by message"
-
-    /** Before what a message is sent to when no listener is known. */
-    const val SENDS_TO = "sends to"
 
     /** After an SQL step: a statement of a mapper XML file, or a mapper method written with `@Select` and its siblings. */
     const val SQL = "SQL"

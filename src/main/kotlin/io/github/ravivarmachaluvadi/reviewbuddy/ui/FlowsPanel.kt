@@ -45,6 +45,7 @@ import java.awt.BorderLayout
 import java.awt.datatransfer.StringSelection
 import javax.swing.JPanel
 import javax.swing.JTree
+import javax.swing.ToolTipManager
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 
@@ -63,6 +64,7 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
         isRootVisible = false
         showsRootHandles = true
         toggleClickCount = 0 // double-click opens code; sections toggle in our own handler
+        ToolTipManager.sharedInstance().registerComponent(this) // a file's path, and the long row of a same-edit group
     }
     private val navigator = CodeNavigator(project)
     private val ticks = model.ticks
@@ -434,10 +436,12 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
             val flowsRow = (value as? DefaultMutableTreeNode)?.userObject as? FlowsRow ?: return
             val text = textRenderer
             val item = flowsRow.item
+            toolTipText = null // one renderer draws every row
             when {
                 flowsRow.group != null -> {
                     // "4. Same edit in 20 methods (2 with other names or values)  removed `x = escape(x);`"
                     text.icon = AllIcons.Actions.GroupBy
+                    toolTipText = plainTooltip("${flowsRow.label}: ${flowsRow.detail}")
                     FlowsTree.pieces(flowsRow, ticks.anyOutdated(flowsRow.tickKeys)).forEach { piece ->
                         text.append(
                             piece.text,

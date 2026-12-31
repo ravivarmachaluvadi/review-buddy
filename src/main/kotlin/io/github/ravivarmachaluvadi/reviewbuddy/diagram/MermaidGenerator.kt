@@ -1,5 +1,7 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.diagram
 
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.Boundaries
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.Boundary
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.Condition
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.Conditions
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.Flow
@@ -196,6 +198,7 @@ object MermaidGenerator {
         val boxes = ArrayList<FlowStep>()
         val calls = LinkedHashMap<Pair<String, String>, LinkedHashSet<List<Condition>>>()
         val sent = HashMap<Pair<String, String>, MessageName>()
+        val boundaries = HashMap<Pair<String, String>, MutableList<Boundary>>()
 
         fun id(step: FlowStep): String = ids.getOrPut(step.method.key) {
             boxes += step
@@ -207,6 +210,7 @@ object MermaidGenerator {
             for (child in step.children) {
                 calls.getOrPut(from to id(child)) { LinkedHashSet() } += child.under
                 child.byMessage?.let { sent[from to id(child)] = it }
+                boundaries.getOrPut(from to id(child)) { ArrayList() } += child.boundary
                 visit(child)
             }
         }
@@ -235,9 +239,10 @@ object MermaidGenerator {
             lines += "  " + box(ids.getValue(step.method.key), text, step.method.sql)
         }
         val arrows = Arrows()
-        arrows.add("ep", ids.getValue(root.method.key))
+        arrows.add("ep", ids.getValue(root.method.key), boundary = root.boundary)
         calls.forEach { (ends, under) ->
-            (if (conditions) Arrows.apart(under) else listOf(emptyList())).forEach { arrows.add(ends.first, ends.second, it, message = sent[ends]) }
+            val boundary = Boundaries.either(boundaries.getValue(ends))
+            (if (conditions) Arrows.apart(under) else listOf(emptyList())).forEach { arrows.add(ends.first, ends.second, it, message = sent[ends], boundary = boundary) }
         }
         val made = arrows.lines.size
         gone.forEach { (from, to) -> arrows.add(from, to, note = "no longer", dotted = true) }
@@ -270,7 +275,7 @@ object MermaidGenerator {
         val root = view.root
 
         fun message(from: MethodNode?, to: FlowStep, text: String) =
-            Message(from, to.method, text, to.change, own = view.ownChange(to), declared = view.declared[to.method.key], sent = to.byMessage)
+            Message(from, to.method, text, to.change, own = view.ownChange(to), declared = view.declared[to.method.key], sent = to.byMessage, boundary = to.boundary.words)
 
         val messages = arrayListOf(message(null, root, "${flow.entryPoint.label} → ${callName(root.method)}"))
         fun visit(step: FlowStep) {
@@ -316,7 +321,7 @@ object MermaidGenerator {
 
     /**
      * One call: [from] is null for the Client's call into the entry point. A [note] (calls [from] no longer makes, or a message
-     * to nobody known) is written beside [from] and isn't numbered. [sent]: not a call but this message. [change] colours its band; [own] is the change its label names (they
+     * to nobody known) is written beside [from] and isn't numbered. [sent]: not a call but this message. [boundary]: what changes on the way ([Boundary.words]). [change] colours its band; [own] is the change its label names (they
      * differ for an implementation drawn with its interface method, which [declared] names, phase 4i-3).
      */
     private data class Message(
@@ -328,12 +333,11 @@ object MermaidGenerator {
         val own: ChangeKind? = change,
         val declared: String? = null,
         val sent: MessageName? = null,
+        val boundary: String = "",
     )
 
     /** What a message to no listener that is known says, in two lines. */
-    internal fun sendsTo(send: UnlinkedSend): List<String> = listOf("sends to ${send.message.text}:", send.why)
-
-    internal fun byMessage(message: MessageName): String = "by message, ${message.text}"
+    internal fun sendsTo(send: UnlinkedSend): List<String> = listOf("${send.message.sends()}:", send.why)
 
     private fun sequencePart(title: String, messages: List<Message>, firstNumber: Int, entry: MethodNode, names: Map<String, String>): Diagram {
         val ids = LinkedHashMap<String, String>()
@@ -389,7 +393,8 @@ object MermaidGenerator {
         message.own?.label ?: "outside this project".takeIf { message.to.outsideProject },
         "SQL".takeIf { message.to.sql && !isXmlStatement(message.to) },
         message.declared,
-        message.sent?.let(::byMessage),
+        message.sent?.let(MessageName::by),
+        message.boundary.ifEmpty { null },
     ).joinToString("") { " · ${escape(it)}" }
 
     /**
@@ -471,17 +476,17 @@ object MermaidGenerator {
 
         private val between = HashMap<Pair<String, String>, Int>()
 
-        /** Adds an arrow for a call that runs [under] these conditions, and returns the id Mermaid gives it. [note]: "RPC", "no longer". A [message] is dotted. */
-        fun add(from: String, to: String, under: List<Condition> = emptyList(), note: String? = null, dotted: Boolean = false, message: MessageName? = null): String {
+        /** Adds an arrow for a call that runs [under] these conditions, and returns the id Mermaid gives it. [note]: "RPC", "no longer". A [message] is dotted. [boundary]: what changes on the way (phase 8d). */
+        fun add(from: String, to: String, under: List<Condition> = emptyList(), note: String? = null, dotted: Boolean = false, message: MessageName? = null, boundary: Boundary = Boundary.NOTHING): String {
             // 0 for the first between two boxes, then 2, 3, …
             val before = between.merge(from to to, 1, Int::plus)!! - 1
             val id = "L_${from}_${to}_${if (before == 0) 0 else before + 1}"
             val label = when {
-                under.isEmpty() && message == null -> note?.let { "|$it|" }.orEmpty()
-                else -> "|\"${BlockLabels.wrap(listOfNotNull(Conditions.short(under).ifEmpty { null }, note, message?.let(::byMessage)).joinToString(" · "), ROOM).joinToString("<br>", transform = ::escapeCode)}\"|"
+                under.isEmpty() && message == null && boundary.words.isEmpty() -> note?.let { "|$it|" }.orEmpty()
+                else -> "|\"${BlockLabels.wrap(listOfNotNull(Conditions.short(under).ifEmpty { null }, note, message?.let(MessageName::by), boundary.shown).joinToString(" · "), ROOM).joinToString("<br>", transform = ::escapeCode)}\"|"
             }
             lines += "  $from ${if (dotted || message != null) "-.->" else "-->"}$label $to"
-            listOfNotNull(Conditions.full(under).ifEmpty { null }, message?.let(::byMessage)).takeIf { it.isNotEmpty() }?.let { tips[id] = it.joinToString("\n") }
+            listOfNotNull(Conditions.full(under).ifEmpty { null }, message?.let(MessageName::by), boundary.shown?.let { it + if (boundary.why.isEmpty()) "" else ": ${boundary.why}" }).takeIf { it.isNotEmpty() }?.let { tips[id] = it.joinToString("\n") }
             return id
         }
 
