@@ -283,6 +283,19 @@ class ChangedSymbolMapperTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals("Range(long, List)", member.signature)
     }
 
+    /** DataEase's `AiToolProtocol.Definition`: one more value, and the old constructor is written out, so that its callers go on as before. */
+    fun testARecordsShortConstructorWrittenOutIsStillTheSame() {
+        val base = "package shop;\n\npublic record Range(long from, java.util.List<String> names) {\n    public Range { names = java.util.List.copyOf(names); }\n}\n"
+        val old = "public Range(long from, java.util.List<String> names) { this(from, names, 1); }"
+        val more = base.edit("names) {", "names, int step) {")
+        assertEquals(
+            listOf("Range.Range(long, List) MODIFIED", "Range.Range(long, List, int) ADDED", "class Range MODIFIED"),
+            map(base, more.edit("public Range {", "$old\n    public Range {")).summary(),
+        )
+        val long = base.edit("public Range {", "public Range(long from, java.util.List<String> names) {").edit("names = java", "this.from = from; this.names = java")
+        assertEquals("the long form", listOf("Range.Range(long, List) MODIFIED"), map(base, long).summary())
+    }
+
     fun testClassAnnotationChangeIsAClassChangeAndAnnotationsAreReported() {
         val base = BASE.edit("public class OrderService {", "@Service\npublic class OrderService {")
         val branch = BASE.edit("public class OrderService {", "@Service\n@Transactional\npublic class OrderService {")

@@ -224,6 +224,29 @@ class TourPanelTest : BasePlatformTestCase() {
         assertEquals("{ \"notes\": [ oops", Files.readString(root.resolve(tourPath)))
     }
 
+    /** A name wider than the tool window was cut off at its edge, without a "…" (seen on a Mac, phase 8). */
+    fun testInANarrowWindowTheStepsWholeNameShows() {
+        val long = member("shop.ProjectApplicationService", "getPlatformServiceIntegrationWithSyncOrDemand(String, boolean)", ChangeKind.ADDED)
+        panel.show(ready(FlowMap(emptyList(), listOf(ReadingItem(long, servicePath, ReadingSection.FLOW, "POST /sync", null)), Effort.score(1, 0, 0, 0))))
+        panel.next()
+        val title = "1. ProjectApplicationService.getPlatformServiceIntegrationWithSyncOrDemand(String, boolean)"
+        WholeText.withEachKindOfMetrics { WholeText.assertShown(panel, title, *(150..900 step 25).toList().toIntArray(), 300, 150) }
+        assertEquals("a wide window needs one line", listOf(title), WholeText.assertShown(panel, title, 2000))
+        // As wide as the method's name alone, in whatever font this computer has
+        val name = "getPlatformServiceIntegrationWithSyncOrDemand"
+        val text = WholeText.find(panel, title)
+        val width = text.widthOf(name) + 2000 - text.width
+        assertEquals("a new line starts after the class and before the brackets", listOf("1. ProjectApplicationService.", name, "(String, boolean)"), WholeText.assertShown(panel, title, width))
+    }
+
+    fun testInANarrowWindowTheWholePathOfTheTourFileShows() {
+        panel.show(ready())
+        panel.next()
+        answer = "Logs the order id."
+        panel.editNote()
+        WholeText.withEachKindOfMetrics { WholeText.assertShown(panel, panel.banner!!, 150, 300, 900, 300) }
+    }
+
     fun testEachStateOfTheComparisonIsShown() {
         panel.show(ReviewSnapshot.Comparing)
         assertEquals("Comparing with the base branch…", panel.title)

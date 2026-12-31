@@ -35,6 +35,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
  *   the method called)
  * @param file set on a row that only holds a file's changes in "Not on any flow" or "Tests": its path. No tick box
  * @param send a message to no listener that is known (phase 7c)
+ * @param boundary what changes on the way into the step, when a reason for it is known: "starts a transaction: @Transactional on the method"
  * @param changes on the row of "Not on any flow" or "Tests", how many changes are under it
  */
 data class FlowsRow(
@@ -51,6 +52,7 @@ data class FlowsRow(
     val file: String? = null,
     val changes: Int = 0,
     val send: UnlinkedSend? = null,
+    val boundary: String? = null,
 ) {
     /** The members a tick box on this row ticks: its own, a group's members, or none (no tick box). */
     val tickKeys: List<String>
@@ -110,17 +112,17 @@ object FlowsTree {
             }
 
         fun step(step: FlowStep): FlowsRow {
-            val children = step.sends.map { FlowsRow("$SENDS_TO ${it.message.text}", it.why, send = it) } + step.children.map(::step)
-            val message = step.byMessage?.let { "$BY_MESSAGE, ${it.text}" }
+            val children = step.sends.map { FlowsRow(it.message.sends(), it.why, send = it) } + step.children.map(::step)
+            val message = listOfNotNull(step.byMessage?.by(), step.boundary.shown).joinToString(" · ").ifEmpty { null }
             val item = step.change?.let { map.itemByKey[step.method.key] }
             val newCall = NEW_CALL.takeIf { step.newCall }
             val sql = SQL.takeIf { step.method.sql }
             return if (item != null) {
                 val detail = listOfNotNull(item.member.kind.label, message, newCall, sql).joinToString(" · ")
-                FlowsRow(FlowText.describe(item.member), detail, item, order[item.member.key], step.method, children = removedRows(step.removed) + children)
+                FlowsRow(FlowText.describe(item.member), detail, item, order[item.member.key], step.method, children = removedRows(step.removed) + children, boundary = step.boundary.full.takeIf { step.boundary.why.isNotEmpty() })
             } else {
                 val detail = listOfNotNull(message, newCall, "outside this project".takeIf { step.method.outsideProject }, sql).joinToString(" · ")
-                FlowsRow(step.method.display, detail, method = step.method, children = children)
+                FlowsRow(step.method.display, detail, method = step.method, children = children, boundary = step.boundary.full.takeIf { step.boundary.why.isNotEmpty() })
             }
         }
 
@@ -225,12 +227,6 @@ object FlowsTree {
 
     /** After a method its Modified or Signature-changed caller didn't call on the base. */
     const val NEW_CALL = "new call"
-
-    /** After a step that its caller doesn't call, but reaches with a message (phase 7c). */
-    const val BY_MESSAGE = "by message"
-
-    /** Before what a message is sent to when no listener is known. */
-    const val SENDS_TO = "sends to"
 
     /** After an SQL step: a statement of a mapper XML file, or a mapper method written with `@Select` and its siblings. */
     const val SQL = "SQL"

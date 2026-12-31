@@ -154,7 +154,7 @@ class HintsTreeTest {
             text(null, "IllegalStateException: boom", "# Guide\n\nBe kind.\n"),
         )
         assertEquals(
-            "No risk hints · none of the 11 rules found anything in the changed main code",
+            "No risk hints · none of the 13 rules found anything in the changed main code",
             text(emptyList(), null, null).lines().first(),
         )
     }

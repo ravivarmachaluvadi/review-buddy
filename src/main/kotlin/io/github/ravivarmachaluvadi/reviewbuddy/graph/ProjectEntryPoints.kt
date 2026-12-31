@@ -50,7 +50,7 @@ class ProjectEntryPoints(private val project: Project) {
         return EntryPointList(withSenders(found.values.toList()), readPsiInSmartMode(project, ::modulesWithMainCode))
     }
 
-    /** Phase 7c: each listener with who sends to it. Read file by file, as above; without a listener nothing is searched. */
+    /** Phase 7c: each listener with who sends to it, or publishes what it hears (phase 8a). Read file by file, as above; without a listener nothing is searched. */
     private fun withSenders(found: List<FoundEntryPoint>): List<FoundEntryPoint> {
         if (found.none { it.entryPoint.kind in LISTENERS }) return found
         val links = MessageLinks(project)
@@ -101,11 +101,11 @@ class ProjectEntryPoints(private val project: Project) {
         val annotations = JavaAnnotationIndex.getInstance()
         closure(EntryPointDetector.annotations) { name, first ->
             ProgressManager.checkCanceled()
-            // A team's own annotation can come from a library: only for one that carries a mapping are the libraries searched
-            val carries = !first || name in EntryPointDetector.carriedAnnotations
-            annotations.getAnnotations(name, project, if (carries) everywhere else main).mapNotNull { annotation ->
+            // A company's own annotation can come in a library. For names such as Bean or Before the libraries aren't searched: they have thousands
+            val scope = if (!first || name in EntryPointDetector.carriedAnnotations) everywhere else main
+            annotations.getAnnotations(name, project, scope).mapNotNull { annotation ->
                 add(annotation.containingFile?.virtualFile)
-                if (!carries) null else ((annotation.owner as? PsiModifierList)?.parent as? PsiClass)?.takeIf { it.isAnnotationType }?.name
+                ((annotation.owner as? PsiModifierList)?.parent as? PsiClass)?.takeIf { it.isAnnotationType }?.name
             }
         }
 
@@ -132,16 +132,16 @@ class ProjectEntryPoints(private val project: Project) {
     }
 
     private companion object {
-        val LISTENERS = setOf(EntryPointKind.KAFKA, EntryPointKind.RABBITMQ, EntryPointKind.JMS)
+        val LISTENERS = setOf(EntryPointKind.KAFKA, EntryPointKind.RABBITMQ, EntryPointKind.JMS, EntryPointKind.EVENT)
     }
+}
 
-    /** Calls [next] once for each name of [start] (true) and for each new name that gives (false), until there is none left. */
-    private fun closure(start: Collection<String>, next: (String, Boolean) -> Collection<String>) {
-        val seen = LinkedHashSet(start)
-        val queue = ArrayDeque(start.map { it to true })
-        while (queue.isNotEmpty()) {
-            val (name, first) = queue.removeFirst()
-            for (found in next(name, first)) if (seen.add(found)) queue += found to false
-        }
+/** Calls [next] once for each name of [start] (true) and for each new name that gives (false), until there is none left. */
+internal fun closure(start: Collection<String>, next: (String, Boolean) -> Collection<String>) {
+    val seen = LinkedHashSet(start)
+    val queue = ArrayDeque(start.map { it to true })
+    while (queue.isNotEmpty()) {
+        val (name, first) = queue.removeFirst()
+        for (found in next(name, first)) if (seen.add(found)) queue += found to false
     }
 }

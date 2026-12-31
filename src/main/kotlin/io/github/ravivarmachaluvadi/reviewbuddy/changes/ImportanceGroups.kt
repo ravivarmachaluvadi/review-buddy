@@ -17,7 +17,11 @@ enum class ImportanceGroup(val title: String) {
  */
 object ImportanceGroups {
 
-    private val testFolders = listOf("src/test/", "src/it/", "src/integrationTest/", "src/testFixtures/")
+    /**
+     * The folder below `src` that a build keeps test code in: `test`, `it`, and a team's own such as `integrationTest`, `testFixtures`, `test-integration`,
+     * `ext-test`, `dockerTest`. `integration` is one only beside `main`, as `src/integration/java`: a frontend can keep its code under that name.
+     */
+    private val testFolder = Regex("/src/(it|integration(?=/(java|kotlin|groovy|scala|resources)/)|([a-z0-9]+[-_])*tests?([-_A-Z][^/]*)?|[a-z0-9]+Tests?([-_A-Z][^/]*)?)/")
 
     /** A frontend's (or a script project's) test folder, at any depth: `tests/`, Jest's `__tests__/`. */
     private val testFolderNames = setOf("tests", "__tests__")
@@ -69,7 +73,7 @@ object ImportanceGroups {
 
     /**
      * Test code by its path. The Tests group and the flow engine ("tests are never entry points") use this same rule:
-     * - under a test folder: `src/test/`, `src/it/`, `src/integrationTest/`, `src/testFixtures/`, or a `tests/` or
+     * - under a test folder ([testFolder]): `src/test/`, `src/it/`, `src/integrationTest/`, `src/test-fixtures/`, or a `tests/` or
      *   `__tests__/` folder at any depth, but no package of that name under `src/main/java/` (phase 7m);
      * - named like a frontend test, anywhere: `*.test.*`, `*.spec.*` (JHipster keeps Angular specs under `src/main`);
      * - named like a JVM test (`*Test.java`, `*IT.java`, ...), except under `src/main/`: a class there named like a test
@@ -80,7 +84,7 @@ object ImportanceGroups {
         val fileName = normalized.substringAfterLast('/')
         val folders = mainCode.find(normalized)?.let { normalized.substring(0, it.range.first) } ?: normalized.substringBeforeLast('/')
         return when {
-            testFolders.any { normalized.contains("/$it") } -> true
+            testFolder.containsMatchIn(normalized) -> true
             folders.split('/').any { it in testFolderNames } -> true
             isFrontendTestName(fileName) -> true
             normalized.contains("/src/main/") -> false

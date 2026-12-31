@@ -10,7 +10,6 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.Condition
@@ -189,7 +188,13 @@ class FlowsToolbarTest : LightJavaCodeInsightFixtureTestCase() {
         val root = through(20, orders.root).copy(change = null)
         model.showForTests(ready.copy(flows = flows.copy(flows = listOf(orders.copy(root = root)))))
         val said = "1 of the entry points only through a call that can run any of 20 or more classes (OrderController.create): which one it runs isn't known, so it may not reach a change."
-        assertTrue(panel.headerText, said in StringUtil.unescapeXmlEntities(panel.headerText))
+        assertTrue(panel.headerText, said in panel.headerText)
+        WholeText.withEachKindOfMetrics { WholeText.assertShown(panel, said, 150, 300, 900, 300) }
+        WholeText.assertShown(panel, said, 900)
+        // One pixel too narrow for the method's name: it goes on after the dot, not between two letters
+        val text = WholeText.find(panel, said)
+        val width = text.widthOf("(OrderController.create):") - 1 + 900 - text.width
+        assertTrue(WholeText.assertShown(panel, said, width).any { it.endsWith("(OrderController.") })
     }
 
     /** Phase 6a: a long section starts with its classes folded, a short one open. A click on a class's row opens it. */

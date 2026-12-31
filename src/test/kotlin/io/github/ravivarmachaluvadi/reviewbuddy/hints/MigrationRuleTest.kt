@@ -4,15 +4,35 @@ package io.github.ravivarmachaluvadi.reviewbuddy.hints
 class MigrationRuleTest : HintTestCase() {
 
     private val v1 = "src/main/resources/db/migration/V1__create_orders.sql"
-    private val sql = "CREATE TABLE orders (id BIGINT PRIMARY KEY);"
+
+    /** Names no table, for the tests about how a file is run; which tables it changes has tests of its own below. */
+    private val sql = "CREATE VIEW open_orders AS SELECT * FROM orders;"
+    private val create = "CREATE TABLE orders (id BIGINT PRIMARY KEY);"
 
     private fun run(vararg files: HintInput) = hints(HintKind.MIGRATION, *files)
 
     fun testNewFlywayMigration() {
         assertEquals(
-            listOf("V2__add_discount.sql added: runs once on every database at the next deploy"),
+            listOf("V2__add_discount.sql added: runs once on every database at the next deploy. It changes orders"),
             run(changed("src/main/resources/db/migration/V2__add_discount.sql", null, "ALTER TABLE orders ADD discount INT;")),
         )
+    }
+
+    /** The Hints tab asks about them by a right-click: all of them, also those the text leaves out, and a renamed one by both its names. */
+    fun testAHintKnowsItsTables() {
+        fun tables(vararg files: HintInput) = all(*files).filter { it.kind == HintKind.MIGRATION }.map { it.tables }
+        val path = "src/main/resources/db/migration/V2__more.sql"
+        assertEquals(
+            listOf(listOf("carts", "old_orders", "orders", "a", "b", "c", "d", "e", "f")),
+            tables(changed(path, null, "ALTER TABLE old_orders RENAME TO orders; DROP TABLE carts;" + "abcdef".toList().joinToString("") { "CREATE TABLE $it (id INT);" })),
+        )
+        assertEquals("made anew", listOf(listOf("Orders")), tables(changed(path, null, "DROP TABLE Orders; CREATE TABLE orders (id INT);")))
+        assertEquals(
+            "kept aside, and made anew: once each", listOf(listOf("orders", "orders_old")),
+            tables(changed(path, null, "ALTER TABLE orders RENAME TO orders_old; CREATE TABLE orders (id INT);")),
+        )
+        assertEquals("only what the edit is about", listOf(listOf("refunds")), tables(changed(path, create, "$create CREATE TABLE refunds (id INT);")))
+        assertEquals("no table named", listOf(emptyList<String>()), tables(changed(path, null, "SELECT 1;")))
     }
 
     /**
@@ -32,8 +52,8 @@ class MigrationRuleTest : HintTestCase() {
 
     fun testEditedFlywayMigration() {
         assertEquals(
-            listOf("V1__create_orders.sql edited: databases that already ran it fail Flyway's checksum check"),
-            run(changed(v1, sql, "CREATE TABLE orders (id BIGINT PRIMARY KEY, total INT);")),
+            listOf("V1__create_orders.sql edited: databases that already ran it fail Flyway's checksum check. The edited part creates orders"),
+            run(changed(v1, create, "CREATE TABLE orders (id BIGINT PRIMARY KEY, total INT);")),
         )
     }
 
@@ -94,9 +114,29 @@ class MigrationRuleTest : HintTestCase() {
 
     fun testEditedLiquibaseChangelog() {
         assertEquals(
-            listOf("db.changelog-master.yaml edited: Liquibase fails on any changeSet that already ran and was changed"),
-            run(changed("src/main/resources/db/changelog/db.changelog-master.yaml", "databaseChangeLog: []", "databaseChangeLog:\n  - include: {file: a.sql}")),
+            listOf("orders.yaml edited: Liquibase fails on any changeSet that already ran and was changed"),
+            run(changed("src/main/resources/db/changelog/orders.yaml", "databaseChangeLog: []", "databaseChangeLog:\n  - changeSet: {id: 1, author: a}")),
         )
+    }
+
+    /** OpenELIS adds a line to such a list with every migration: no changeSet stands in it, so none of its own can fail or run again. */
+    fun testALiquibaseFileThatOnlyListsOthers() {
+        val folder = "src/main/resources/liquibase/3.6.x.x"
+        fun list(vararg files: String) = "<databaseChangeLog>" + files.joinToString("") { "<include file=\"$it\"/>" } + "</databaseChangeLog>"
+        val edited = "edited: only lists other changelogs; one added to the list runs once on every database at the next deploy"
+        assertEquals(listOf("base.xml $edited"), run(changed("$folder/base.xml", list("a.xml"), list("a.xml", "b.xml"))))
+        assertEquals(
+            listOf("db.changelog-master.yaml $edited"),
+            run(changed("src/main/resources/db/changelog/db.changelog-master.yaml", "databaseChangeLog: []", "databaseChangeLog:\n  - includeAll: {path: sql/}")),
+        )
+        assertEquals(
+            listOf("base.xml moved from $folder: only lists other changelogs, so no changeSet of its own runs again"),
+            run(changed("$folder/new/base.xml", list("a.xml"), list("a.xml"), basePath = "$folder/base.xml")),
+        )
+        val both = "<databaseChangeLog><include file='a.xml'/><changeSet id='1' author='a'/></databaseChangeLog>"
+        val fails = "base.xml edited: Liquibase fails on any changeSet that already ran and was changed"
+        assertEquals("it has a changeSet too", listOf(fails), run(changed("$folder/base.xml", both, "$both ")))
+        assertEquals("its changeSet was taken out", listOf(fails), run(changed("$folder/base.xml", both, list("a.xml"))))
     }
 
     fun testMovedLiquibaseChangelog() {
@@ -106,12 +146,69 @@ class MigrationRuleTest : HintTestCase() {
         )
     }
 
+    /** ORCID keeps its changelogs in `db/updates/`: Liquibase asks for no folder, so the text says what the file is. A list of other files changes nothing by itself. */
+    fun testAChangelogInAFolderOfItsOwnName() {
+        fun log(inside: String) = "<?xml version='1.0'?>\n<databaseChangeLog xmlns='http://www.liquibase.org/xml/ns/dbchangelog'>$inside</databaseChangeLog>"
+        val phone = log("<changeSet id='1' author='a'><createTable tableName='recovery_phone'><column name='id' type='bigint'/></createTable></changeSet>")
+        val path = "orcid-persistence/src/main/resources/db/updates/create_phone_table.xml"
+        assertEquals(
+            listOf("create_phone_table.xml added: runs once on every database at the next deploy. It creates recovery_phone"),
+            run(changed(path, null, phone)),
+        )
+        assertEquals("deleted", listOf("create_phone_table.xml deleted: databases that ran it keep its changes. It creates recovery_phone"), run(changed(path, phone, null)))
+        assertEquals(
+            "a list of others", emptyList<String>(),
+            run(changed("orcid-persistence/src/main/resources/db-master.xml", log("<include file='/db/updates/a.xml'/>"), log("<include file='/db/updates/a.xml'/><include file='/db/updates/b.xml'/>"))),
+        )
+        assertEquals("another XML file", emptyList<String>(), run(changed("src/main/resources/db/updates/beans.xml", null, "<beans><bean id='changeSet' class='databaseChangeLog'/></beans>")))
+    }
+
     fun testSqlOutsideTheMigrationFoldersIsQuiet() {
         assertEquals(emptyList<String>(), run(changed("src/main/resources/sql/monthly-report.sql", "SELECT 1;", "SELECT 2;")))
     }
 
     fun testTestDataMigrationIsQuiet() {
         assertEquals(emptyList<String>(), run(changed("src/test/resources/db/migration/V9__test_orders.sql", null, "INSERT INTO orders VALUES (1);")))
+    }
+
+    // Phase 8e: the tables a migration is about. How SQL is read is in TableNamesTest.
+
+    /** A deleted file is told by what it did; a repeatable one runs whole again, however small the edit. */
+    fun testTheTablesOfADeletedMovedAndRepeatableMigration() {
+        val folder = "src/main/resources/db/migration"
+        assertEquals(
+            listOf("V1__create_orders.sql deleted: databases that ran it keep its changes, and Flyway reports it as missing. It creates orders"),
+            run(changed(v1, create, null)),
+        )
+        assertEquals(
+            listOf("V1__a.sql renamed from V1__b.sql: databases that already ran it fail Flyway's validation. It creates orders"),
+            run(changed("$folder/V1__a.sql", create, create, basePath = "$folder/V1__b.sql")),
+        )
+        val rates = "DELETE FROM rates;\nINSERT INTO taxes VALUES (1);"
+        assertEquals(
+            listOf("R__rates.sql changed: runs again on every database at the next deploy. It changes rows of rates, taxes"),
+            run(changed("$folder/R__rates.sql", rates, rates.replace("1", "2"))),
+        )
+    }
+
+    fun testAnEditOfACommentNamesNoTable() {
+        assertEquals(
+            listOf("V1__create_orders.sql edited: databases that already ran it fail Flyway's checksum check"),
+            run(changed(v1, create, "-- the shop's orders\n$create")),
+        )
+    }
+
+    fun testTheTablesOfALiquibaseChangelogAndAJavaMigration() {
+        val log = "<databaseChangeLog><changeSet id='1' author='a'><addColumn tableName='orders'><column name='x' type='int'/></addColumn></changeSet></databaseChangeLog>"
+        assertEquals(
+            listOf("orders.xml added: runs once on every database at the next deploy. It changes orders"),
+            run(changed("src/main/resources/db/changelog/orders.xml", null, log)),
+        )
+        val java = "package db.migration; class V2__x { void migrate(Context c) throws Exception { c.statement().execute(\"DROP TABLE carts\"); } }"
+        assertEquals(
+            listOf("V2__x.java added: runs once on every database at the next deploy. It drops carts"),
+            run(changed("src/main/java/db/migration/V2__x.java", null, java)),
+        )
     }
 
     // Phase 4h-3: hand-written upgrade scripts (apache/dolphinscheduler's `sql/upgrade/<version>_schema/<database>/`), run
@@ -124,8 +221,8 @@ class MigrationRuleTest : HintTestCase() {
     fun testUpgradeScriptAdded() {
         assertEquals(
             listOf(
-                "3.5.0_schema/mysql/dolphinscheduler_ddl.sql added: an upgrade script, runs once on each database when it is upgraded to this version",
-                "3.5.0_schema/postgresql/dolphinscheduler_ddl.sql added: an upgrade script, runs once on each database when it is upgraded to this version",
+                "3.5.0_schema/mysql/dolphinscheduler_ddl.sql added: an upgrade script, runs once on each database when it is upgraded to this version. It changes t_ds_task_instance",
+                "3.5.0_schema/postgresql/dolphinscheduler_ddl.sql added: an upgrade script, runs once on each database when it is upgraded to this version. It changes t_ds_task_instance",
             ),
             run(
                 changed("$upgrade/3.5.0_schema/mysql/dolphinscheduler_ddl.sql", null, ddl),
@@ -136,7 +233,7 @@ class MigrationRuleTest : HintTestCase() {
 
     fun testUpgradeScriptEdited() {
         assertEquals(
-            listOf("3.5.0_schema/mysql/dolphinscheduler_dml.sql edited: if this version is already released, databases upgraded past it don't run it again and miss this change"),
+            listOf("3.5.0_schema/mysql/dolphinscheduler_dml.sql edited: if this version is already released, databases upgraded past it don't run it again and miss this change. The edited part changes rows of t"),
             run(changed("$upgrade/3.5.0_schema/mysql/dolphinscheduler_dml.sql", "UPDATE t SET a = 1;", "UPDATE t SET a = 2;")),
         )
     }
@@ -144,8 +241,8 @@ class MigrationRuleTest : HintTestCase() {
     fun testUpgradeScriptDeletedOrMoved() {
         assertEquals(
             listOf(
-                "3.4.0_schema/mysql/dolphinscheduler_dml.sql deleted: databases upgraded past it keep its changes; databases upgraded later don't get them",
-                "3.5.0_schema/mysql/dolphinscheduler_ddl.sql moved from 3.4.0_schema/mysql/dolphinscheduler_ddl.sql: a database runs it again or never, depending on the version it was upgraded to",
+                "3.4.0_schema/mysql/dolphinscheduler_dml.sql deleted: databases upgraded past it keep its changes; databases upgraded later don't get them. It changes rows of t",
+                "3.5.0_schema/mysql/dolphinscheduler_ddl.sql moved from 3.4.0_schema/mysql/dolphinscheduler_ddl.sql: a database runs it again or never, depending on the version it was upgraded to. It changes t_ds_task_instance",
             ),
             run(
                 changed("$upgrade/3.4.0_schema/mysql/dolphinscheduler_dml.sql", "UPDATE t SET a = 1;", null),
@@ -157,7 +254,7 @@ class MigrationRuleTest : HintTestCase() {
     /** Flyway's naming wins over the folder: Flyway runs that file, not the project's upgrade tool. */
     fun testAFlywayFileInAnUpgradeFolderStaysFlyway() {
         assertEquals(
-            listOf("V3__orders.sql added: runs once on every database at the next deploy"),
+            listOf("V3__orders.sql added: runs once on every database at the next deploy. It changes t_ds_task_instance"),
             run(changed("src/main/resources/upgrade/V3__orders.sql", null, ddl)),
         )
     }

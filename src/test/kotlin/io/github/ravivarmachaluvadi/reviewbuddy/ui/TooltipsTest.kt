@@ -81,7 +81,7 @@ class TooltipsTest : BasePlatformTestCase() {
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
         val rows = UIUtil.findComponentsOfType(panel, JTree::class.java).flatMap { tree ->
             PlatformTestUtil.expandAll(tree)
-            (0 until tree.rowCount).map { tree.cellRenderer.getTreeCellRendererComponent(tree, tree.getPathForRow(it).lastPathComponent, false, true, true, it, false) as JComponent }.map { it.toolTipText }
+            (0 until tree.rowCount).map { (tree.cellRenderer.getTreeCellRendererComponent(tree, tree.getPathForRow(it).lastPathComponent, false, true, true, it, false) as JComponent).toolTipText }
         } + UIUtil.findComponentsOfType(panel, JTable::class.java).flatMap { table ->
             (0 until table.rowCount).flatMap { row -> (0 until table.columnCount).map { (table.prepareRenderer(table.getCellRenderer(row, it), row, it) as JComponent).toolTipText } }
         } + UIUtil.findComponentsOfType(panel, JList::class.java).flatMap { list -> listRows(list) }

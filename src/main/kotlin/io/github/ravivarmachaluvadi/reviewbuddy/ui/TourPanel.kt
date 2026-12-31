@@ -20,7 +20,6 @@ import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.SimpleToolWindowPanel
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -88,8 +87,8 @@ class TourPanel(
 
     private val header = JBLabel().apply { border = JBUI.Borders.empty(6, 8, 2, 8) }
     private val aboutText = wrapped().apply { font = JBUI.Fonts.label().asItalic() }
-    private val bannerLabel = JBLabel(AllIcons.General.Warning).apply { border = JBUI.Borders.empty(2, 8) }
-    private val stepTitle = JBLabel().apply { border = JBUI.Borders.empty(6, 8, 0, 8) }
+    private val bannerRow = WrappedRow(WrappedText(code = true) { UIUtil.getLabelForeground() }, AllIcons.General.Warning, JBUI.Borders.empty(2, 8))
+    private val stepTitle = WrappedRow(WrappedText(bold = true, code = true) { UIUtil.getLabelForeground() }, border = JBUI.Borders.empty(6, 8, 0, 8))
     private val stepWhere = JBLabel().apply {
         border = JBUI.Borders.empty(0, 8)
         foreground = UIUtil.getContextHelpForeground()
@@ -140,7 +139,7 @@ class TourPanel(
     init {
         val top = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            listOf<JComponent>(header, aboutText, bannerLabel, stepTitle, stepWhere, noteText).forEach {
+            listOf<JComponent>(header, aboutText, bannerRow, stepTitle, stepWhere, noteText).forEach {
                 it.alignmentX = LEFT_ALIGNMENT
                 add(it)
             }
@@ -420,7 +419,7 @@ class TourPanel(
         card = emptyList()
         setHeader(text, detail)
         aboutText.isVisible = false
-        bannerLabel.isVisible = false
+        bannerRow.isVisible = false
         listOf(stepTitle, stepWhere, noteText).forEach { it.isVisible = false }
         updatingList = true
         listModel.clear()
@@ -469,12 +468,12 @@ class TourPanel(
         val about = TourText.about(tour)
         aboutText.text = about.orEmpty()
         aboutText.isVisible = about != null
-        bannerLabel.text = banner?.let { "<html>${StringUtil.escapeXmlEntities(it)}</html>" }
-        bannerLabel.isVisible = banner != null
+        bannerRow.text.text = banner.orEmpty()
+        bannerRow.isVisible = banner != null
 
         val step = current?.let(tour.steps::getOrNull)
         stepTitle.isVisible = card.isNotEmpty()
-        stepTitle.text = card.firstOrNull()?.let { "<html><b>${StringUtil.escapeXmlEntities(it)}</b></html>" }
+        stepTitle.text.text = card.firstOrNull().orEmpty()
         stepWhere.isVisible = step != null
         stepWhere.text = card.getOrNull(1)
         noteText.isVisible = step != null

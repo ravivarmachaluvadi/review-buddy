@@ -1,5 +1,6 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.ui
 
+import com.intellij.ide.ActivityTracker
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.psi.PsiDocumentManager
@@ -81,6 +82,14 @@ class EntryPointsPanelTest : LightJavaCodeInsightFixtureTestCase() {
         shownOrHidden(true)
         PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
         assertEquals("the same list again: nothing changed", 1, panel.searches)
+    }
+
+    /** IntelliJ asks a toolbar's buttons again only after a key or a click: the first click on "Copy as Text" did nothing (seen in the test IDE). */
+    fun testTheToolbarIsAskedAgainWhenTheListArrives() {
+        shownOrHidden(true)
+        val before = ActivityTracker.getInstance().count
+        await("the entry points weren't found") { !panel.searching }
+        assertTrue("the buttons stay grey", ActivityTracker.getInstance().count > before)
     }
 
     fun testBeansAndExceptionHandlersAreClosedAtFirst() {

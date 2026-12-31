@@ -85,20 +85,18 @@ class ComplexFlowKindsTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(listOf("GET /run: Web.run → Mails.send → Mails.build"), up("Mails.build"))
     }
 
-    /** Spring gives an event to its listener by type: no call says so, so the listener is where its own flow starts, and the sender's says that it sends. */
-    fun testAnApplicationEventsListenerStartsItsOwnFlow() {
+    /** Spring gives an event to its listener by type: no call says so. The listener starts a flow of its own, and stands in the one that publishes. */
+    fun testAnApplicationEventsListenerIsPartOfBothFlows() {
         add(
             "public class Paid { }",
             "public class Bills { @org.springframework.context.event.EventListener public void on(Paid paid) { print(); } void print() { int x = 1; } }",
         )
-        myFixture.addFileToProject("org/springframework/context/ApplicationEventPublisher.java", "package org.springframework.context; public interface ApplicationEventPublisher { void publishEvent(Object event); }")
         controller("bus.publishEvent(new Paid());", "private org.springframework.context.ApplicationEventPublisher bus;")
-        assertEquals(1, up("Bills.print").size)
-        assertTrue(up("Bills.print").single().endsWith(": Bills.on → Bills.print"))
+        assertEquals(listOf("Event Paid: Bills.on → Bills.print", "GET /run: Web.run → Bills.on → Bills.print"), up("Bills.print").sorted())
         val graph = CallGraphBuilder(project).also { it.calleesDown(method("Web.run")) }
-        val said = UnlinkedSend(MessageName("event Paid"), "the listeners of an application's own events aren't looked for; each has a flow of its own")
-        assertEquals(listOf(said), graph.unlinkedSends["shop.Web#run()"])
-        assertEquals(said, CallSequenceBuilder(project, 1).build(method("Web.run")).events.filterIsInstance<SeqSend>().single().send)
+        assertEquals(emptyMap<String, List<UnlinkedSend>>(), graph.unlinkedSends)
+        val heard = CallSequenceBuilder(project, 1).build(method("Web.run")).events.filterIsInstance<SeqCall>().single()
+        assertEquals("Bills.on" to MessageName("Paid", event = true), heard.method.display to heard.message)
     }
 
     fun testACircleEndsAndBothEntryPointsAreFound() {
