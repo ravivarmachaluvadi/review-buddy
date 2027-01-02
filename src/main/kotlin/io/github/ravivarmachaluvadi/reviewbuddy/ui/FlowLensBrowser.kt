@@ -64,7 +64,8 @@ internal interface DiagramView {
  * - Only local addresses (`file:`, `data:`, `blob:`, `about:`) are let through: everything Flow Lens needs is inside the
  *   file, so anything else would be a request to the network. Each load writes the count to idea.log.
  * - Every frame is copied whole ([WholeFrames]), so zooming leaves nothing of the earlier picture behind.
- * - A gentle pinch on a touchpad counts in versions of IntelliJ that drop small wheel steps ([WheelSteps]).
+ * - A gentle pinch on a touchpad counts in versions of IntelliJ that drop small wheel steps ([WheelSteps]); on a Mac a pinch is no
+ *   wheel step but a gesture of its own ([PinchZoom]).
  * - It follows the IDE's light or dark theme.
  * - A diagram handed in while the tab is hidden (a flow picked in the Flows tab) is drawn when the tab shows again:
  *   drawn while hidden, the old drawing stayed under the new one (Chromium holds back a hidden page's animation frames).
@@ -99,7 +100,7 @@ internal class FlowLensBrowser(parent: Disposable, private val onHit: (DiagramHi
     private val requests = AtomicInteger()
     private val blocked = AtomicInteger()
 
-    override val component: JComponent get() = browser.component
+    override val component: JComponent = PinchZoom(browser.component) { factor, at -> runScript(DiagramBridge.pinchScript(factor, at.x, at.y)) }
 
     init {
         Disposer.register(parent) { disposed = true }

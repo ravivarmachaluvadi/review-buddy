@@ -132,7 +132,7 @@ public page doesn't change.
 | `tour` | The steps of the tour, and the author's notes in `.reviewbuddy/tours/` | none |
 | `review` | Which steps are ticked, saved for each branch with a fingerprint of the code | `PersistentStateComponent` |
 | `settings` | What the branch is compared with, for each project | `PersistentStateComponent` |
-| `ui` | The tool window and its eight tabs, the Flow Lens host, the markers beside the code, the "Flow from here" action | `ToolWindowFactory`, `JBCefBrowser`, `LineMarkerProvider` |
+| `ui` | The tool window and its eight tabs (a ninth, Table, when it is asked for), the Flow Lens host, the markers beside the code, the right-click actions | `ToolWindowFactory`, `JBCefBrowser`, `LineMarkerProvider` |
 
 The add-on "Review Buddy AI" is a plugin and a Gradle module of its own (`ai/`, package `reviewbuddy.ai`): the question and its preview, the model
 servers, the kept answers and the tools for agents. The main plugin knows nothing about it.
@@ -185,6 +185,10 @@ name, such as `src/functionalTest/`: its changes are listed as main code.
 - `main` methods
 - since phase 7h: GraphQL, gRPC, WebSocket and RSocket messages, SQS, Pulsar, Spring Cloud Stream, Quartz, Spring Batch, start-up code
   (`CommandLineRunner`, `@PostConstruct` and the like), servlets, and listeners written as a class (`MessageListener`, `ApplicationListener`)
+- since phase 8b: tools an AI calls (`@Tool`, `@McpTool`), actuator operations, RocketMQ, XXL-Job, Guava's `@Subscribe`, and aspects. Their names are
+  common ones, so the import has to say whose they are (`isSurely`). An annotation of a team's own that carries a known one counts as that one
+  (`EntryPointDetector.way`), with the values `@AliasFor` hands on. What Spring's own annotations carry isn't looked at: to Spring a
+  `@KafkaListener` is a `@MessageMapping` too
 - a method nothing in the project calls that overrides or implements a library's method, such as Kubernetes'
   `Reconciler.reconcile` (not Java's own, such as `Runnable.run`)
 
@@ -206,6 +210,30 @@ have a `main`, and reads only those, each in a read action of its own. `EntryPoi
 - The same configuration key without one certain value links only inside one application.
 - A listener stays an entry point, and its senders are followed as well. Tests don't follow messages.
 - AI and agents get the configuration's key, not its value.
+
+**From an event to who hears it (phase 8a).** `EventLinks` does the same for `publishEvent`, by type instead of by name, with Spring's own rules. They were tried with Spring 5.3, 6.0, 6.1,
+6.2 and 7.0: 48 events and some 50 listeners to each, many of them generic, some wrapped by hand. Brackets have to be the same, and count as forgotten in an object made with `new Changed<>(…)`. What a listener adds (after the commit, in another thread, only for some events) is `MessageName.how` and `Sent.conditions`.
+A listener of every event gets no link: a step from each event to a logger says nothing.
+
+**Transactions and threads (phase 8d).** Three things decide what changes on the way into a step, and each has one file:
+
+- `Transactions`: what Spring does around a method, by its annotations and Spring's order of looking for them. It knows nothing about calls.
+- `CallWay`: how a call gets there: on another object or the own one, and through whom (a thread, a template, a listener, somebody unknown).
+- `Boundaries`: the two together with what was open before. It is pure: it asks nothing about the code, so the same rules serve the flows, the diagrams and Flow from here.
+
+What isn't known says nothing. A function kept in a variable or given to the project's own code may run anywhere, so below it only "starts a transaction if none is open" is left.
+`CallsInTransactions` then looks for calls to other services (`OutsideCalls`) on the flows. It reads a method's body only where a transaction is open and the branch changed something
+on that way, so that old code gives no hints.
+
+Both were compared with lists made by javac for seven public projects. All 3,738 methods with code that have a transaction were found, and all 268 calls on the own
+object. For two the settings differed: the list had missed that the overridden method comes before the class.
+
+The rules were tried with Spring 5.3, 6.2 and 7.0 and a database, 71 cases each. One was wrong before: after a commit the old transaction is still there, and a plain `@Transactional`
+joins it (`Transaction.Open.OVER`). With JTA a new one would start; that isn't told apart. An event that is published then was tried the same way, in 7 places with 6 listeners
+each: from inside a listener after the commit it doesn't reach a second one (`TOLD`), and a plain `@Transactional` between them makes no difference (`JOINED`).
+
+**A method named by reflection (phase 8c).** `NamedMethods` looks for the name in quotes inside `getMethod` and its relatives, never elsewhere: `@PostMapping("copy")` says nothing about a
+`copy()`. It never makes a step, since in 64 of 136 places in public projects nothing tells the class. It says so at a dead end, and as a hint when the method is deleted.
 
 **Which version of a method runs (phase 7j).** `CallTargets.runs` and `mayRun` are the one rule for the walks up and down, "Flow from here",
 "How work gets here", the tests and the caller counts. IntelliJ's reference search also reports calls of other versions, so its answer is
@@ -407,7 +435,7 @@ reasons, the plugin labels it "may be called dynamically".
    - A tree of entry point → steps → changed methods.
    - Double-click a step to open it; a diff action shows it against base.
    - Reviewed ticks with progress.
-   - Goes on from a sender to its listeners, "by message"; a send without a link says why (phase 7c).
+   - Goes on from a sender to its listeners, "by message"; a send without a link says why (phase 7c). So for an application's own events, "by event" (phase 8a).
    - Only ways that can happen (phase 7e): `CallTargets` answers for Flows, "How work gets here" and "What to test" which implementations
      a call can mean, by the class it is made on and its type arguments.
    - A way can be impossible although each of its steps is right. So every walk takes along which classes the object can be (`Receivers`, phase
@@ -424,10 +452,12 @@ reasons, the plugin labels it "may be called dynamically".
      - public signature changed, with its caller count;
      - public method or class deleted. The hint names the module and the file it was in, also when git takes that file for a renamed one (`Hint.basePath`, phase 7r);
      - `@Transactional` added, removed or self-invoked (by name and number of values: the rules read text, so "may call" where that fits two methods);
+     - a call to another service while a transaction is open (phase 8d), found on the flows;
+     - a deleted method that a call by reflection still names (phase 8c);
      - repository/query method changed;
      - new outbound call (RestTemplate, WebClient, Feign);
      - Kafka listener or topic changed;
-     - Flyway or Liquibase migration changed;
+     - Flyway or Liquibase migration changed, with the tables it is about (phase 8e);
      - empty `catch`;
      - new config key;
      - changed dependency version (phase 6c).
@@ -465,7 +495,11 @@ reasons, the plugin labels it "may be called dynamically".
    - Looked for in the background when the tab is opened, never before.
    - Filter, open, "Flow from here", Copy as Text; what the branch shown changes or reaches is marked.
    - Beans and exception handlers are closed at first. The header says what can't be seen.
-9. **AI summary (off by default).** An "Explain this flow" button.
+9. **Table** (phase 8e). Every place in the main code that uses one table of the database.
+   - Asked for with a right-click ("Who Uses This Table"; on a migration's hint one line for each of its tables) or typed. The tab isn't there before the first question.
+   - Writes, reads, and what goes through the entity; what the branch changes is marked. Says "found in the code", never "nobody uses it".
+   - From the text only: IntelliJ's index of words gives the files, each is read once. No connection to a database.
+10. **AI summary (off by default).** An "Explain this flow" button.
    - Sends only that flow's changed methods and their diff, and shows a preview of what will
      be sent first. Since phase 6d also the unchanged methods between two changed ones, unless switched off.
    - What comes from the repository stands between two marks, as data (phase 6d).

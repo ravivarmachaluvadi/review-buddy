@@ -9,7 +9,12 @@ import io.github.ravivarmachaluvadi.reviewbuddy.diff.ChangedFile
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.CompareScope
 import io.github.ravivarmachaluvadi.reviewbuddy.diff.FileChangeStatus
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EffortScore
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPoint
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPointKind
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.Flow
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowMap
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.FlowStep
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.MethodNode
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangeKind
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.ChangedMember
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.MemberType
@@ -61,6 +66,46 @@ class OverviewSummaryTest {
         val flows = FlowMap(emptyList(), emptyList(), EffortScore(1, 0.0, ""), notRead = listOf("1 Kotlin file: calls and tests in it aren't found", "A.java has syntax errors"))
         assertEquals("Not read: 1 Kotlin file: calls and tests in it aren't found | A.java has syntax errors", text(ready(diff(main), main, flows = flows)).lines().last())
     }
+
+    private fun flow(path: String?) = Flow(EntryPoint(EntryPointKind.HTTP, "GET /a"), FlowStep(MethodNode("shop.A#a()", "A.a", path, 3), null, emptyList()))
+
+    private fun modules(files: List<String>, starts: List<String?>?): String {
+        val changed = files.map { file(it) }.toTypedArray()
+        val flows = starts?.let { all -> FlowMap(all.map(::flow), emptyList(), EffortScore(1, 0.0, "")) }
+        return OverviewSummary.rows(ready(diff(*changed), *changed, flows = flows)).filter { it.label == "Modules" }.joinToString("\n") { it.lines.joinToString("\n") }
+    }
+
+    /** Phase 8g: a change in a shared module is met in modules its files don't name. */
+    @Test
+    fun theModulesTouchedAndTheOnesItsFlowsStartIn() {
+        assertEquals(
+            "Touches 2: shop-core, shop-rest\nIts flows start in 1 other: shop-app",
+            modules(listOf("shop-rest/src/main/java/A.java", "shop-core/src/main/java/B.java", "shop-core/src/main/resources/b.yml"), listOf("c:/X/shop-app/src/main/java/C.java", "C:/x/shop-rest/src/main/java/A.java", "C:/x/shop-app/src/main/java/D.java")),
+        )
+        assertEquals("Touches 1: a\nIts flows start in 2 others: b, c", modules(listOf("a/src/A.java"), listOf("c:/X/c/src/C.java", "C:/x/b/src/B.java")))
+        assertEquals("before the flows are there", "Touches 2: a, b", modules(listOf("b/src/B.java", "a/src/A.java"), null))
+    }
+
+    /** Tests, documents and scripts touch no module; what lies outside the repository isn't one of its. */
+    @Test
+    fun whatIsNoModule() {
+        assertEquals("", modules(listOf("a/src/main/java/A.java", "a/src/main/java/B.java"), listOf("C:/x/a/src/main/java/A.java")))
+        assertEquals("", modules(listOf("a/src/main/java/A.java", "b/src/test/java/BTest.java", "docs/read.md"), listOf(null, "C:/xy/b/src/main/java/B.java")))
+        assertEquals("", modules(listOf("docs/read.md"), listOf("C:/x/a/src/main/java/A.java", "C:/x/b/src/main/java/B.java")))
+    }
+
+    @Test
+    fun modulesOfOneName() {
+        assertEquals("Touches 3: api/impl, core, web/impl", modules(listOf("api/impl/src/A.java", "web/impl/src/B.java", "core/src/C.java"), emptyList()))
+        assertEquals("one is inside the other's folder", "Touches 2: a/impl, impl", modules(listOf("impl/src/A.java", "a/impl/src/B.java"), emptyList()))
+        assertEquals("the repository's own code beside a module's", "Touches 2: tools, x", modules(listOf("src/main/java/A.java", "tools/src/B.java"), emptyList()))
+    }
+
+    @Test
+    fun manyModulesAreCounted() = assertEquals(
+        "Touches 6: m1, m2, m3, m4, m5 and 1 more\nIts flows start in 5 others: n1, n2, n3, n4, n5",
+        modules((1..6).map { "m$it/src/A.java" }, (1..5).map { "C:/x/n$it/src/A.java" }),
+    )
 
     /** One of each reads as one, and what isn't there has no row. */
     @Test

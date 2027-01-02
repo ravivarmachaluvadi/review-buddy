@@ -18,12 +18,11 @@ internal object TreeTabs {
     /** A bigger tree starts with only its first level showing. */
     private const val EXPAND_ALL_UP_TO = 300
 
-    /** The lines above it: a bold one, a grey one, and a plain one. An empty one is left out. */
-    fun header(title: String, detail: String, note: String = ""): String {
+    /** The lines above it: a bold one and a grey one. An empty one is left out. Lines with names of the code: [WrappedHeader]. */
+    fun header(title: String, detail: String): String {
         val grey = ColorUtil.toHex(UIUtil.getContextHelpForeground())
         val second = if (detail.isEmpty()) "" else "<br><span style='color:#$grey'>${StringUtil.escapeXmlEntities(detail)}</span>"
-        val third = if (note.isEmpty()) "" else "<br>${StringUtil.escapeXmlEntities(note)}"
-        return "<html><b>${StringUtil.escapeXmlEntities(title)}</b>$second$third</html>"
+        return "<html><b>${StringUtil.escapeXmlEntities(title)}</b>$second</html>"
     }
 
     /** Unfolds [tree], just filled, as far as its size allows. */

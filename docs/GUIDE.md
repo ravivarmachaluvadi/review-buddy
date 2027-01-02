@@ -14,6 +14,7 @@ yourself.
 | Can something lead me through the changes one by one? | **Tour** tab | [Tour](#tour) |
 | What does this method do, and how does work get to it? | **Flow from here** tab | [Flow from here](#flow-from-here) |
 | Where does work come in, in the whole project? | **Entry points** tab | [Entry points](#entry-points) |
+| Which code uses this table of the database? | **Table** tab | [Table](#table) |
 | What is in one commit, or in what I haven't committed? | **Compare with** | [Only a part of the branch](#only-a-part-of-the-branch) |
 | Did the branch change the method I am looking at? | Icon beside the code | [Icons in the editor](#icons-in-the-editor) |
 | Can an AI explain a flow to me? | Optional add-on | [The AI add-on](#the-ai-add-on) |
@@ -55,7 +56,7 @@ You need IntelliJ IDEA 2025.2 or newer. Both plugins are checked against 2025.2.
 
 ### Get the zips
 
-The quick way: download `ReviewBuddy-1.1.0.zip` from the [releases page](https://github.com/ravivarmachaluvadi/review-buddy/releases). Your browser may unpack it by itself; the plugin needs the zip.
+The quick way: download `ReviewBuddy-1.2.0.zip` from the [releases page](https://github.com/ravivarmachaluvadi/review-buddy/releases). Your browser may unpack it by itself; the plugin needs the zip.
 
 Or build it yourself:
 
@@ -68,14 +69,14 @@ build downloads over 1 GB.
 
 | Plugin | Zip, in `%LOCALAPPDATA%\ReviewBuddy\` |
 |---|---|
-| Review Buddy | `build\distributions\ReviewBuddy-1.1.0.zip` |
-| Review Buddy AI (optional) | `build-ai\distributions\ReviewBuddyAI-1.1.0.zip` |
+| Review Buddy | `build\distributions\ReviewBuddy-1.2.0.zip` |
+| Review Buddy AI (optional) | `build-ai\distributions\ReviewBuddyAI-1.2.0.zip` |
 
 ### Install Review Buddy
 
 1. In IntelliJ, open **Settings** and choose **Plugins**.
 2. Click the gear icon at the top, then **Install Plugin from Disk…**
-3. Pick `ReviewBuddy-1.1.0.zip`. Don't unpack it.
+3. Pick `ReviewBuddy-1.2.0.zip`. Don't unpack it.
 4. Press **OK**. The first install needs no restart.
 
 ![The gear menu on the Plugins page, with "Install Plugin from Disk…"](images/guide-install.png)
@@ -84,7 +85,7 @@ You now have an icon called **Review Buddy** on the right edge of the window.
 
 ### Install the AI add-on, if you want it
 
-Do the same with `ReviewBuddyAI-1.1.0.zip`, **after** Review Buddy. Without Review Buddy, IntelliJ doesn't load the add-on. Nothing is sent to an
+Do the same with `ReviewBuddyAI-1.2.0.zip`, **after** Review Buddy. Without Review Buddy, IntelliJ doesn't load the add-on. Nothing is sent to an
 AI just because the add-on is there: see [the AI add-on](#the-ai-add-on).
 
 ### Update
@@ -256,6 +257,11 @@ The picture is in [step 4 above](#first-five-minutes).
 | No number | An unchanged step on the way |
 | by message, Kafka orders.placed | The step before sends a message, and this method receives it |
 | sends to Kafka … | A message is sent, but no receiver was found. The row says why |
+| by event, OrderPlaced, after the commit | The step before publishes a Spring event, and this method hears it once the data is saved |
+| publishes event OrderPlaced … | An event is published, and there is more to know: nobody hears it, or it leaves the application |
+| starts a transaction, in a transaction of its own | From here on, everything is saved together or not at all. Hover over it to see the annotation |
+| in the finished transaction | It runs after the commit, and Spring starts no new transaction. What it saves may be lost, without an error. `REQUIRES_NEW` cures that |
+| in another thread | It runs beside the code above, and outside its transaction |
 | *outside this project* | A call to a library |
 | new call | A changed method now calls this, and didn't before |
 | no longer calls … (struck through) | The old version called this, and the new one doesn't |
@@ -272,6 +278,23 @@ destination, the flow goes on there. In this picture placing an order leads to t
 - The name may stand in the code or in `application.yml`. If only the running program knows it, there is no link, and the row says so.
 - The link means that the names are the same. Whether both programs use the same message server, Review Buddy can't know.
 - Not followed: Kafka Streams, Spring Cloud Stream, `@SendTo`, and queues that are set up in `@Bean` methods.
+
+**From an event to who hears it.** Inside one Spring application, `publishEvent(new OrderPlaced(…))` calls nobody by name, so an editor's search ends there. Review Buddy goes on to
+each `@EventListener` for that event, and says when it runs: before or after the commit, or in another thread. "if the event is OnlineOrder" means that this listener hears
+only some of the events that this line can publish. It also sees through a method of your own that only hands the event on to Spring. Here three methods hear about a new order:
+
+![An event and the three methods that hear it](images/guide-events.png)
+
+- This is a demo of its own too: `./scripts/make-demo-repo.ps1 -Force -Events`.
+- The stock is reserved at once, so inside the transaction, and by a call to another service. The Hints tab warns about that: "Call to another service in a transaction".
+
+Three mistakes with events make no error at all: the listener just never runs. Review Buddy says so. "heard only in a transaction, and none is seen": the listener waits for a commit, and
+nothing here starts a transaction. "not heard, the transaction is over by then": a listener that runs after the commit publishes a second event, and who waits for a commit there waits
+for nothing. "Orders.on won't hear it": it waits for a `Changed<Order>`, and a plain `new Changed<Order>(…)` doesn't know its `Order` when it runs.
+
+**Where a transaction starts and ends.** `@Transactional` stands on one method, but it counts for all that this method calls. So the steps say where one starts, where another one
+begins inside it, and where work goes to another thread and leaves it. They follow Spring's rules, also the one that surprises most: a method that calls its *own* class's `@Transactional`
+method starts nothing. Transactions that are set up in XML or by a pointcut aren't seen.
 
 **Effort 4 of 5** is a guess at how much work the review is. The grey line under it shows the sum. It counts changed methods, signatures, flows and
 hints:
@@ -298,7 +321,7 @@ tested.
 
 **Its limits.** Review Buddy reads the code and doesn't run it.
 
-- Calls made by reflection or put together at run time are not seen.
+- Calls made by reflection or put together at run time are not followed. Where such a call names a method in quotes, the method says so.
 - Where a call goes to an interface with several implementations, all that fit are followed, though only one runs.
 - It looks at most 8 calls up for an entry point, and shows two levels of calls below a changed method. The lines above the list say when that leaves something out.
 - A flow has one way to each changed method, the shortest. [Flow from here](#flow-from-here) lists all ways.
@@ -351,17 +374,19 @@ A sequence diagram in several parts already comes with these lines.
 **What it shows.** Changes in the main code that often cause trouble after a merge. Each group starts with a line on why it matters. A hint isn't
 an error. It is a question to ask.
 
-**All 11 rules:**
+**All 13 rules:**
 
 | Rule | You see it when | Ask yourself |
 |---|---|---|
 | Public signature changed | A public or protected method has other parameters, another return type, `throws`, `static` or visibility | Who else calls it, outside this repository too? |
 | Public method deleted | A public or protected method, or a whole public class, is gone. The hint names the module it was in | Does another service or library still use it? |
+| Deleted method still named in the code | A method is gone, but `getMethod("verify")` or a similar call still names it. The build stays green | Does that call mean this method? |
 | @Transactional changed | It was added, removed or changed, or a class now calls its own transactional method | What is rolled back when something fails? |
+| Call to another service in a transaction | A request, mail or message goes out while a transaction is open, and the branch changed something on that way | Can it happen after the transaction? What if the other side is slow? |
 | Repository query changed | A Spring Data, `@Query` or MyBatis query is new or changed | Is there an index? Are these the same rows as before? |
 | New outbound call | New call through RestTemplate, RestClient, WebClient or an HttpClient; a Feign client | What if the other side is slow or down? |
 | Kafka listener or topic changed | `@KafkaListener` was added, removed or changed, or there is a new `KafkaTemplate.send` | Does the team on the other side know? |
-| Database migration changed | A Flyway or Liquibase file, or a script in an `upgrade` folder, was added, edited or deleted | Did this one already run somewhere? |
+| Database migration changed | A Flyway or Liquibase file, or a script in an `upgrade` folder, was added, edited or deleted. The hint says which tables it drops, renames, changes or creates | Did this one already run somewhere? Which code uses these tables? |
 | Empty catch | A new `catch` with nothing in it | Who notices the error? |
 | New config key | A key in `application*` or `bootstrap*` files, or in `@Value`, that wasn't there | Has every environment a value? |
 | Config key removed | A key that was there is gone. A renamed key is one removed and one new | Does anything still read it? |
@@ -388,7 +413,7 @@ it as a normal Markdown list. The whole team then checks the same points. Ticks 
 **One real use.** Before you raise a pull request, look at **New config key**. In the demo it names 5 new keys. Is there a value for each in
 production?
 
-**Its limits.** Test code isn't checked. "No risk hints" means that these 11 rules found nothing, not that the change is safe. Callers are
+**Its limits.** Test code isn't checked. "No risk hints" means that these 13 rules found nothing, not that the change is safe. Callers are
 counted only in the project you have open.
 
 ### What to test
@@ -489,19 +514,38 @@ marked "recursive, not expanded". When it can run on another kind of object the 
 
 | Kind | For example |
 |---|---|
-| HTTP and the like | Spring and JAX-RS endpoints, servlets, GraphQL, gRPC, WebSocket. "POST …/" means that another class says how the address begins (JAX-RS) |
-| Messages | Kafka, RabbitMQ, JMS, SQS, Pulsar, Spring Cloud Stream |
-| Jobs | `@Scheduled`, Quartz, Spring Batch |
+| HTTP and the like | Spring and JAX-RS endpoints, servlets, actuator endpoints, GraphQL, gRPC, WebSocket. "POST …/" means that another class says how the address begins (JAX-RS) |
+| Messages | Kafka, RabbitMQ, JMS, SQS, Pulsar, RocketMQ, Spring Cloud Stream |
+| Jobs | `@Scheduled`, Quartz, Spring Batch, XXL-Job |
+| AI tools | Methods that a language model may call: `@Tool`, `@McpTool` |
 | Events and start-up | `@EventListener`, `CommandLineRunner`, `@PostConstruct`, `main` |
-| Closed at first | Exception handlers and `@Bean` methods: they bring no work in |
+| Closed at first | Exception handlers, `@Bean` methods and aspects: they bring no work in |
+
+Your team's own annotation counts too, if it carries one of these: an `@OnOrders` with `@KafkaListener` on it is a Kafka listener.
 
 **How to use it.** Type in the filter: a part of a path, a topic, a class or a method. Double-click opens the method. Right-click has **Flow from here**. The orange text says what your
 branch changes there, or how many changed methods can be reached from there.
 
 **One real use.** You get a ticket about `/orders/{id}/total` in a service that you don't know. Type `total`, right-click the row, choose **Flow from here**: you see all it does.
 
-**Its limits.** Addresses that are put together at run time aren't seen, such as a `RouterFunction` or the settings of a gateway. Neither is code that isn't Java. After an edit the list
+**Its limits.** Addresses that are put together at run time aren't seen, such as a `RouterFunction` or the settings of a gateway. Neither is code that isn't Java. Actuator endpoints are shown under `/actuator`, also if your settings move them. After an edit the list
 says that it is older: press **Refresh**.
+
+### Table
+
+**What it shows.** Every place in the code that writes or reads one table of the database: queries, and calls such as `orders.save(order)`. Below them, the entity and repository for it. The tab isn't there at first: it comes with your first question.
+
+![The Table tab for the table orders](images/guide-table.png)
+
+**How to use it.** Right-click an entity, a query, a statement of a mapper file or a table's name in an SQL file, and choose **Who Uses This Table**. Or type another name into the tab's
+box and press Enter. Double-click opens the place. Right-click a row for **Flow from here**, which also shows how work gets there.
+
+**One real use.** A pull request drops a column of `orders`. The hint about the migration names the table. Right-click the hint and choose
+**Who Uses orders**: you get the queries that may still read the column, also those in
+files that the pull request doesn't touch.
+
+**Its limits.** It finds what is written in the code. A name that is put together at run time, a view or a trigger isn't seen, so an empty list doesn't prove that nobody uses the table.
+Saving one entity can save others with it; those tables' lists don't say so.
 
 ### Icons in the editor
 
@@ -687,7 +731,9 @@ No entry point reaches these changes. The row says why:
 
 | Reason | What it means |
 |---|---|
+| "a call by reflection names …" | The method's name stands in quotes in a call such as `getMethod("verify")`. It may be in use: look there before you delete it |
 | "may be called dynamically (nothing in the code calls …)" | Nobody calls it, or a framework does in a way that the code doesn't show. It can also be dead code: ask |
+| "… has @MessageHandler, the project's own" | The method carries an annotation of your own project. Look at the code that searches for it: that may be what calls the method |
 | "may be created by a framework (nothing in the code creates …)" | Usually the constructor of a Spring bean. That is normal |
 | "may be called through …", "may be called from …" | The call may be in code that Review Buddy doesn't follow: a library's own type, a Kotlin file, a module that isn't imported. Search for it yourself |
 | "every call of it runs … instead" | The code names this method, but each class that can be meant has its own version |

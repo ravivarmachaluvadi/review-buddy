@@ -56,6 +56,8 @@ data class CallSite(val filePath: String?, val line: Int?, val column: Int? = nu
  * @param under the conditions it runs under inside the calling method, outer first ([Conditions]), for the flowchart's arrows (phase 7d)
  * @param message not a call: a message is sent, and [method] listens to it (phase 7c)
  * @param more [method] calls more of the project's code, below the depth setting (phase 7k)
+ * @param entering how the call gets there and what Spring does around [method] (phase 8d); [boundary], what follows from that, is worked out
+ *   when the call is drawn ([Boundaries.mark]), since it depends on who calls the first method
  */
 data class SeqCall(
     val method: MethodNode,
@@ -69,6 +71,8 @@ data class SeqCall(
     val under: List<Condition> = emptyList(),
     val message: MessageName? = null,
     val more: Boolean = false,
+    val entering: Entering? = null,
+    val boundary: Boundary = Boundary.NOTHING,
 ) : SeqEvent
 
 /** A message to no listener that is known (phase 7c). */
@@ -82,8 +86,8 @@ data class SeqBranch(val label: String, val events: List<SeqEvent>)
 /** Calls that run only in some cases ([BlockKind.ALT], [BlockKind.OPT]) or repeatedly ([BlockKind.LOOP]). */
 data class SeqBlock(val kind: BlockKind, val branches: List<SeqBranch>) : SeqEvent
 
-/** Everything [start] does, in run order. [truncated]: the walk stopped at [CallSequenceBuilder.MAX_CALLS] calls. */
-data class CallSequence(val start: MethodNode, val events: List<SeqEvent>, val truncated: Boolean)
+/** Everything [start] does, in run order. [truncated]: the walk stopped at [CallSequenceBuilder.MAX_CALLS] calls. [entering]: when nobody known calls it. */
+data class CallSequence(val start: MethodNode, val events: List<SeqEvent>, val truncated: Boolean, val entering: Entering? = null)
 
 /**
  * Walks a method's calls in the order they run, for "Flow from here". It reads the code as it is now, unsaved edits
@@ -138,7 +142,7 @@ class CallSequenceBuilder internal constructor(
         includeTests = ProjectCode.isTest(method)
         val start = CallTargets.node(method)
         val events = Walk(level = 1, stack = listOf(start.key to ""), callerClass = classOf(start), within = method).all(method)
-        return CallSequence(start, events, truncated)
+        return CallSequence(start, events, truncated, if (javaWrittenConstructors) null else Entering(setOf(CallGraphBuilder.firstWay(CallGraphBuilder.MethodCode(method))), Transactions.around(method)))
     }
 
     /**
@@ -232,6 +236,7 @@ class CallSequenceBuilder internal constructor(
                         javaWritten((qualifier as? PsiReferenceExpression)?.resolve() as? PsiClass ?: (element.qualifierType?.type as? PsiClassType)?.resolve(), element, out)
                     } else {
                         record(target, target?.let { CallTargets.ownerOf(qualifier, it, element) }, element, element.referenceNameElement ?: element, out)
+                        if (!includeTests) messages?.sent(element)?.let { sent(it, element.referenceNameElement ?: element, out) }
                     }
                 }
                 is PsiLambdaExpression -> visit(element.body, out)
@@ -429,13 +434,18 @@ class CallSequenceBuilder internal constructor(
             else block(BlockKind.ALT, names.mapIndexed { i, name -> SeqBranch(if (i == 0) "$ONE_OF$name" else name, listOfNotNull(step(i))) }, out)
         }
 
-        /** Who gets a message, in place of what the library does with it; several handlers of one class are "one of these runs". */
+        /**
+         * Who gets a message, in place of what the library does with it; several handlers of one class are "one of these runs", and a listener
+         * that hears only some events stands in a block that says which.
+         */
         private fun sent(sent: Sent, site: PsiElement, out: MutableList<SeqEvent>) {
             sent.unlinked()?.let { out += SeqSend(callerClass, siteOf(site), it) }
-            fun call(listener: PsiMethod) = call(listener, CallTargets.node(listener), site, Marks(message = sent.message), sent.conditions[listener])
-            for (listeners in sent.listeners.groupBy { sent.conditions[it] ?: it }.values) {
+            fun call(listener: PsiMethod) = call(listener, CallTargets.node(listener), site, Marks(message = sent.to(listener)), sent.conditions[listener])
+            for (listeners in sent.listeners.groupBy { sent.conditions[it]?.takeIf { only -> only.classes > 1 } ?: it }.values) {
                 if (listeners.size == 1) {
-                    call(listeners.single())?.let(out::add)
+                    val only = sent.conditions[listeners.single()]
+                    val step = call(listeners.single()) ?: continue
+                    if (only == null) out += step else block(BlockKind.OPT, listOf(SeqBranch(only.label, listOf(step))), out)
                     continue
                 }
                 block(BlockKind.ALT, listeners.mapIndexed { i, it -> SeqBranch((if (i == 0) ONE_OF else "") + CallTargets.node(it).display, listOfNotNull(call(it))) }, out)
@@ -458,7 +468,9 @@ class CallSequenceBuilder internal constructor(
             calls++
             val recursive = Receivers.goesRound(stack, node.key, on?.id.orEmpty())
             val inner = if (psi != null && !recursive && level < depth) Walk(level + 1, stack + (node.key to on?.id.orEmpty()), classOf(node), psi, on).all(psi) else emptyList()
-            return SeqCall(node, callerClass, siteOf(site), psi?.hasModifierProperty(PsiModifier.PRIVATE) == true, recursive, inner, marks.setup, marks.remote, Conditions.of(site, within) + listOfNotNull(oneOf), marks.message, more = level == depth && psi != null && !recursive && CallTargets.callsMore(psi))
+            // The run order asks for none of it
+            val entering = if (javaWrittenConstructors) null else Entering(setOf(marks.message?.let { CallWay.of(it, site) } ?: CallWay.of(site)), psi?.let(Transactions::around))
+            return SeqCall(node, callerClass, siteOf(site), psi?.hasModifierProperty(PsiModifier.PRIVATE) == true, recursive, inner, marks.setup, marks.remote, Conditions.of(site, within) + listOfNotNull(oneOf), marks.message, more = level == depth && psi != null && !recursive && CallTargets.callsMore(psi), entering = entering)
         }
     }
 

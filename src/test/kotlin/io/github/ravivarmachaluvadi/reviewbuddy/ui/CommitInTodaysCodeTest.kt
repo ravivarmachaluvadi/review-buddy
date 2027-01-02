@@ -144,6 +144,28 @@ class CommitInTodaysCodeTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(2, commit!!.leftOut)
     }
 
+    /** Phase 8a: who publishes and who hears it are as they were, but the project's own method between them calls Spring only since a later commit. */
+    fun testAnEventThatWasNotHandedOnThen() {
+        fun events(body: String) = "package shop;\npublic class Events {\n    org.springframework.context.ApplicationEventPublisher publisher;\n    public void publish(Object event) { $body }\n}\n"
+        fun bills(body: String) = "package shop;\npublic class Bills {\n    @org.springframework.context.event.EventListener public void on(Paid paid) { $body }\n}\n"
+        fun job(body: String) = "package shop;\npublic class Job {\n    Events events;\n    @org.springframework.scheduling.annotation.Scheduled(cron = \"x\") public void go() { $body events.publish(new Paid()); }\n}\n"
+        repo.write("src/shop/Paid.java", "package shop;\npublic class Paid { }\n")
+        repo.write("src/shop/Events.java", events(""))
+        repo.write("src/shop/Bills.java", bills(""))
+        repo.write("src/shop/Job.java", job(""))
+        repo.commit("base")
+        repo.git("checkout", "-q", "-b", "feature/x")
+        repo.write("src/shop/Bills.java", bills("int a = 1;"))
+        repo.write("src/shop/Job.java", job("int a = 1;"))
+        val both = repo.commit("both sides")
+        repo.write("src/shop/Events.java", events("publisher.publishEvent(event);"))
+        repo.commit("later")
+        openProject()
+
+        assertTrue(paths(ready(CompareScope.Branch).flows).toString(), "Scheduled cron x → Bills.on" in paths(ready(CompareScope.Branch).flows))
+        assertEquals(setOf("Event Paid", "Scheduled cron x → Events.publish"), paths(ready(CompareScope.Commit(both)).flows).toSet())
+    }
+
     /** The way that was there in the commit goes first through a method that no longer makes the call, then through another. */
     fun testTheWayTakenMustBeOneTheCommitHadNotJustAnEndpointItHad() {
         repo.write("src/shop/Api.java", controller("@PostMapping(\"/orders\") public void create() { service.outer(); }"))

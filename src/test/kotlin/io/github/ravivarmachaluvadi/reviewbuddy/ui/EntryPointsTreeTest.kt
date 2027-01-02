@@ -41,6 +41,13 @@ class EntryPointsTreeTest : LightJavaCodeInsightFixtureTestCase() {
         assertEquals(1, EntryPointsTree.build(EntryPointList(listOf(on)), filter = "S7.go").size)
     }
 
+    /** Nothing comes in there: counted apart, as the beans are. */
+    fun testAspectsStandApart() {
+        val with = EntryPointList(list.found + entry(EntryPointKind.ASPECT, "Around @Log", "Logs.around") + entry(EntryPointKind.AI_TOOL, "AI tool add", "Tools.add") + entry(EntryPointKind.ROCKETMQ, "RocketMQ bills", "Bills.onMessage"))
+        assertEquals("AI tools · 1, RocketMQ listeners · 1, Beans · 1, Aspects · 1", EntryPointsTree.lines(EntryPointsTree.build(with)).filter { !it.startsWith(" ") && it.substringBefore(" ·") in setOf("AI tools", "RocketMQ listeners", "Beans", "Aspects") }.joinToString(", "))
+        assertTrue(EntryPointsTree.ASIDE.contains(EntryPointKind.ASPECT) && !EntryPointsTree.ASIDE.contains(EntryPointKind.AI_TOOL))
+    }
+
     fun testGroupedByKindWithACountAndSortedByPath() {
         assertEquals(
             """

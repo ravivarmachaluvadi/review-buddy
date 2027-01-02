@@ -13,4 +13,9 @@ public abstract class ServiceImpl<M, T> implements IService<T> {
     public T getById(Serializable id) {
         return null;
     }
+
+    @Override
+    public Class<T> getEntityClass() {
+        return null;
+    }
 }

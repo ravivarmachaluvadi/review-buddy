@@ -62,7 +62,7 @@ class MarketplaceTest {
     /** The page must not forget a tab: 1.0.0's text still named six when there were eight. */
     @Test
     fun theDescriptionNamesEveryTab() {
-        val tabs = listOf("Overview", "Flows", "Diagram", "Hints", "What to test", "Tour", "Flow from here", "Entry points")
+        val tabs = listOf("Overview", "Flows", "Diagram", "Hints", "What to test", "Tour", "Flow from here", "Entry points", "Table")
         assertEquals(tabs.map { "$it:" }, Regex("<li><b>(.+?)</b>").findAll(text("description")).map { it.groupValues[1] }.toList())
     }
 

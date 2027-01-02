@@ -53,6 +53,13 @@
     the name of the Kafka topic, which must not be linked, and AuditEvents gets its topic's name from its caller. Build it in a
     folder of its own, e.g. -Path "$env:LOCALAPPDATA\ReviewBuddy\demo-messages".
 
+.PARAMETER Events
+    Also publish an event (phase 8a): one more commit before the tour notes, in which POST /orders announces the order inside
+    the application, OrderPlaced. Three methods hear it: StockListener at once, inside the transaction, where it calls the
+    warehouse over HTTP (the hint "Call to another service in a transaction"), ReceiptListener after the commit, and
+    AuditListener in another thread. Not together with -Messages. Build it in a folder of its own, e.g.
+    -Path "$env:LOCALAPPDATA\ReviewBuddy\demo-events".
+
 .EXAMPLE
     ./scripts/make-demo-repo.ps1 -Force
     ./gradlew runIde -PopenProject="$env:LOCALAPPDATA\ReviewBuddy\demo-repo"
@@ -63,8 +70,10 @@ param(
     [switch]$BehindOrigin,
     [switch]$SecondRoot,
     [switch]$ManyChanges,
-    [switch]$Messages
+    [switch]$Messages,
+    [switch]$Events
 )
+if ($Messages -and $Events) { throw "-Messages and -Events change the same lines. Build two demos, each with a -Path of its own." }
 
 # -ManyChanges: 12 commits, 12 × 27 = 324 new methods, 12 × 26 = 312 new config keys
 $ManyParts = 12
@@ -189,11 +198,17 @@ public class ShopApplication {
 Write-RepoFile 'src/main/java/shop/order/Order.java' @'
 package shop.order;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
+@Entity
+@Table(name = "orders")
 public class Order {
+    @Id
     private Long id;
     private Long customerId;
     private BigDecimal total = BigDecimal.ZERO;
@@ -864,6 +879,94 @@ public class StockQueue {
     Save-Commit 'Order messages'
 }
 
+# ------------------------------------------------------------------ -Events: from an event to who hears it
+
+if ($Events) {
+    $service = Get-Content -Raw -Path (Join-Path $Path 'src/main/java/shop/order/OrderService.java')
+    $service = $service.Replace('import org.springframework.stereotype.Service;', "import org.springframework.context.ApplicationEventPublisher;`nimport org.springframework.stereotype.Service;")
+    $service = $service.Replace('    private final DiscountPolicy discountPolicy;', "    private final DiscountPolicy discountPolicy;`n    private final ApplicationEventPublisher events;")
+    $service = $service.Replace('OrderRepository repository, DiscountPolicy discountPolicy)', 'OrderRepository repository, DiscountPolicy discountPolicy, ApplicationEventPublisher events)')
+    $service = $service.Replace('        this.discountPolicy = discountPolicy;', "        this.discountPolicy = discountPolicy;`n        this.events = events;")
+    $service = $service.Replace('        return repository.save(order);', "        Order saved = repository.save(order);`n        events.publishEvent(new OrderPlaced(saved.getId()));`n        return saved;")
+    Write-RepoFile 'src/main/java/shop/order/OrderService.java' $service.TrimEnd()
+    $test = Get-Content -Raw -Path (Join-Path $Path 'src/test/java/shop/order/OrderServiceTest.java')
+    $test = $test.Replace('new DiscountProperties(20)))', 'new DiscountProperties(20)), mock(ApplicationEventPublisher.class))')
+    Write-RepoFile 'src/test/java/shop/order/OrderServiceTest.java' $test.Replace('import shop.discount.DiscountPolicy;', "import org.springframework.context.ApplicationEventPublisher;`nimport shop.discount.DiscountPolicy;").TrimEnd()
+
+    Write-RepoFile 'src/main/java/shop/order/OrderPlaced.java' @'
+package shop.order;
+
+/** An order was saved. */
+public record OrderPlaced(Long orderId) {
+}
+'@
+
+    Write-RepoFile 'src/main/java/shop/stock/StockListener.java' @'
+package shop.stock;
+
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
+import shop.order.OrderPlaced;
+
+@Component
+public class StockListener {
+    private final RestTemplate restTemplate;
+
+    public StockListener(RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
+    }
+
+    @EventListener
+    public void reserve(OrderPlaced event) {
+        restTemplate.postForObject("http://warehouse/reservations", event.orderId(), String.class);
+    }
+}
+'@
+
+    Write-RepoFile 'src/main/java/shop/receipt/ReceiptListener.java' @'
+package shop.receipt;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
+import shop.order.OrderPlaced;
+import shop.payment.PaymentClient;
+
+@Component
+public class ReceiptListener {
+    private final PaymentClient paymentClient;
+
+    public ReceiptListener(PaymentClient paymentClient) {
+        this.paymentClient = paymentClient;
+    }
+
+    @TransactionalEventListener
+    public void charge(OrderPlaced event) {
+        paymentClient.charge(String.valueOf(event.orderId()));
+    }
+}
+'@
+
+    Write-RepoFile 'src/main/java/shop/audit/AuditListener.java' @'
+package shop.audit;
+
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Component;
+import shop.order.OrderPlaced;
+
+@Component
+public class AuditListener {
+    @Async
+    @EventListener
+    public void note(OrderPlaced event) {
+        System.out.println("Order placed: " + event.orderId());
+    }
+}
+'@
+    Save-Commit 'Order events'
+}
+
 # The author's notes for the reviewer, as Review Buddy's Tour tab writes them (Edit Note…), committed with the branch
 Write-RepoFile '.reviewbuddy/tours/feature/order-discount.json' @'
 {
@@ -923,14 +1026,14 @@ if ($BehindOrigin) {
 # ------------------------------------------------------------------ IntelliJ module (not in git)
 
 # Flows need IntelliJ to resolve calls, and the pom has no dependencies, so the repo gets its own IntelliJ module: the
-# source, test and resource folders, plus the Spring stand-ins from src/test/spring-stubs compiled into a jar and used
+# source, test and resource folders, plus the stand-ins from src/test/spring-stubs and demo-stand-ins compiled into a jar and used
 # as a library, the way the real Spring jars are (so repository.save(...) resolves, to code outside the project).
 # Git ignores both through .git/info/exclude: the diff, and the counts phase 1 checks, don't change.
 
 $libDir = Join-Path $Path '.reviewbuddy-lib'
 $classes = Join-Path $libDir 'classes'
 New-Item -ItemType Directory -Force $classes | Out-Null
-$stubFiles = Get-ChildItem -Recurse -Filter *.java (Join-Path $PSScriptRoot '..\src\test\spring-stubs') | ForEach-Object FullName
+$stubFiles = Get-ChildItem -Recurse -Filter *.java (Join-Path $PSScriptRoot '..\src\test\spring-stubs'), (Join-Path $PSScriptRoot 'demo-stand-ins') | ForEach-Object FullName
 & javac --release 21 -nowarn -d $classes @stubFiles
 if ($LASTEXITCODE -ne 0) { throw "javac failed on the Spring stand-ins (needs a JDK 21+ on PATH)" }
 & jar --create --file (Join-Path $libDir 'spring-stand-ins.jar') -C $classes .
@@ -1054,7 +1157,7 @@ if ($status) { throw "The IntelliJ files show up in git status, they must be ign
 
 # The branch's own commits, as the Overview header counts them: Order discounts, the parts, Tour notes
 $ownCommits = [int](& git -C $Path rev-list --count --first-parent --no-merges 'master..feature/order-discount')
-$expectedCommits = 2 + $(if ($ManyChanges) { $ManyParts } else { 0 }) + $(if ($Messages) { 1 } else { 0 }) + $(if ($BehindOrigin) { 1 } else { 0 })
+$expectedCommits = 2 + $(if ($ManyChanges) { $ManyParts } else { 0 }) + $(if ($Messages -or $Events) { 1 } else { 0 }) + $(if ($BehindOrigin) { 1 } else { 0 })
 if ($ownCommits -ne $expectedCommits) { throw "The branch has $ownCommits commits of its own, expected $expectedCommits" }
 
 Write-Host "Demo repo ready at $Path (feature/order-discount checked out)."

@@ -9,7 +9,7 @@ requests enter the code, and shows those paths as a reading order and clickable 
 **Install:** download the zip from the [releases page](https://github.com/ravivarmachaluvadi/review-buddy/releases), then in IntelliJ **Settings → Plugins → gear icon → Install Plugin from Disk…**. Needs
 IntelliJ IDEA 2025.2 or newer. Free and open source, [Apache License 2.0](LICENSE).
 
-**Good to know:** calls are followed in Java code only, up to 8 calls away from a change, and not through reflection. So a missing flow is no proof that nothing
+**Good to know:** calls are followed in Java code only, up to 8 calls away from a change, and not through reflection (a call that names its method in quotes is said, not followed). So a missing flow is no proof that nothing
 reaches a change. The guide says [what you can rely on](docs/GUIDE.md#what-you-can-rely-on), and where to look yourself.
 
 Design and the reasons behind it: [docs/DESIGN.md](docs/DESIGN.md).
@@ -77,6 +77,8 @@ the branch's 14 commits and "and 4 more", and Flows and Hints have over 300 rows
 folder of its own, so the normal demo keeps its layout: `-Path "$env:LOCALAPPDATA\ReviewBuddy\demo-repo-big"`.
 `-Messages` lets POST /orders go on through Kafka and RabbitMQ to three listeners, with a circle, a queue that has the name of a
 topic, and a topic name that can't be read: `-Path "$env:LOCALAPPDATA\ReviewBuddy\demo-messages"`.
+`-Events` lets POST /orders publish an event inside the application, which one method hears at once (and calls another service in the
+open transaction), one after the commit and one in another thread: `-Path "$env:LOCALAPPDATA\ReviewBuddy\demo-events"`.
 
 **What the Overview shows**
 
@@ -85,8 +87,10 @@ topic, and a topic name that can't be read: `-Path "$env:LOCALAPPDATA\ReviewBudd
   project in `.idea/workspace.xml`, never in git). A closed Summary still says the most important numbers in one line, e.g.
   "46 files, +119 −104 · 37 methods in 29 classes · 20 SQL statements · 24 entry points".
 - **Summary** has a row for each fact: Branch (and what it is compared with), Size (the same words as `git diff --stat`), Methods
-  (how many, in how many classes, main code and tests apart), SQL statements, Reached from (the entry points), Commits (the
+  (how many, in how many classes, main code and tests apart), SQL statements, Reached from (the entry points), Modules, Commits (the
   tooltip has them with their hashes, up to 30). A long summary takes at most half of the window and scrolls.
+- **Modules** is there when more than one matters: "Touches 2: shop-core, shop-rest", and "Its flows start in 1 other: shop-app", which no changed file names. A module is the
+  folder before `src`; tests, documents and scripts don't count.
 - **Not read**, after "Reached from", is there only when some code isn't looked at: Kotlin, Groovy and Scala files, Java files outside the
   project's source folders (a module that isn't imported), changed files with syntax errors, and Java files git calls binary. Calls in such
   code aren't found. A changed file whose comparison ends in an error is named here too; all the others are shown.
@@ -104,9 +108,9 @@ topic, and a topic name that can't be read: `-Path "$env:LOCALAPPDATA\ReviewBudd
   Mechanical. A Mechanical file changed only whitespace and imports. One where an import now names another class of the
   same name isn't Mechanical, but its methods aren't marked: their code is the same. A file in a `helm`, `k8s` or `deploy` folder is
   config, but not Java, Kotlin, Groovy or Scala code, where that is just a package's name.
-- **What counts as a test:** a file under `src/test/` (or `src/it/`, `src/integrationTest/`, `src/testFixtures/`), under
-  any `tests/` or `__tests__/` folder, or named `*.test.*` / `*.spec.*` (Jest, Vitest, Jasmine), anywhere; or a class
-  named like a test (`OrderServiceTest.java`, `OrderFlowIT.java`) **outside `src/main/`**. A class in `src/main` named
+- **What counts as a test:** a file under `src/test/` (or `src/it/`, `src/integrationTest/`, `src/test-fixtures/`, `src/dockerTest/` and
+  other names below `src` with the word test in them), under any `tests/` or `__tests__/` folder, or named `*.test.*` /
+  `*.spec.*` (Jest, Vitest, Jasmine), anywhere; or a class named like a test (`OrderServiceTest.java`, `OrderFlowIT.java`) **outside `src/main/`**. A class in `src/main` named
   like a test (a load generator shipped with the app) stays main code: the folder wins over the name. The flows use the
   same rule when the build marks no test folders.
 - **Rows show a file by its name and a short place** in grey: the module (the folder before `src`) and the folder the
@@ -192,7 +196,7 @@ topic, and a topic name that can't be read: `-Path "$env:LOCALAPPDATA\ReviewBudd
 - One node per entry point that reaches a changed method, e.g. POST /orders → OrderController.create →
   OrderService.placeOrder → OrderRepository.save. Library calls are grey, marked "outside this project".
 - **Entry points:** Spring web mappings ("POST /orders"), also through a team's own annotation that carries
-  `@GetMapping` or `@RequestMapping` (its path counts when it is an `@AliasFor` of the mapping's); JAX-RS endpoints
+  `@GetMapping` or `@RequestMapping` (its path counts when it is an `@AliasFor` of the mapping's; the same goes for listeners and jobs); JAX-RS endpoints
   ("GET /loans/{id}", `jakarta.ws.rs` and the older `javax.ws.rs`; "GET …/{noteId}" in a class without `@Path`: how its
   address begins is written in another class and isn't worked out); Kafka, JMS and RabbitMQ listeners ("RabbitMQ
   orders"); scheduled jobs; event listeners; "Exception handler ServiceException" (`@ExceptionHandler`); "Bean
@@ -302,6 +306,8 @@ topic, and a topic name that can't be read: `-Path "$env:LOCALAPPDATA\ReviewBudd
   the method doesn't call by that name comes last: an interface method shown beside the implementation the call goes to,
   for example.
 - Then "Not on any flow", each with the reason:
+  - "a call by reflection names verify: SqlService.java:190", after one of the others: `type.getMethod("verify", …)` stands there. Mostly the code doesn't
+    tell which class it means, so this is said only while at most five methods of the project have that name. Look there before you delete the method.
   - "may be called dynamically (nothing in the code calls X)", and X doesn't override a library's method either. When its class has several
     methods called X, or several constructors, the types say which one is meant: `new Range(int)`;
   - "may be created by a framework (nothing in the code creates OrderService)": a Spring bean, for example;
@@ -451,13 +457,15 @@ line on why it matters. Test code is never checked.
 |---|---|
 | Public signature changed | A public or protected method's or constructor's parameters, return type, `throws`, `static` or visibility, with its caller count |
 | Public method deleted | A public or protected method or constructor gone from its class (not one marked `@Override`), or a whole public class (one hint, with how many public methods it had); names the module it was in, the folder before `src` |
+| Deleted method still named in the code | A deleted method of any visibility that a call by reflection still names in quotes: "a call by reflection names verifySql: SqlService.java:190". Not when another method that the call can mean is left |
 | `@Transactional` changed | Added, removed or changed; or a new call to the class's own transactional method, which skips Spring's proxy ("may call" where another method of that name takes as many values) |
+| Call to another service in a transaction | A request, a mail or a message that is sent while a transaction is open, when the branch changed something between its start and the call. It is found on the flows, so it comes a little later than the others ([more](#transactions-and-threads)) |
 | Repository query changed | A Spring Data, `@Query` or MyBatis method; each changed statement in a MyBatis mapper XML (opens at the statement), or the file once when only its result maps or namespace changed. Once the flows are found it names the endpoints that reach it: "used by GET /cluster/list-paging" (up to 3, then "and N more") |
 | New outbound call | A new call on RestTemplate, RestClient, WebClient or an HttpClient (not one that only sets it up, like `setInterceptors`, and not one that was there and only has other code in a `{ .. }` block given to it); an interface with `@FeignClient` or `@HttpExchange` above it (not one with `@GetExchange` only at its methods) |
 | Kafka listener or topic changed | `@KafkaListener`, or a listener class's `@KafkaHandler`, added, removed or changed; another type of message (not another header or `Acknowledgment`); a new `KafkaTemplate.send` |
-| Database migration changed | A Flyway or Liquibase file added, edited, renamed or deleted; a hand-written upgrade script (a `.sql` file under a folder named `upgrade` or `upgrades`, such as dolphinscheduler's `sql/upgrade/3.5.0_schema/mysql/dolphinscheduler_ddl.sql`), named from its version folder on |
-| Empty catch | A new `catch` block with nothing in it |
-| New config key | A key in `application*`/`bootstrap*` YAML or properties, or in a `@Value("${…}")`, that the base didn't have; for `@Value` the changed files count, not the others |
+| Database migration changed | A Flyway or Liquibase file added, edited, renamed or deleted; a hand-written upgrade script (a `.sql` file under a folder named `upgrade` or `upgrades`, such as dolphinscheduler's `sql/upgrade/3.5.0_schema/mysql/dolphinscheduler_ddl.sql`), named from its version folder on. Then the tables, read from its text (SQL, Liquibase XML, YAML or JSON, or the SQL in a Java or Kotlin migration): "It drops carts; changes orders; changes rows of prices; creates refunds"; for an edited file only what the edited statements are about. Temporary tables, tables it drops again itself, and what a function writes that the migration doesn't call aren't named; a name put together when it runs is said to be that |
+| Empty catch | A new `catch` block with nothing in it. Not one whose exception is named `ignored`, `ignore` or `expected`: that says it is meant so |
+| New config key | A key in `application*`/`bootstrap*` YAML or properties, or in a `@Value("${…}")`, that the base didn't have. A key in a `@Value` isn't new when a changed class read it before, or when the module's `application`/`bootstrap` file sets it already (not one for a profile, such as `application-dev.yml`; a module without such a file takes the other modules') |
 | Config key removed | A key the base's `application*`/`bootstrap*` file had and the branch's doesn't; all keys of a deleted one. A renamed key is new and removed |
 | Dependency version changed | A library, BOM, outside parent or build plugin whose version is another one, in a `pom.xml`, a Gradle script, `gradle.properties` or a version catalog (`libs.versions.toml`): "org.apache.zookeeper:zookeeper 3.8.0 → 3.8.3 (patch), profile zk-3.8 · used by dolphinscheduler-registry-zookeeper · 7 more modules get it through that one" |
 
@@ -535,17 +543,74 @@ The Flows tab, both kinds of diagram (a dotted arrow) and Flow from here go thro
 | Question | Answer |
 |---|---|
 | What counts as sending? | `KafkaTemplate`, `RabbitTemplate`, `AmqpTemplate`, `JmsTemplate` and the types that extend them |
-| Who listens? | Methods with `@KafkaListener`, `@RabbitListener` or `@JmsListener`, and the `@KafkaHandler` or `@RabbitHandler` methods of a class |
+| Who listens? | Methods with `@KafkaListener`, `@RabbitListener` or `@JmsListener` or a team's own annotation that carries one, and the `@KafkaHandler` or `@RabbitHandler` methods of a class |
 | Which names are read? | Texts, constants, `@Value`, `@ConfigurationProperties`, `application.yml` and `.properties`, variables that never change |
 | RabbitMQ exchanges? | Yes, when the listener's own annotation binds the queue (direct, topic, fanout) |
 | When is there no link? | Another kind of broker or another broker address, a topic pattern, a name only the running code knows |
 
 - **No link is said, not hidden:** "sends to Kafka · the name comes from whoever calls AuditEvents.log", or "no listener of that name found in this project".
-- **Not seen:** `@SendTo`, queues bound in `@Bean` methods, listeners written as a class, Kafka Streams, Spring Cloud Stream, SQS, Pulsar.
+- **Not seen:** `@SendTo`, queues bound in `@Bean` methods, listeners written as a class, Kafka Streams, Spring Cloud Stream, SQS, Pulsar, RocketMQ.
 - A link means that the names fit. Whether both programs run against the same broker, only the running system knows.
 - **Limits, so that no file of a repository can hold up the IDE:** a configuration file over 2 MB isn't read, and a name that needs more than
   1,000 steps to work out, or gets longer than 1,000 characters, counts as worked out while the code runs.
 - "What to test" doesn't go through messages: a test that calls the sender isn't taken for a test of the listener.
+
+**Events: from `publishEvent` to who hears it**
+
+A Spring application's own events are followed the same way: "Mails.on · by event, OrderPlaced, after the commit". The method that publishes stands
+above its listeners, and a listener says who publishes what it hears, e.g. "Event OrderPlaced · published by OrderService.place".
+
+| Question | Answer |
+|---|---|
+| What counts as publishing? | `publishEvent` of `ApplicationEventPublisher` or `ApplicationContext`, also as `publisher::publishEvent` |
+| And a method of your own that only hands the event on? | `DomainEvents.publish(Object event)`: whoever calls it publishes, as only that code says which event it is |
+| Who listens? | `@EventListener`, `@TransactionalEventListener`, Spring Modulith's `@ApplicationModuleListener`, a team's own annotation that carries one, `ApplicationListener` classes |
+| Who hears it? | Listeners of the event's class and of every type above it |
+| A listener of a class below it? | Marked "if the event is OnlineOrder": what the code publishes can be one |
+| When? | "before the commit", "after the commit", "after a rollback", "after the transaction", "in another thread" (`@Async`) |
+
+- **Generic events:** a listener to `Changed<Order>` hears `OrderChanged extends Changed<Order>`, but not `new Changed<Order>(…)`: Java forgets there what is in the brackets, and Spring
+  leaves the listener out without a word. Then the event says "Orders.on won't hear it", with the reason. An event that tells it itself (`ResolvableTypeProvider`) is heard, and one that
+  extends `ApplicationEvent` too, by `@EventListener`.
+- **Without a transaction:** Spring leaves out a listener that waits for the commit when none is open, also without a word. The step says "heard only in a transaction, and none is seen",
+  unless the annotation has `fallbackExecution = true`. Transactions set up in XML or by a pointcut aren't seen, so look there first.
+- **After the commit:** an event that is published there, by a listener or in `afterCompletion`, no longer reaches a listener that waits for the commit: Spring has told them all. The
+  step says "not heard, the transaction is over by then". A method with `REQUIRES_NEW` that publishes it, or a plain `@EventListener`, cures that.
+- **Listeners of every event** are named, not followed: "Log.all hears every event".
+- **Events that leave the application** (Spring Modulith's `@Externalized`) are said: "goes out of the application to orders".
+- **Not known is said:** "publishes an event · its type isn't known here", or "the one its caller hands in".
+- **Not seen:** an event that a listener gives back, listeners written as a lambda, in which order listeners run, and a profile that switches one off.
+
+<a id="transactions-and-threads"></a>
+**Transactions and threads: where they start and end**
+
+The Flows tab, both kinds of diagram and Flow from here say on the way into a method what changes there. For a transaction, the
+reason shows on hover: "starts a read-only transaction: @Transactional(readOnly = true) on the class OrderService".
+
+| It says | When |
+|---|---|
+| starts a transaction, starts a read-only transaction | None is open there, and `@Transactional` asks for one |
+| starts a transaction if none is open | Who calls the first method isn't known, or one way to it has a transaction open and another hasn't |
+| in a transaction of its own | `REQUIRES_NEW` while another one is open |
+| outside the transaction | `NOT_SUPPORTED` or `NEVER` while one is open |
+| in a transaction | Code given to a `TransactionTemplate` |
+| in another thread | `@Async`, or code given to an executor, a `CompletableFuture`, a timer or a new thread. A transaction doesn't go along |
+| after the transaction | `afterCommit`, `afterCompletion`, and listeners to events after the commit |
+| in the finished transaction | After the transaction, a method asks for one with a plain `@Transactional`. Spring hasn't cleared the old one away yet, so none is started, and what is saved there may be lost. `REQUIRES_NEW` starts one |
+| nothing | It runs in what was open before, or that can't be told |
+
+- **Spring's own rules:** the annotation on the method, or the one it overrides, comes before the class's. A call on the own object (`save(x)`, `this.save(x)`) starts
+  nothing, and neither does a private, static or final method, or one that isn't public before Spring 6. A team's own annotation that carries `@Transactional` counts.
+- **Another service inside one:** "DashboardService.save calls RestTemplate.postForEntity inside a transaction started by MonitorService.add". Known are RestTemplate, RestClient,
+  WebClient with `block()`, the HTTP clients of Java, Apache, OkHttp, Retrofit, Hutool and JAX-RS, Feign and `@HttpExchange` interfaces, Dubbo, gRPC, mail, Spring Cloud Stream's `StreamBridge`,
+  and messages to Kafka, RabbitMQ and JMS that don't wait for the commit themselves.
+- "if it is the one that runs (one of 3 classes)": the call goes through an interface, and which class runs isn't known. Another of them may call outside too, further down than
+  the steps go. From 20 classes on nothing is said. More than
+  three that differ only in the class are one hint, with their number.
+- **How far:** the way from the start of the transaction to the call is followed for a few calls only; one that is further down gets no hint. Values aren't followed: where
+  the way there hands over a fixed `true` that chooses another branch, the hint comes all the same.
+- **Not seen:** transactions set up in XML or by a pointcut, `PlatformTransactionManager` used directly, a second transaction manager, several databases. What a reactive method's
+  `@Transactional` covers isn't said, and with Seata's `@GlobalTransactional` there is no hint, as it takes back what the other service did.
 
 **What the Entry points tab shows**
 
@@ -562,14 +627,15 @@ Quartz jobs · 1
 
 | Kind | What counts |
 |---|---|
-| HTTP endpoints | Spring mappings and JAX-RS, as in the Flows tab; servlets (`doGet`, `service`, …) with the paths of `@WebServlet` |
+| HTTP endpoints | Spring mappings and JAX-RS, as in the Flows tab; servlets (`doGet`, `service`, …) with the paths of `@WebServlet`; the operations of an actuator `@Endpoint` or `@WebEndpoint` |
 | GraphQL, gRPC | `@QueryMapping`, `@MutationMapping`, `@SubscriptionMapping`, `@SchemaMapping`, `@BatchMapping`; methods of a class that extends a generated `…ImplBase` |
-| WebSocket and RSocket | `@MessageMapping`, `@SubscribeMapping`, `@OnOpen`, `@OnMessage`, `@OnClose`, `@OnError`, Spring's `WebSocketHandler` |
-| Messages | Kafka, RabbitMQ and JMS (annotation, or a class that implements the library's `MessageListener` or one of its variants), SQS, Pulsar, Spring Cloud Stream (`@StreamListener`, or a `Consumer` or `Function` bean) |
-| Jobs | `@Scheduled`, Quartz jobs, Spring Batch jobs, tasklets, readers, processors and writers |
-| Events | `@EventListener`, `@TransactionalEventListener`, `ApplicationListener` |
+| WebSocket and RSocket | `@MessageMapping`, `@SubscribeMapping`, `@OnOpen`, `@OnMessage`, `@OnClose`, `@OnError`, the methods of Spring's `WebSocketHandler` that get a message (not those for a connection that opens, closes or fails) |
+| AI tools | What a language model may call: `@Tool` of Spring AI and LangChain4j, `@McpTool`, `@McpResource`, `@McpPrompt` |
+| Messages | Kafka, RabbitMQ and JMS (annotation, or a class that implements the library's `MessageListener` or one of its variants), SQS, Pulsar, Spring Cloud Stream (`@StreamListener`, or a `Consumer` or `Function` bean), RocketMQ (`RocketMQListener`) |
+| Jobs | `@Scheduled`, `@XxlJob`, Quartz jobs, Spring Batch jobs, tasklets, readers, processors and writers |
+| Events | `@EventListener`, `@TransactionalEventListener`, `ApplicationListener`, Guava's `@Subscribe` |
 | Start-up | `CommandLineRunner`, `ApplicationRunner`, `@PostConstruct`, `InitializingBean`, `SmartInitializingSingleton`, `Lifecycle.start`, `ServletContextListener`; `main` methods |
-| Exception handlers, beans | Closed at first and counted apart: they are no work coming in |
+| Exception handlers, beans, aspects | Closed at first and counted apart: they are no work coming in. An aspect (`@Around`, `@Before`, …) says what it runs around |
 
 - **Filter:** type words of a path, topic, class, method, package or module; a row must have all of them.
 - **Opening:** double-click or Enter opens the method. **Flow from here** is in the toolbar and in the right-click menu.
@@ -578,12 +644,53 @@ Quartz jobs · 1
 - **When:** it looks in the background, and only once you open the tab. After an edit it says that the list is older; Refresh, or opening
   the tab again, makes it new. After an import it makes the list new by itself while you look at it.
 - **Copy as Text** copies the list, closed groups too; with a filter, what the filter shows.
-- **Only named:** an application's own events. The method that calls `publishEvent` says which event it sends; the listeners each have a flow of their own.
 - **Not seen:** routes built at run time (a `RouterFunction`, a gateway's configuration), calls by reflection, callers in other
-  repositories, code that isn't Java. Listeners of frameworks not in the table (RocketMQ, XXL-Job, Netflix DGS) aren't known either.
-- **A team's own annotation** counts when it carries a web mapping. One that carries `@KafkaListener`, `@Scheduled`, `@EventListener` or another of
-  the table isn't known: such a method is under "may be called dynamically" in the Flows tab.
+  repositories, code that isn't Java. Listeners of frameworks not in the table (Netflix DGS, Akka) aren't known either.
+- **A team's own annotation** counts when it carries one of the table's annotations: a mapping, `@KafkaListener`, `@Scheduled`, `@Tool` and so on. Not followed
+  are those of JAX-RS, `@PostConstruct`, and `@OnMessage` and its like. One that only the project's own code looks for isn't known either: such a
+  method is under "may be called dynamically" in the Flows tab, with the annotation's name ("VmManager.state has @MessageHandler, the project's own").
+- **Actuator:** the address is the usual one, `/actuator/…`. A project that moves them all (`management.endpoints.web.base-path`) has them elsewhere.
+- **A name many libraries share** (`@Tool`, `@Before`, `@Subscribe`) counts only when the file's import says whose it is.
 - **Not listed:** "a method only a library calls" of the Flows tab. A large project has hundreds, mostly parsers and converters.
+
+**What the Table tab shows**
+
+Who uses a table of the database. Right-click an entity's name, a query in the code, a mapper's statement or a word of an SQL file and choose
+**Who Uses This Table**. The tab comes with the first question and can be closed; in its box you can type another table's name. It needs no branch.
+
+```text
+orders: 2 places that write it, 3 places that read it, 1 entity, 1 repository found in the code
+Writes · 2
+  OrderRepository.reset · @Query
+  OrderService.place · OrderRepository.save
+Reads · 3, 1 changed in this branch
+  OrderDao.all · modified in this branch · SQL in a string
+  OrderMapper: select findOpen · mapper XML
+  OrderRepository.findByState · query by its name
+Through the entity · 2
+  Order · @Entity
+  OrderRepository · JpaRepository
+```
+
+| Found | How |
+|---|---|
+| Entities | `@Entity`, `@Table`, `@TableName`, a class in MyBatis-Plus's `BaseMapper<…>`; without a name in the code, the one Spring Boot makes of the class (`OrderItem` is `order_item`); `@JoinTable`, `@CollectionTable`, `@SecondaryTable` |
+| Repositories | An interface or class that extends one for the entity: `JpaRepository<Order, Long>`, `BaseMapper<Order>`, a project's own `…Dao<Order>`, or its own class that extends one of these for every entity (`BaseMapperX<Order>`) |
+| Calls on a repository | `orders.save(order)`, `orders::deleteById`, MyBatis-Plus's `getById` and `updateById`, also those of a project's own `BaseDao<Order>` and of its class behind every repository (`repositoryBaseClass`), when their code asks the database. The method's first word says whether it writes or reads |
+| Queries by a method's name | Spring Data's `findByState`, `deleteByCustomer`: nobody wrote the query, but it uses the table and its columns |
+| JPA and Hibernate by hand | `entityManager.persist(order)`, `session.get(Order.class, id)`, and `from(Order.class)` of a criteria query |
+| Queries in annotations | `@Query` and `@NamedQuery` (they name the class), native ones and `@Select`, `@Insert`, `@Update`, `@Delete` (they name the table) |
+| Mapper files | Statements of MyBatis XML, with their `<include>` parts |
+| SQL in the code | Texts that are SQL, put together over several lines, from constants of other files too, and with `String.format` |
+
+- **Opening:** double-click or Enter opens the place. **Flow from here** draws its method, and says how work gets to it.
+- **More than 25 places** in one group are put together by class, closed at first.
+- **Not listed:** tests, and migrations: those have their own hint, which names the tables.
+- **Not seen:** calls on a project's own base class of services (`alertService.get(id)`, inherited from its `BaseService<Alert>`), a table's name that is put together when the code runs, queries of Querydsl and jOOQ, views and triggers in the database, other repositories, code that isn't Java.
+  "No use found in the code" therefore never means that nobody uses the table.
+- **A method that calls the same one twice** is one row. A call whose name says neither, such as `flush()`, has none.
+- **Through another table's entity:** `customers.save(customer)` can also save its orders (`cascade`). The orders' list doesn't say so.
+- **Limit:** 1,000 files with the name in them are read, first those that are most likely to use the table; when there are more, the tab says how many.
 
 **What the What to test tab shows**
 
@@ -934,7 +1041,7 @@ Buddy's switch doesn't limit those. Look at that page's list before you connect 
 ## Install in your own IntelliJ
 
 Settings → Plugins → gear icon → Install Plugin from Disk → pick
-`%LOCALAPPDATA%\ReviewBuddy\build\distributions\ReviewBuddy-1.1.0.zip` → OK. The first install needs no restart.
+`%LOCALAPPDATA%\ReviewBuddy\build\distributions\ReviewBuddy-1.2.0.zip` → OK. The first install needs no restart.
 
 **Updating** to a newer zip the same way asks for a restart: IntelliJ does that for every plugin installed from disk over
 an older copy. On 2026.2 you can avoid it: uninstall Review Buddy, press OK, then install the new zip. IntelliJ may then
@@ -942,7 +1049,7 @@ show "Restart advised", because it still holds some of the old copy in memory; t
 uninstalling asks for a restart too, once Review Buddy has been used.
 
 **Review Buddy AI** (optional) installs the same way, from
-`%LOCALAPPDATA%\ReviewBuddy\build-ai\distributions\ReviewBuddyAI-1.1.0.zip`. Install Review Buddy first. Without it IntelliJ
+`%LOCALAPPDATA%\ReviewBuddy\build-ai\distributions\ReviewBuddyAI-1.2.0.zip`. Install Review Buddy first. Without it IntelliJ
 puts the add-on in place but doesn't load it, and says that it needs Review Buddy; the add-on starts once Review Buddy is
 there.
 
@@ -958,7 +1065,7 @@ empty the API key field and press OK before you uninstall.
 | `src/main/kotlin/.../reviewbuddy/diff` | Reads the branch's changes from git: base branch (or the "Compare with" one), merge-base, changed files, +/− counts, whether local master is behind its remote copy in a way that changes the diff; where HEAD points, read straight from `.git` for the 2-second check; making IntelliJ read again the files a checkout outside the IDE changed (`FreshFiles`); which part of the branch to show (`CompareScope`): all, what isn't committed, or one commit |
 | `src/main/kotlin/.../reviewbuddy/settings` | What to compare, kept per project in `.idea/workspace.xml`: "Compare with" per repository, and the repository picked; the part of the branch shown, until the IDE closes |
 | `src/main/kotlin/.../reviewbuddy/psi` | Compares the base and branch versions of each Java file member by member |
-| `src/main/kotlin/.../reviewbuddy/sql` | MyBatis mapper XML read from its text: statements by id, compared statement by statement, and the SQL shape that same-edit groups use |
+| `src/main/kotlin/.../reviewbuddy/sql` | MyBatis mapper XML read from its text: statements by id, compared statement by statement, and the SQL shape that same-edit groups use; `MigrationTables`: which tables a migration changes (`TableNames` for SQL, `ChangeLogTables` for Liquibase, `TableChanges` for what is left at the end); `TableUses`: every place that uses a table (`RepositoryCalls` for `orders.save(order)` and the like, `MapperSql` for a mapper's statement, `SqlText` to tell SQL from a sentence) |
 | `src/main/kotlin/.../reviewbuddy/changes` | Importance groups and the Overview's texts |
 | `src/main/kotlin/.../reviewbuddy/graph` | Entry points, callers up / callees down, flows, reading order, the effort score, simple calls; caller counts (shared by the gutter markers and the Hints tab); every entry point of the project, found through the index (`ProjectEntryPoints`); any method's calls in the order they run, with if/else, switch, loops, catch and `a \|\| b()` as blocks (for "Flow from here", and as `RunOrder` for the order of the Flows tab's steps); client chains: setup steps and calls to another server (`ClientChains`); every way that leads to a method (`WayFinder`); from a send to its listeners (`MessageLinks`) and the names both use (`MessageNames`); under which conditions a call runs (`Conditions`) |
 | `src/main/kotlin/.../reviewbuddy/diagram` | Flows as Mermaid text (flowchart and sequence), with a map from each box or message back to its method; what passes between the Diagram tab and Flow Lens; "Flow from here" as a numbered sequence diagram or a flowchart, with a way to the method in front of it, its filters, size line and reached-from line; block labels broken into lines that fit the block (`BlockLabels`) |
@@ -967,8 +1074,8 @@ empty the API key field and press OK before you uninstall.
 | `src/main/kotlin/.../reviewbuddy/dependencies` | Changed versions. Maven: a pom read from its text (`PomFile`), parents, properties, profiles and BOMs put together (`MavenProject`), how big a jump is (`VersionJump`), the poms on this computer (`LocalMavenRepository`), and the hints (`DependencyHints`). Gradle: a script read from its text (`GradleScript`, `GradleFile`), the catalog (`VersionCatalog`), the build put together (`GradleProject`), Gradle's cache (`LocalGradleCache`), and the hints (`GradleHints`). Both share the wording (`VersionWords`) |
 | `src/main/kotlin/.../reviewbuddy/review` | Reviewed ticks per branch (and apart for a single commit and for uncommitted work), and the code fingerprints that clear them after an edit |
 | `src/main/kotlin/.../reviewbuddy/tour` | The tour's steps (reading order, then the files with no member to stop at) and the author's notes in `.reviewbuddy/tours/<branch>.json`: read, written, matched to steps, compared with the branch's last commit |
-| `src/main/kotlin/.../reviewbuddy/ui` | Tool window: the shared model (one per project, also used by the editor), the Overview, Flows, Diagram, Hints, What to test, Tour, Flow from here and Entry points tabs, the Flow from here right-click action, the gutter markers, the Flow Lens host (JCEF; `FlowLensBrowser` has every picture copied whole, `WheelSteps` collects a gentle pinch), open and diff |
-| `scripts/make-demo-repo.ps1` | Builds a demo repo to try the plugin on (see above) |
+| `src/main/kotlin/.../reviewbuddy/ui` | Tool window: the shared model (one per project, also used by the editor), the Overview, Flows, Diagram, Hints, What to test, Tour, Flow from here, Entry points and Table tabs, the right-click actions "Flow from here" and "Who Uses This Table", the gutter markers, the Flow Lens host (JCEF; `FlowLensBrowser` has every picture copied whole, `WheelSteps` collects a gentle pinch), open and diff |
+| `scripts/make-demo-repo.ps1`, `scripts/demo-stand-ins` | Builds a demo repo to try the plugin on (see above) |
 | `scripts/sync-flow-lens.ps1` | Copies Flow Lens from `personal-apps` (a committed version only) into `src/main/resources/web/` |
 | `src/main/resources/web/flow-lens.html` | Flow Lens, the diagram viewer, as one offline file. Copied, never edited here: its second line names the `personal-apps` commit |
 | `scripts/ui-check.ps1` | Screenshots, clicks, right-clicks and keys on the sandbox IDE for manual checks; refuses to click unless the IDE is in front |
