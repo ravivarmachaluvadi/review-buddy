@@ -5,6 +5,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiMethodCallExpression
 import com.intellij.psi.PsiReference
+import com.intellij.psi.PsiReferenceExpression
 import java.util.IdentityHashMap
 import java.util.PriorityQueue
 
@@ -94,6 +95,7 @@ class WayFinder(
                 isEntry = found.values.first().entries.any { it.second.node.key == start.node.key },
                 why = if (entries.isEmpty()) why(whole) else "",
                 sentBy = found.values.first().callers.map { it.caller }.filter { it.message != null }.map { it.code.node.display }.distinct(),
+                isEvent = found.values.first().callers.any { it.caller.message?.event == true },
                 searchStopped = searchStopped,
             )
         }
@@ -222,15 +224,21 @@ class WayFinder(
                 served.map { it.node } + steps.map { it.found.code.node },
                 served.map { WayCall(CallSite(null, null)) } + calls,
                 whole.stop?.let { reason(whole.top.found, it) },
+                (whole.served ?: steps.first().found.code).let { Entering(setOf(CallGraphBuilder.firstWay(it)), around(it)) },
             )
         }
 
+        private fun around(code: CallGraphBuilder.Code): Around? = (code as? CallGraphBuilder.MethodCode)?.let { Transactions.around(it.method) }
+
         /** One call for each step, the first written; when the method has more calls of the next one, [WayCall.under] speaks for them all. */
         private fun call(caller: CallGraphBuilder.Caller, called: CallGraphBuilder.Code, self: Receivers.Self?): WayCall {
-            val written = caller.references.firstOrNull { it != null } ?: return WayCall(CallSite(null, null))
-            if (caller.message != null) return WayCall(CallSequenceBuilder.siteOf((written as PsiMethodCallExpression).methodExpression.referenceNameElement ?: written), under = Conditions.together(graph.conditions(caller, called)), message = caller.message)
+            val entering = Entering(graph.waysOf(caller).toSet(), around(called))
+            val written = caller.references.firstOrNull { it != null } ?: return WayCall(CallSite(null, null), entering = entering)
+            // `publisher.publishEvent(paid)`, or `paid.forEach(publisher::publishEvent)`
+            val name = (written as? PsiMethodCallExpression)?.methodExpression ?: written as? PsiReferenceExpression
+            if (caller.message != null) return WayCall(CallSequenceBuilder.siteOf(name?.referenceNameElement ?: written), under = Conditions.together(graph.conditions(caller, called)), message = caller.message, entering = entering)
             val target = (written as? PsiReference)?.resolve() as? PsiMethod
-            return WayCall(CallSequenceBuilder.siteOf(written), target?.let(ClientChains::isRemote) == true, Conditions.together(graph.conditions(caller, called, self)))
+            return WayCall(CallSequenceBuilder.siteOf(written), target?.let(ClientChains::isRemote) == true, Conditions.together(graph.conditions(caller, called, self)), entering = entering)
         }
 
         private fun reason(top: Found, stop: Stop): String = when (stop) {
@@ -239,13 +247,16 @@ class WayFinder(
             Stop.CIRCLE -> CIRCLE
             Stop.END -> when {
                 startsInTest && ProjectCode.isTest(top.code.element) -> "test code"
-                onlyTests(top) -> "only tests call ${graph.inFull(top.code).display}"
+                onlyTests(top) -> listOfNotNull("only tests call ${graph.inFull(top.code).display}", NoEntryPoint.named(listOf(end(top)))).joinToString("; ")
                 else -> NoEntryPoint.why(listOf(end(top)), maxCalls)
             }
         }
 
         /** Where [top] ends, with the calls that may be in code nobody reads. A search too. */
-        private fun end(top: Found): CallerWalk = top.end!!.let { end -> end.copy(unread = graph.unread(listOf(top.code).filter { end.dynamicTops.isNotEmpty() }, end.uncreated)) }
+        private fun end(top: Found): CallerWalk = top.end!!.let { end ->
+            val dynamic = listOf(top.code).filter { end.dynamicTops.isNotEmpty() }
+            end.copy(unread = graph.unread(dynamic, end.uncreated), marks = graph.marks(dynamic), named = graph.named(dynamic))
+        }
 
         /** Tests call [top] and nothing else can: no library, no code nobody reads, no function in static code, no main code on another object. Searches: only asked for what is shown. */
         private fun onlyTests(top: Found): Boolean {
@@ -259,7 +270,7 @@ class WayFinder(
             val (tested, others) = ends.partition(::onlyTests)
             return listOfNotNull(
                 others.takeIf { it.isNotEmpty() }?.let { left -> NoEntryPoint.why(left.map(::end), maxCalls) },
-                tested.takeIf { it.isNotEmpty() }?.let { left -> "only tests call ${left.joinToString(", ") { graph.inFull(it.code).display }}" },
+                tested.takeIf { it.isNotEmpty() }?.let { left -> listOfNotNull("only tests call ${left.joinToString(", ") { graph.inFull(it.code).display }}", NoEntryPoint.named(left.map(::end))).joinToString("; ") },
                 CIRCLE.takeIf { whole.any { it.stop == Stop.CIRCLE } },
                 "${NoEntryPoint.PAST_LIMIT} $maxCalls calls".takeIf { whole.any { it.stop == Stop.CUT } },
                 searchStopped.takeIf { searchCut },

@@ -30,8 +30,8 @@ data class EntryPointsRow(
 /** The "Entry points" tab's tree (phase 7h): a group for each kind that was found, in [EntryPointKind]'s order. */
 object EntryPointsTree {
 
-    /** Not work that comes in: Spring calls them when it starts, or when something failed. Closed at first, and counted apart. */
-    val ASIDE = setOf(EntryPointKind.EXCEPTION_HANDLER, EntryPointKind.BEAN)
+    /** Not work that comes in: Spring calls them when it starts, when something failed, or around other methods. Closed at first, and counted apart. */
+    val ASIDE = setOf(EntryPointKind.EXCEPTION_HANDLER, EntryPointKind.BEAN, EntryPointKind.ASPECT)
 
     /**
      * @param change how the branch changed the entry point's own method; [reaches]: how many other changed methods its flow has
@@ -80,7 +80,7 @@ object EntryPointsTree {
 
     private fun row(found: FoundEntryPoint, mark: Mark?, place: String) = EntryPointsRow(
         found.entryPoint.whole,
-        listOfNotNull(found.method.display, sentBy(found.senders), place.ifEmpty { null }).joinToString(" · "),
+        listOfNotNull(found.method.display, sentBy(found.senders, found.entryPoint.kind == EntryPointKind.EVENT), place.ifEmpty { null }).joinToString(" · "),
         mark?.let(::words).orEmpty(),
         mark?.change,
         found.entryPoint.kind,

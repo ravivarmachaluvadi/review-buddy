@@ -20,8 +20,6 @@ import com.intellij.ui.CheckboxTreeListener
 import com.intellij.ui.CheckedTreeNode
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SimpleTextAttributes
-import com.intellij.ui.components.JBLabel
-import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.tree.TreeUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.EditGroup
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.FileReview
@@ -45,6 +43,7 @@ import java.awt.BorderLayout
 import java.awt.datatransfer.StringSelection
 import javax.swing.JPanel
 import javax.swing.JTree
+import javax.swing.ToolTipManager
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 
@@ -57,12 +56,13 @@ import javax.swing.tree.DefaultTreeModel
  */
 class FlowsPanel(private val project: Project, private val model: BranchReviewModel) : SimpleToolWindowPanel(true, true), Disposable {
 
-    private val header = JBLabel().apply { border = JBUI.Borders.empty(6, 8) }
+    private val header = WrappedHeader()
     private val root = CheckedTreeNode()
     private val tree = CheckboxTree(Renderer(), root, CheckboxTreeBase.CheckPolicy(false, false, false, false)).apply {
         isRootVisible = false
         showsRootHandles = true
         toggleClickCount = 0 // double-click opens code; sections toggle in our own handler
+        ToolTipManager.sharedInstance().registerComponent(this) // a file's path, the long row of a same-edit group, and why a transaction starts
     }
     private val navigator = CodeNavigator(project)
     private val ticks = model.ticks
@@ -115,7 +115,7 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
 
     private fun show(snapshot: ReviewSnapshot) {
         when (snapshot) {
-            is ReviewSnapshot.Comparing -> header.text = "Comparing with the base branch…"
+            is ReviewSnapshot.Comparing -> header.show("", "", "Comparing with the base branch…")
             is ReviewSnapshot.Message -> showEmpty(null, snapshot.title, snapshot.detail)
             is ReviewSnapshot.Ready -> {
                 val found = snapshot.flows
@@ -137,7 +137,7 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
         flows = null
         steps = emptyList()
         setRows(emptyList())
-        header.text = TreeTabs.header(title, detail)
+        header.show(title, detail)
         header.toolTipText = null
         tree.emptyText.text = title
     }
@@ -203,7 +203,7 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
         val found = flows ?: return
         progress = progressText()
         val note = if (ready?.importing == true) "The project is still being imported, so flows may be missing." else listOfNotNull(FlowText.guessed(found)?.replace("of them", "of the entry points"), FlowText.farther(found), FlowText.deeper(found.flows)).joinToString("") { "$it. " }.trim()
-        header.text = TreeTabs.header("Effort ${found.effort.score} of 5 · $progress", found.effort.breakdown, note)
+        header.show("Effort ${found.effort.score} of 5 · $progress", found.effort.breakdown, note)
         header.toolTipText = plainTooltip(found.effort.breakdown)
     }
 
@@ -394,7 +394,7 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
         TreeUtil.selectNode(tree, node)
     }
 
-    /** The two or three lines above the tree, as HTML. */
+    /** The two or three lines above the tree. */
     @get:TestOnly
     internal val headerText: String get() = header.text
 
@@ -434,10 +434,12 @@ class FlowsPanel(private val project: Project, private val model: BranchReviewMo
             val flowsRow = (value as? DefaultMutableTreeNode)?.userObject as? FlowsRow ?: return
             val text = textRenderer
             val item = flowsRow.item
+            toolTipText = flowsRow.boundary?.let(::plainTooltip) // null for most: one renderer draws every row
             when {
                 flowsRow.group != null -> {
                     // "4. Same edit in 20 methods (2 with other names or values)  removed `x = escape(x);`"
                     text.icon = AllIcons.Actions.GroupBy
+                    toolTipText = plainTooltip("${flowsRow.label}: ${flowsRow.detail}")
                     FlowsTree.pieces(flowsRow, ticks.anyOutdated(flowsRow.tickKeys)).forEach { piece ->
                         text.append(
                             piece.text,

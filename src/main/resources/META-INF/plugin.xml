@@ -10,38 +10,39 @@
         a single commit, or only what isn't committed yet.</p>
         <ul>
             <li><b>Overview:</b> changed files and methods, sorted by what matters, with the same edit in many places shown once</li>
-            <li><b>Flows:</b> each path from an entry point to the changes, numbered in reading order, with ticks for what you have read</li>
+            <li><b>Flows:</b> each path from an entry point to the changes, numbered in reading order, with ticks for what you have read. It goes on
+            through messages and Spring events, and says where a transaction starts or another thread takes over</li>
             <li><b>Diagram:</b> the same path as a flowchart, with the conditions on its arrows, or as a sequence diagram</li>
-            <li><b>Hints:</b> 11 checks for things that often cause trouble after a merge, such as a changed public signature, a changed
-            query, an empty catch or a new version of a library</li>
+            <li><b>Hints:</b> 13 checks for things that often cause trouble after a merge, such as a changed public signature, a changed
+            query, a call to another service while a transaction is open, or a new version of a library</li>
             <li><b>What to test:</b> which changed methods no test was found for, and what a test should try</li>
             <li><b>Tour:</b> the changes one by one, with notes the author of the branch left for you</li>
-            <li><b>Flow from here:</b> right-click any Java method to see the calls it makes, and every way that leads to it</li>
-            <li><b>Entry points:</b> every endpoint, listener, job and start-up method of the project, without a branch</li>
+            <li><b>Flow from here:</b> right-click any Java method to see the calls it makes, and the ways that lead to it</li>
+            <li><b>Entry points:</b> where work comes into the project: endpoints, listeners, jobs and start-up code, also without a branch</li>
+            <li><b>Table:</b> right-click a database table's name or an entity to see the code that reads or writes the table</li>
         </ul>
         <p>Works best with Spring; JAX-RS, Kafka, JMS, RabbitMQ and MyBatis are known too. It follows calls in Java code only: files in
         other languages are listed but not traced, and calls made by reflection are not found.</p>
         <p>Everything is worked out inside the IDE. Review Buddy sends nothing anywhere, collects no data, and has no AI in it.</p>
     ]]></description>
     <change-notes><![CDATA[
-        <p>New in 1.1.0:</p>
+        <p>New in 1.2.0:</p>
         <ul>
-            <li><b>What to test:</b> a new tab with the changed methods no test was found for, and what a test should try</li>
-            <li><b>Entry points:</b> a new tab with every endpoint, listener, job and start-up method of the project</li>
-            <li><b>Compare with</b> also shows a single commit, or only what isn't committed yet</li>
-            <li><b>Messages:</b> a flow goes on from the method that sends to Kafka, RabbitMQ or JMS to the one that listens</li>
-            <li><b>Conditions:</b> the arrows of a flowchart say when a call runs</li>
-            <li><b>Flow from here</b> also draws a flowchart, and lists every way that leads to the method</li>
-            <li><b>Overview:</b> sections that open and close, and one list of files; long rows wrap instead of being cut off</li>
-            <li>Diagrams leave no old pieces behind after zooming, and you can type the zoom</li>
-            <li><b>Large branches:</b> long flows are cut to a size that can be drawn, and the tabs say what is left out</li>
-            <li><b>Not read:</b> the Overview says which code it can't follow, such as Kotlin or a module that isn't imported, and which
-                classes are missing for some calls</li>
-            <li>Fixed: some flows went through a class that can't run there</li>
-            <li>Fixed: the time of a scheduled job is shown in its own unit, such as seconds</li>
-            <li>Fixed: a long text in a Java or MyBatis file could stop the whole comparison</li>
-            <li>Fixed: the hints called a class new that only moved to another package</li>
-            <li>Much faster in projects that keep large XML files beside the code</li>
+            <li><b>Events:</b> a flow goes on from <code>publishEvent</code> to the Spring listeners that hear the event, and says when: after the
+                commit, in another thread, or never</li>
+            <li><b>Transactions and threads:</b> each step says where a transaction starts, where another one begins, and where work leaves it</li>
+            <li><b>Two new hints:</b> another service is called while a transaction is open, and a deleted method is still named by a call by
+                reflection</li>
+            <li><b>Who uses this table:</b> right-click a table's name, an entity or a migration's hint to see the code that reads or writes it</li>
+            <li><b>Migrations:</b> the hint names the tables that a script creates, changes or drops</li>
+            <li><b>Entry points:</b> also RocketMQ, XXL-Job, AI tools, actuator endpoints, Guava's events, aspects, and methods whose own annotation
+                stands for <code>@KafkaListener</code>, <code>@Scheduled</code> and the like</li>
+            <li><b>Named by reflection:</b> a method that only a call by reflection names is no longer called unused</li>
+            <li><b>Modules:</b> the Overview says which modules a change touches, and in which others its flows start</li>
+            <li>A pinch on a Mac's trackpad zooms the diagram</li>
+            <li>In a narrow tool window, a long name above the list in Tour, Flows and Table goes on in the next line instead of being
+                cut off</li>
+            <li>A double-click in the Tour opens the step you clicked: the list no longer moves away under the mouse</li>
         </ul>
     ]]></change-notes>
 
@@ -56,7 +57,7 @@
     <depends optional="true" config-file="reviewbuddy-maven.xml">org.jetbrains.idea.maven</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <toolWindow id="Review Buddy" anchor="right" icon="/icons/reviewBuddy.svg"
+        <toolWindow id="Review Buddy" anchor="right" icon="/icons/reviewBuddy.svg" canCloseContents="true"
                     factoryClass="io.github.ravivarmachaluvadi.reviewbuddy.ui.ReviewBuddyToolWindowFactory"/>
         <!-- An icon beside each method the branch changed: "Modified · 7 callers · in POST /orders" on hover, a click opens
              its diff. Can be switched off in Settings › Editor › General › Gutter Icons. -->
@@ -78,6 +79,12 @@
                 description="Draw the calls this method makes, in the order they run, as a numbered sequence diagram">
             <!-- Beside Find Usages: at the end of this long menu it was below the visible part -->
             <add-to-group group-id="EditorPopupMenu1.FindRefactor" anchor="after" relative-to-action="FindUsages"/>
+        </action>
+        <!-- Right-click on an entity, in a query, a mapper's statement or an SQL file: the places that use the table, on the "Table" tab -->
+        <action id="ReviewBuddy.WhoUsesTable" class="io.github.ravivarmachaluvadi.reviewbuddy.ui.TableAction"
+                text="Who Uses This Table" icon="/icons/reviewBuddy.svg"
+                description="Find every query, mapper statement, entity and repository in the code that uses the table">
+            <add-to-group group-id="EditorPopupMenu1.FindRefactor" anchor="after" relative-to-action="ReviewBuddy.FlowFromHere"/>
         </action>
         <!-- Empty here: another plugin can add an action for the flow shown, and it comes last in the toolbars of the
              Flows, Diagram and Flow from here tabs. The action finds the flow through SelectedFlow.KEY. -->

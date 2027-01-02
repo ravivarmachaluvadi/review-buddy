@@ -20,7 +20,6 @@ import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.SimpleToolWindowPanel
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -50,6 +49,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.tour.TourText
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Component
+import java.awt.Point
 import java.awt.event.InputEvent
 import java.awt.event.KeyAdapter
 import java.awt.event.KeyEvent
@@ -64,6 +64,8 @@ import javax.swing.JPanel
 import javax.swing.KeyStroke
 import javax.swing.ListCellRenderer
 import javax.swing.ListSelectionModel
+import javax.swing.SwingUtilities
+import kotlin.math.abs
 
 /**
  * The Tour tab: the branch's changes in reading order (the Flows tab's numbering, then the changed files no step covers),
@@ -88,17 +90,49 @@ class TourPanel(
 
     private val header = JBLabel().apply { border = JBUI.Borders.empty(6, 8, 2, 8) }
     private val aboutText = wrapped().apply { font = JBUI.Fonts.label().asItalic() }
-    private val bannerLabel = JBLabel(AllIcons.General.Warning).apply { border = JBUI.Borders.empty(2, 8) }
-    private val stepTitle = JBLabel().apply { border = JBUI.Borders.empty(6, 8, 0, 8) }
+    private val bannerRow = WrappedRow(WrappedText(code = true) { UIUtil.getLabelForeground() }, AllIcons.General.Warning, JBUI.Borders.empty(2, 8))
+    private val stepTitle = WrappedRow(WrappedText(bold = true, code = true) { UIUtil.getLabelForeground() }, border = JBUI.Borders.empty(6, 8, 0, 8))
     private val stepWhere = JBLabel().apply {
         border = JBUI.Borders.empty(0, 8)
         foreground = UIUtil.getContextHelpForeground()
     }
     private val noteText = wrapped()
     private val listModel = DefaultListModel<Row>()
-    private val list = JBList(listModel).apply {
+    private val list = object : JBList<Row>(listModel) {
+        override fun processMouseEvent(e: MouseEvent) {
+            // Before the list selects the row, which changes the box above it
+            if (e.id == MouseEvent.MOUSE_PRESSED) press(e)
+            clicking = e.id == MouseEvent.MOUSE_PRESSED || e.id == MouseEvent.MOUSE_RELEASED
+            try {
+                super.processMouseEvent(e)
+            } finally {
+                clicking = false
+            }
+            if (e.id == MouseEvent.MOUSE_RELEASED) top.released()
+        }
+    }.apply {
         selectionMode = ListSelectionModel.SINGLE_SELECTION
     }
+    private val top = SteadyTop(
+        JPanel().apply {
+            layout = BoxLayout(this, BoxLayout.Y_AXIS)
+            listOf<JComponent>(header, aboutText, bannerRow, stepTitle, stepWhere, noteText).forEach {
+                it.alignmentX = LEFT_ALIGNMENT
+                add(it)
+            }
+        },
+    ) { settle() }
+
+    /** The row of the press before, its time and its place on the screen: what a double-click opens, wherever the list is by then. */
+    private var clicked: Row? = null
+    private var clickedWhen = 0L
+    private var clickedAt: Point? = null
+
+    /** This press is the second of a double-click. */
+    private var again = false
+
+    /** While the list handles a click: it must not scroll under the mouse. */
+    private var clicking = false
     private val navigator = CodeNavigator(project)
     private val ticks = model.ticks
     private val renderer = Renderer()
@@ -138,13 +172,6 @@ class TourPanel(
     internal val canGoBack: Boolean get() = (current ?: 0) > 0
 
     init {
-        val top = JPanel().apply {
-            layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            listOf<JComponent>(header, aboutText, bannerLabel, stepTitle, stepWhere, noteText).forEach {
-                it.alignmentX = LEFT_ALIGNMENT
-                add(it)
-            }
-        }
         setContent(JPanel(BorderLayout()).apply {
             add(top, BorderLayout.NORTH)
             add(ScrollPaneFactory.createScrollPane(list), BorderLayout.CENTER)
@@ -164,8 +191,9 @@ class TourPanel(
         }
         object : DoubleClickListener() {
             override fun onDoubleClick(event: MouseEvent): Boolean {
-                when (val row = list.model.getElementAt(list.locationToIndex(event.point).takeIf { it >= 0 } ?: return false)) {
-                    is Row.Step -> activate(row.index)
+                when (val row = clicked) {
+                    // By its key: the tour can have been built again since the first click
+                    is Row.Step -> activate(tour?.steps?.indexOfFirst { it.key == row.step.key } ?: return false)
                     is Row.Member -> openMember(row.item.member.key)
                     else -> return false
                 }
@@ -189,12 +217,10 @@ class TourPanel(
         // A click on a row's tick box ticks it (the click also selects the row, which opens nothing)
         list.addMouseListener(object : MouseAdapter() {
             override fun mousePressed(e: MouseEvent) {
-                if (e.button != MouseEvent.BUTTON1 || e.clickCount != 1) return
-                val index = list.locationToIndex(e.point).takeIf { it >= 0 } ?: return
-                val bounds = list.getCellBounds(index, index) ?: return
-                val row = listModel.getElementAt(index)
+                if (e.button != MouseEvent.BUTTON1 || again) return
+                val row = rowAt(e.point) ?: return
                 val boxStart = if (row is Row.Member) renderer.memberIndent else 0
-                if (!bounds.contains(e.point) || e.x - bounds.x !in boxStart..boxStart + renderer.boxWidth) return
+                if (e.x !in boxStart..boxStart + renderer.boxWidth) return
                 when (row) {
                     is Row.Step -> toggleReviewed(row.index)
                     is Row.Member -> toggleMember(row.item.member.key)
@@ -216,6 +242,33 @@ class TourPanel(
 
     override fun dispose() {
         disposed = true
+        top.stop()
+    }
+
+    /** The row at [point] of the list; null under the last one. */
+    private fun rowAt(point: Point): Row? {
+        val index = list.locationToIndex(point).takeIf { it >= 0 } ?: return null
+        return listModel.getElementAt(index).takeIf { list.getCellBounds(index, index)?.contains(point) == true }
+    }
+
+    /** Remembers what was clicked. Two presses are one double-click for [DoubleClickListener] when they are as close as here, in time and place. */
+    private fun press(e: MouseEvent) {
+        top.pressed()
+        val at = Point(e.point).also { SwingUtilities.convertPointToScreen(it, list) }
+        again = e.`when` - clickedWhen <= UIUtil.getMultiClickInterval() && clickedAt?.let { abs(it.x - at.x) < NEAR && abs(it.y - at.y) < NEAR } == true
+        if (!again) clicked = rowAt(e.point)
+        clickedWhen = e.`when`
+        clickedAt = at
+    }
+
+    /** The box above the list takes the height it needs. The step stays in sight, unless it was scrolled away since. */
+    private fun settle() {
+        if (disposed) return
+        val row = list.selectedIndex
+        val seen = row >= 0 && list.getCellBounds(row, row)?.intersects(list.visibleRect) == true
+        top.revalidate()
+        validate()
+        if (seen) list.ensureIndexIsVisible(row)
     }
 
     internal fun show(snapshot: ReviewSnapshot) {
@@ -420,7 +473,7 @@ class TourPanel(
         card = emptyList()
         setHeader(text, detail)
         aboutText.isVisible = false
-        bannerLabel.isVisible = false
+        bannerRow.isVisible = false
         listOf(stepTitle, stepWhere, noteText).forEach { it.isVisible = false }
         updatingList = true
         listModel.clear()
@@ -469,12 +522,12 @@ class TourPanel(
         val about = TourText.about(tour)
         aboutText.text = about.orEmpty()
         aboutText.isVisible = about != null
-        bannerLabel.text = banner?.let { "<html>${StringUtil.escapeXmlEntities(it)}</html>" }
-        bannerLabel.isVisible = banner != null
+        bannerRow.text.text = banner.orEmpty()
+        bannerRow.isVisible = banner != null
 
         val step = current?.let(tour.steps::getOrNull)
         stepTitle.isVisible = card.isNotEmpty()
-        stepTitle.text = card.firstOrNull()?.let { "<html><b>${StringUtil.escapeXmlEntities(it)}</b></html>" }
+        stepTitle.text.text = card.firstOrNull().orEmpty()
         stepWhere.isVisible = step != null
         stepWhere.text = card.getOrNull(1)
         noteText.isVisible = step != null
@@ -490,7 +543,7 @@ class TourPanel(
             selected is Row.Member && selected.step == index -> {}
             else -> {
                 list.selectedIndex = stepRows[index]
-                list.ensureIndexIsVisible(stepRows[index])
+                if (!clicking) list.ensureIndexIsVisible(stepRows[index])
             }
         }
         updatingList = false
@@ -680,6 +733,9 @@ class TourPanel(
 
     private companion object {
         const val SKIP_REVIEWED = "reviewbuddy.tour.skipReviewed"
+
+        /** Two presses this many pixels apart are two clicks. */
+        const val NEAR = 4
 
         /** A group member's row is indented by this much (unscaled) under its step. */
         const val MEMBER_INDENT = 24

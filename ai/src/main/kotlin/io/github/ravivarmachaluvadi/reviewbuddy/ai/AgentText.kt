@@ -103,7 +103,7 @@ object AgentText {
             return whole(
                 ready,
                 "One flow of this branch, from its entry point on, in the order the steps run. Each step is called by the one it is\n" +
-                    "indented under, or, where it says \"by message\", gets the message that one sends. A step without \"Added\", \"Modified\" or \"Signature changed\" did not change.",
+                    "indented under, or, where it says \"by message\" or \"by event\", gets the message or the event that one sends. A step without \"Added\", \"Modified\" or \"Signature changed\" did not change.",
                 branch(ready) + "Flow $number of $of: ${clean(flow.entryPoint.label)}\n\n" + kept.joinToString("") { it.text + "\n" },
                 "CUT: $missing of ${all.size} steps aren't shown, ${if (shown.size < all.size && changed == 0) "because this text would be too long; they lead to no change." else "$changed of them changed, because this text would be too long."}".takeIf { missing > 0 },
                 "${simple.size - all.size} simple calls (getters, setters, builder steps) are left out.".takeIf { simple.size > all.size },
@@ -119,16 +119,16 @@ object AgentText {
     private fun lines(root: Path, step: FlowStep, depth: Int = 0): List<Line> {
         fun at(depth: Int, text: String) = "  ".repeat(depth) + "- " + text
         val method = step.method
-        val own = Line(at(depth, line(method.display, step.change?.label, step.byMessage?.let(::byMessage), "new call".takeIf { step.newCall }, "SQL".takeIf { method.sql }, place(root, method))), changed = step.change != null)
+        val own = Line(at(depth, line(method.display, step.change?.label, step.byMessage?.let(::byMessage), step.boundary.shown, "new call".takeIf { step.newCall }, "SQL".takeIf { method.sql }, place(root, method))), changed = step.change != null)
         val removed = step.removed.map { call ->
             Line(at(depth + 1, line("no longer calls ${call.target.display}", if (call.deleted) "deleted on this branch" else OUTSIDE.takeIf { call.target.outsideProject })), changed = true)
         }
-        val sends = step.sends.map { Line(at(depth + 1, line("sends to ${it.message.written}", it.why))) }
+        val sends = step.sends.map { Line(at(depth + 1, line(it.message.sends(it.message.written), it.why))) }
         return listOf(own) + removed + sends + step.children.flatMap { lines(root, it, depth + 1) }
     }
 
     /** Phase 7c. The name as the code has it: one read from a configuration file is told by its key only. */
-    internal fun byMessage(message: MessageName): String = "by message, ${message.written}"
+    internal fun byMessage(message: MessageName): String = message.by(message.written)
 
     /** The keys of the changed methods on it, each once however often it is called. */
     private fun changed(step: FlowStep, into: MutableSet<String> = HashSet()): Set<String> {

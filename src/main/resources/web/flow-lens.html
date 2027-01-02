@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Flow Lens from personal-apps commit 2be214b6cf2ea67bab08fc105e4d8e50d781796b, written by scripts/sync-flow-lens.ps1 on 2026-12-24. Don't edit it here. -->
+<!-- Flow Lens from personal-apps commit 6d65fa7f6b245fc90b612a4f0b8049ef48b78afe, written by scripts/sync-flow-lens.ps1 on 2026-12-31. Don't edit it here. -->
 <!-- data-rcv-mounted="true": a Chrome extension on the laptop ("Raw Code Highlight") shows any page opened from
      disk as plain text unless this is set; the page is opened from disk for offline use. Harmless everywhere else. -->
 <html lang="en" data-rcv-mounted="true">
@@ -254,6 +254,11 @@ html[data-embed] #folderBtn,html[data-embed] #reopenBtn,html[data-embed] #pageTh
 @media (max-width:600px){
   .brand{font-size:0;gap:0;margin-right:0}
   #oneBtn,.zoombar .nlbl{display:none}
+}
+@media (max-width:330px){   /* a tool window as narrow as it gets: the bar takes the whole row, and its buttons share it */
+  .zoombar{left:4px;right:4px;gap:0;justify-content:space-between}
+  .zoombar .btn{flex:0 1 auto;min-width:0;padding:0 4px}
+  #zoomLbl{flex:0 1 48px;min-width:38px}
 }
 </style>
 <script id="mermaid-lib">/* Mermaid 12.4.1, https://github.com/mermaid-js/mermaid
@@ -4807,7 +4812,7 @@ globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;
   var CAP = 500;   /* paths listed at most; a lattice can have millions */
   var FL = window.FlowLens = { lastTraceMs: null, focusSource: null, gliding: false };
   /* ?embed=1: shown inside Review Buddy (an IntelliJ plugin), which hands in each diagram and hears about double-clicks and
-     walk steps through FL.load / select / onOpen / onWalk / theme (set up at the end). Nothing of it changes the page
+     walk steps through FL.load / select / pinch / onOpen / onWalk / theme (set up at the end). Nothing of it changes the page
      without ?embed=1, except that a page that defines window.FLOW_LENS_SOURCE opens that diagram */
   var EMBED = document.documentElement.hasAttribute('data-embed'), HOOK = { open: null, walk: null };
   /* a drawing whose text would show smaller than MIN_TEXT px at Fit opens at READ_TEXT px instead (labels are 14 px) */
@@ -6711,9 +6716,25 @@ globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;
   }
   stage.addEventListener('pointerup', pointerEnd);
   stage.addEventListener('pointercancel', pointerEnd);
+  /* a pinch on a Mac's trackpad doesn't reach a page inside IntelliJ; the plugin hands it in as many small factors around
+     a point of the window (FL.pinch). The drawing follows once a frame. The same fingers send wheel steps too, which would
+     zoom on top of it, so the wheel rests until PINCH_REST ms after the last factor */
+  var PINCH_REST = 150, given = null, givenAt = -PINCH_REST;
+  function pinchBy(f, x, y) {
+    if (!CUR || !VS || !(f > 0) || !isFinite(f)) return;
+    givenAt = performance.now();
+    if (given) { given.f *= f; given.x = x; given.y = y; return; }
+    given = { f: f, x: x, y: y };
+    requestAnimationFrame(function () {
+      var g = given, r = stage.getBoundingClientRect();
+      given = null;
+      zoomAt(g.f, g.x - r.left, g.y - r.top);
+    });
+  }
   stage.addEventListener('wheel', function (e) {
     if (!CUR || e.target.closest('#find,#stageTop')) return;
     e.preventDefault();
+    if (performance.now() - givenAt < PINCH_REST) return;
     if (e.target.closest('#minimap')) { zoomCenter(Math.exp(-e.deltaY * (e.deltaMode ? 33 : 1) * 0.0015)); return; }
     var r = stage.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
     zoomAt(Math.exp(-e.deltaY * k * 0.0015), e.clientX - r.left, e.clientY - r.top);
@@ -7448,6 +7469,8 @@ globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;
       }
       return false;
     },
+    /* one step of a pinch on a Mac's trackpad: zoom by this factor around a point of the window */
+    pinch: pinchBy,
     onOpen: function (fn) { HOOK.open = typeof fn === 'function' ? fn : null; },
     onWalk: function (fn) { HOOK.walk = typeof fn === 'function' ? fn : null; },
     /* the IDE's light or dark theme, not saved as this device's choice */

@@ -23,6 +23,7 @@ import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.javadoc.PsiDocComment
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
+import com.intellij.psi.util.JavaPsiRecordUtil
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import java.util.concurrent.Callable
@@ -122,9 +123,13 @@ internal object JavaMembers {
         if (method.hasModifierProperty(PsiModifier.STATIC)) "static" else "",
         squash(method.typeParameterList?.text),
         squash(method.returnTypeElement?.text),
-        method.parameterList.parameters.joinToString(",") { squash(it.typeElement?.text) },
+        writtenTypes(method).joinToString(",") { squash(it?.text) },
         squash(method.throwsList.text),
     ).joinToString("|")
+
+    /** The parameters' types. A record's short constructor (`Range { … }`) writes none, and stands for the one that takes the record's values. */
+    private fun writtenTypes(method: PsiMethod): List<PsiTypeElement?> =
+        if (JavaPsiRecordUtil.isCompactConstructor(method)) method.containingClass!!.recordComponents.map { it.typeElement } else method.parameterList.parameters.map { it.typeElement }
 
     fun fieldHeader(field: PsiField): String = listOf(
         visibility(field),

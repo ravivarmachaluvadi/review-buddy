@@ -1,6 +1,7 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.ui
 
 import com.intellij.icons.AllIcons
+import com.intellij.ide.ActivityTracker
 import com.intellij.ide.CommonActionsManager
 import com.intellij.ide.DefaultTreeExpander
 import com.intellij.lang.java.JavaLanguage
@@ -304,6 +305,7 @@ class EntryPointsPanel(
         ).joinToString(" ")
         header.text = TreeTabs.header(title, detail)
         tree.emptyText.text = title
+        ActivityTracker.getInstance().inc() // the toolbar's buttons are asked again, not only after the next click
     }
 
     /** The rows that show without unfolding anything. */

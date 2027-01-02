@@ -121,6 +121,9 @@ data class EntryPath(val entryPoint: EntryPoint, val methods: List<MethodNode>, 
  * @param elsewhere methods where a way up ended although they are called: only on objects that don't come this way ([Receivers], phase 7k)
  * @param unread the [dynamicTops] (by key) and the [uncreated] of which "nothing in the code calls it" isn't known or isn't
  *   so, with what to say instead: where a call may be ([NotRead]), or which versions its calls run (phase 7m)
+ * @param marks of the [dynamicTops] (by key) the annotations of the project's own that stand on them, "@MessageHandler": code that looks for
+ *   one may call the method (phase 8b)
+ * @param named of the [dynamicTops] (by key) where a call by reflection names them, "OrderService.java:14" (phase 8c)
  * @param kept classes with a lambda or method reference in static code that makes a call on the chain: it runs when that is called, which
  *   isn't followed (phase 7p)
  */
@@ -137,6 +140,8 @@ data class CallerWalk(
     val elsewhere: List<MethodNode> = emptyList(),
     val unread: Map<String, String> = emptyMap(),
     val kept: List<String> = emptyList(),
+    val marks: Map<String, List<String>> = emptyMap(),
+    val named: Map<String, List<String>> = emptyMap(),
 )
 
 /** Why walks up found no entry point, as the Flows tab and "Flow from here" both say it. */
@@ -148,6 +153,9 @@ object NoEntryPoint {
     /** Before the reason, where a line stands by itself. */
     const val NOT_REACHED = "Not reached from an entry point"
 
+    /** So many annotations of one method are named. */
+    private const val MARKS = 3
+
     fun why(walks: List<CallerWalk>, callerDepth: Int): String {
         val unread = walks.flatMap { it.unread.entries }.associate { it.key to it.value }
         val (maybe, tops) = walks.flatMap { it.dynamicTops }.distinctBy { it.key }.partition { it.key in unread }
@@ -157,6 +165,11 @@ object NoEntryPoint {
         val kept = walks.flatMap { it.kept }.distinct()
         val reasons = ArrayList<String>()
         if (tops.isNotEmpty()) reasons += "may be called dynamically (nothing in the code calls ${tops.joinToString(", ") { it.display }})"
+        val marks = walks.flatMap { it.marks.entries }.associate { it.key to it.value }
+        tops.mapNotNull { top -> marks[top.key]?.let { top.display to it } }.ifEmpty { null }?.let { marked ->
+            reasons += marked.joinToString(", ") { (display, own) -> "$display has ${own.take(MARKS).joinToString(" and ")}" } + ", the project's own"
+        }
+        named(walks)?.let { reasons += it }
         maybe.groupBy({ unread.getValue(it.key) }, { it.display }).forEach { (where, methods) -> reasons += "$where (${methods.joinToString(", ")})" }
         if (uncreated.isNotEmpty()) reasons += "may be created by a framework (nothing in the code creates ${uncreated.joinToString(", ")})"
         maybeCreated.groupBy { unread.getValue(it) }.forEach { (where, classes) -> reasons += "$where (${classes.joinToString(", ")})" }
@@ -169,6 +182,15 @@ object NoEntryPoint {
         if (walks.any { it.notThen }) reasons += "today's ways to it weren't there in this commit, or can't be checked"
         return reasons.ifEmpty { listOf("may be called dynamically (no entry point found)") }.joinToString("; ")
     }
+
+    /** "a call by reflection names verifySql: SqlService.java:190". It never says that it calls it: mostly the code doesn't tell which class is meant. */
+    fun named(walks: List<CallerWalk>): String? {
+        val places = walks.flatMap { it.named.entries }.associate { it.key to it.value }
+        val named = walks.flatMap { it.dynamicTops }.distinctBy { it.key }.mapNotNull { top -> places[top.key]?.let { named(top.display.substringAfterLast('.').substringBefore('('), it) } }
+        return named.distinct().ifEmpty { null }?.joinToString("; ")
+    }
+
+    fun named(method: String, places: List<String>): String = "a call by reflection names $method: ${places.joinToString(", ")}"
 }
 
 /**
@@ -223,7 +245,7 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
     private val runOrders = HashMap<String, List<String>>()
     private val runOrder by lazy { RunOrder(project, messages) }
 
-    private val messages = MessageLinks(project)
+    internal val messages = MessageLinks(project)
 
     /** Sender's key and listener's key → the message. One that is called there too isn't in [byMessage]. */
     private val sentBetween = HashMap<Pair<String, String>, MessageName>()
@@ -243,6 +265,31 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
 
     /** Caller's key and called method's key → when the one calls the other, each different set of conditions once. */
     private val whenCalled = HashMap<Pair<String, String>, LinkedHashSet<List<Condition>>>()
+
+    /** By the same keys, how its calls get there (phase 8d); and by a method's key alone what Spring does around it. An entry point's has no caller. */
+    private val waysIn = HashMap<Pair<String, String>, LinkedHashSet<CallWay>>()
+    private val around = HashMap<String, Around?>()
+
+    /** The methods on the walks so far, by key; one can have become invalid since. */
+    private val methods = HashMap<String, PsiMethod>()
+
+    /** The [methods] one, while the code it was read from is still there. */
+    internal fun methodOf(key: String): PsiMethod? = methods[key]?.takeIf { it.isValid }
+
+    /** What decides where a transaction starts and ends between the steps of the walks so far. For an older commit nothing: that is today's code. */
+    val entering: Map<Pair<String, String>, Entering> get() = if (then == null) waysIn.mapValues { (ends, ways) -> Entering(ways, around[ends.second]) } else emptyMap()
+
+    private fun note(caller: String, called: Code, ways: () -> Collection<CallWay>) {
+        if (then == null) waysIn.getOrPut(caller to called.node.key) { LinkedHashSet() } += ways()
+        if (called is MethodCode) note(called.method, called.node.key)
+    }
+
+    /** Somebody outside the project calls it, or nobody known does: on its bean, if it is one's. */
+    private fun noteFirst(code: Code) = note(NOBODY, code) { listOf(firstWay(code)) }
+
+    private fun note(method: PsiMethod, key: String) {
+        if (then == null && methods.put(key, method) == null) around[key] = Transactions.around(method)
+    }
 
     /** The objects methods run on in the walks so far, by the names [EntryPath.objects] and [CalleeNode.on] give them (phase 7k). */
     private val objects = HashMap<String, Receivers.Self>()
@@ -266,7 +313,7 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
     /** The same for one of [callers] or [senders]. */
     internal fun conditions(caller: Caller, callee: Code, self: Receivers.Self? = null): List<List<Condition>> =
         if (caller.message == null) conditions(caller.code, callee, caller.references, self)
-        else caller.references.filterNotNull().map { Conditions.of(it) + listOfNotNull(caller.oneOf) }.distinct()
+        else caller.references.filterNotNull().map { Conditions.of(it) + listOfNotNull(caller.only[it]) }.distinct()
 
     /** [oneOf]: for a call, that it runs one of several versions. In an older commit's code that can't be asked, so today's calls say it. */
     private fun conditions(caller: Code, callee: PsiElement?, name: String, calls: List<PsiElement>, oneOf: (PsiElement) -> Condition?): List<List<Condition>> {
@@ -311,9 +358,10 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
     /**
      * Code that runs other code, with the [references] that say so: a call's, a `new`'s. A null one is no call written
      * anywhere: a constructor running the fields' initializers, or a subclass's running its parent's. With a [message] the
-     * code calls nothing: it sends that where the references are, and the listener runs [oneOf] several handlers.
+     * code calls nothing: it sends that where the references are, and the listener runs [only] in some cases, as one of several handlers
+     * or for some events.
      */
-    internal class Caller(val code: Code, val message: MessageName? = null, val oneOf: Condition? = null) {
+    internal class Caller(val code: Code, val message: MessageName? = null, val only: Map<PsiElement, Condition> = emptyMap()) {
         val references = ArrayList<PsiElement?>()
     }
 
@@ -404,7 +452,8 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
             ProgressManager.checkCanceled()
             val at = queue.removeFirst()
             val current = at.code
-            val served = (current as? MethodCode)?.let { EntryPointDetector.servedBy(it.method) }.orEmpty()
+            val enters = (current as? MethodCode)?.let { code -> entered.getOrPut(code.node.key) { Enters(EntryPointDetector.servedBy(code.method), EntryPointDetector.detect(code.method)) } }
+            val served = enters?.served.orEmpty()
             if (served.isNotEmpty()) {
                 for ((entryPoint, controller) in served) {
                     if (!wasEntry(controller)) {
@@ -415,7 +464,7 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
                 }
                 continue
             }
-            val entryPoint = (current as? MethodCode)?.let { EntryPointDetector.detect(it.method) }
+            val entryPoint = enters?.here
             if (entryPoint != null) {
                 if (wasEntry(current.method)) enter(entryPoint, at) else lost = true
                 if (!entryPoint.alsoCalled) {
@@ -450,8 +499,16 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
             for (at in way) order[at.code.node.key] = runOrders.getOrPut(at.code.node.key) { runOrderOf(at.code) }
             entryPath(entryPoint, way)
         }
-        return CallerWalk(start.code.node, paths, tops.map(::inFull), cut, uncreated.toList(), loaded.toList(), never.toList(), order, lost, elsewhere.filter { it.node.key !in onward }.map(::inFull), if (paths.isEmpty()) unread(tops, uncreated) else emptyMap(), kept.toList())
+        return CallerWalk(start.code.node, paths, tops.map(::inFull), cut, uncreated.toList(), loaded.toList(), never.toList(), order, lost, elsewhere.filter { it.node.key !in onward }.map(::inFull), if (paths.isEmpty()) unread(tops, uncreated) else emptyMap(), kept.toList(), if (paths.isEmpty()) marks(tops) else emptyMap(), if (paths.isEmpty()) named(tops) else emptyMap())
     }
+
+    /** For [CallerWalk.named]. */
+    internal fun named(tops: List<Code>): Map<String, List<String>> =
+        tops.mapNotNull { top -> (top as? MethodCode)?.let { it.node.key to NamedMethods.places(it.method) } }.filter { it.second.isNotEmpty() }.toMap()
+
+    /** For [CallerWalk.marks]. */
+    internal fun marks(tops: List<Code>): Map<String, List<String>> =
+        tops.mapNotNull { top -> (top as? MethodCode)?.let { it.node.key to EntryPointDetector.ownAnnotations(it.method) } }.filter { it.second.isNotEmpty() }.toMap()
 
     /** Whether [by] makes its calls only in a lambda or as `X::y`: they don't run when its own code does (phase 7p). */
     internal fun isKept(by: Caller): Boolean =
@@ -460,6 +517,7 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
     /** A [way] found going up, walked down again from its entry point: what that holds says on which object the next one runs. Notes how each calls the next. */
     private fun entryPath(entryPoint: EntryPoint, way: List<At>): EntryPath {
         val selves = ArrayList<Receivers.Self?>().apply { add(null) }
+        noteFirst(way.first().code)
         for ((at, called) in way.zipWithNext()) {
             ProgressManager.checkCanceled()
             val self = selves.last()
@@ -469,11 +527,19 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
             selves += stepsDown.getOrPut(Triple(keyOn(ends.first, nameOf(self)), ends.second, at.by)) {
                 whenCalled.getOrPut(keyOn(ends.first, nameOf(self)) to ends.second) { LinkedHashSet() } +=
                     if (at.by == null) conditions(at.code, called.code, emptyList()) else conditions(at.by, called.code, self)
+                note(keyOn(ends.first, nameOf(self)), called.code) { waysOf(at.by) }
                 Optional.ofNullable(objectBelow(at.by, called.code, self))
             }.orElse(null)
         }
         val onThisWay = way.zip(selves) { at, self -> nameOf(Receivers.both(at.self, self)) }
         return EntryPath(entryPoint, way.map { it.code.node }, selves.map(::nameOf), onThisWay)
+    }
+
+    /** How the calls of [caller] get to what it calls (phase 8d). */
+    internal fun waysOf(caller: Caller?): List<CallWay> = when {
+        caller == null -> listOf(CallWay.ITS_OWN)
+        caller.message != null -> caller.references.map { CallWay.of(caller.message, it) }
+        else -> caller.references.map { if (it == null) CallWay.ITS_OWN else CallWay.of(it) }
     }
 
     /** For [CallerWalk.unread]. */
@@ -544,11 +610,19 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
     fun calleesDown(method: PsiMethod): List<CalleeNode> = calleesDown(method, "")
 
     /** The same on the object that [EntryPath.objects] or [CalleeNode.on] of this builder's walks names [on]. */
-    internal fun calleesDown(method: PsiMethod, on: String): List<CalleeNode> =
-        callees(method, level = 1, onPath = listOf(CallTargets.node(method).key to on), objects[on]?.takeIf { it.isValid })
+    internal fun calleesDown(method: PsiMethod, on: String): List<CalleeNode> {
+        noteFirst(MethodCode(method))
+        return callees(method, level = 1, onPath = listOf(CallTargets.node(method).key to on), objects[on]?.takeIf { it.isValid })
+    }
 
     /** [callers] already looked up, by key, while the code is [callersAsOf]: the walks of a large branch share most of their way up. */
     private val callersFound = HashMap<String, List<Caller>>()
+
+    /** What comes in at a method, by its key: the walks up from hundreds of changes meet at the same methods. */
+    private val entered = HashMap<String, Enters>()
+
+    /** @param served as [EntryPointDetector.servedBy] says; [here]: as [EntryPointDetector.detect] does */
+    private class Enters(val served: List<Pair<EntryPoint, PsiMethod>>, val here: EntryPoint?)
     private var callersAsOf = -1L
 
     /**
@@ -599,17 +673,24 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
     /** The code that sends what [code], a listener, listens to, sorted as [callers]. */
     internal fun senders(code: Code): List<Caller> {
         val listener = (code as? MethodCode)?.method ?: return emptyList()
-        val senders = LinkedHashMap<String, Caller>()
+        val senders = LinkedHashMap<String, Pair<Code, MutableList<Sent>>>()
         for (sent in messages.sendersOf(listener)) {
             val sender = enclosingCode(sent.call)?.takeIf { it.node.key != code.node.key } ?: continue
-            if (then != null && !then.sent(sender.element, listener)) {
+            if (!wasSent(sent, sender.element, listener)) {
                 notThen += "${sender.node.key} → ${code.node.key}"
                 continue
             }
-            senders.getOrPut(sender.node.key) { Caller(sender, sent.message, sent.conditions[listener]) }.references += sent.call
+            senders.getOrPut(sender.node.key) { sender to ArrayList() }.second += sent
         }
-        return senders.values.toList()
+        return senders.values.map { (sender, sent) ->
+            val only = sent.mapNotNull { one -> one.conditions[listener]?.let { (one.call as PsiElement) to it } }.toMap()
+            Caller(sender, sent.map { it.to(listener) }.reduce(MessageName::and), only).also { caller -> sent.mapTo(caller.references) { it.call } }
+        }
     }
+
+    /** Whether the commit shown had what [sent] says too, also the method of the project's own that hands it on. */
+    private fun wasSent(sent: Sent, sender: PsiElement, listener: PsiMethod?): Boolean =
+        then == null || then.sent(sender, listener) && sent.through?.let { then.sent(it, null) } != false
 
     /**
      * An instance `main` [cls] declares (Java 25, JEP 512): Java creates [cls] with its no-argument constructor and then
@@ -711,15 +792,16 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
 
         fun recordSent(sent: Sent) {
             val listeners = sent.listeners.filter { listener ->
-                (then == null || then.sent(method, listener)).also { if (!it) notThen += "${caller.node.key} → ${CallTargets.node(listener).key}" }
+                wasSent(sent, method, listener).also { if (!it) notThen += "${caller.node.key} → ${CallTargets.node(listener).key}" }
             }
             for (listener in listeners) {
                 val node = CallTargets.node(listener)
                 add(node, listener)
-                sentBetween[caller.node.key to node.key] = sent.message
+                sentBetween.merge(caller.node.key to node.key, sent.to(listener), MessageName::and)
                 whenCalled.getOrPut(keyOn(caller.node.key, nameOf(self)) to node.key) { LinkedHashSet() } += Conditions.of(sent.call) + listOfNotNull(sent.conditions[listener])
+                note(keyOn(caller.node.key, nameOf(self)), MethodCode(listener)) { listOf(CallWay.of(sent.to(listener), sent.call)) }
             }
-            if (then == null || then.sent(method, null)) sent.unlinked()?.let { sentToNobody.getOrPut(caller.node.key) { LinkedHashSet() } += it }
+            if (wasSent(sent, method, null)) sent.unlinked()?.let { sentToNobody.getOrPut(caller.node.key) { LinkedHashSet() } += it }
         }
 
         CallTargets.impliedConstructor(method)?.let { record(it, null, method) }
@@ -750,6 +832,7 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
             override fun visitMethodReferenceExpression(expression: PsiMethodReferenceExpression) {
                 val target = expression.resolve() as? PsiMethod
                 record(target, target?.let { CallTargets.ownerOf(expression.qualifierExpression, it, expression) }, expression)
+                messages.sent(expression)?.let(::recordSent)
                 super.visitMethodReferenceExpression(expression)
             }
         })
@@ -758,6 +841,8 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
             val (target, calls) = call
             calledBetween += caller.node.key to key
             whenCalled.getOrPut(keyOn(caller.node.key, nameOf(self)) to key) { LinkedHashSet() } += conditions(caller, target, target.name, calls.keys.toList()) { calls[it] }
+            if (then == null) waysIn.getOrPut(keyOn(caller.node.key, nameOf(self)) to key) { LinkedHashSet() } += calls.keys.map { if (it == method) CallWay.ITS_OWN else CallWay.of(it) }
+            if (ProjectCode.isSource(target)) note(target, key)
         }
 
         val order = runOrders.getOrPut(CallTargets.node(method).key) { runOrder.of(method) }
@@ -769,6 +854,14 @@ class CallGraphBuilder internal constructor(private val project: Project, privat
     }
 
     companion object {
+        /** Before an entry point's own method, in [entering]. */
+        internal const val NOBODY = ""
+
+        internal fun firstWay(code: Code): CallWay {
+            val method = (code as? MethodCode)?.method ?: return CallWay(proxied = false)
+            return CallWay(proxied = !Transactions.isTooEarly(method), if (Transactions.isAfterwards(method)) listOf(CallWay.Runner.AFTERWARDS) else emptyList())
+        }
+
         /** [key], a method's, when it runs on the object named [on] (phase 7k). */
         internal fun keyOn(key: String, on: String): String = if (on.isEmpty()) key else "$key on $on"
     }

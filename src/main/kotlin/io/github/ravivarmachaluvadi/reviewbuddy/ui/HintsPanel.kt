@@ -6,6 +6,7 @@ import com.intellij.ide.DefaultTreeExpander
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
@@ -22,6 +23,7 @@ import com.intellij.ui.CheckboxTree
 import com.intellij.ui.CheckboxTreeBase
 import com.intellij.ui.CheckboxTreeListener
 import com.intellij.ui.CheckedTreeNode
+import com.intellij.ui.PopupHandler
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBLabel
@@ -32,6 +34,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.hints.ReviewGuide
 import io.github.ravivarmachaluvadi.reviewbuddy.hints.ReviewGuides
 import io.github.ravivarmachaluvadi.reviewbuddy.review.ReviewState
 import java.awt.BorderLayout
+import java.awt.Component
 import javax.swing.JPanel
 import javax.swing.JTree
 import javax.swing.ToolTipManager
@@ -43,11 +46,13 @@ import javax.swing.tree.DefaultTreeModel
  * code), then the team's review guide (`REVIEW_GUIDE.md` or `.reviewbuddy/guide.md`) as tick boxes. Guide ticks are kept
  * per branch in the workspace file ([ReviewState]); the guide is read again whenever it is saved.
  *
+ * @param ask what "Who Uses orders" does in a migration hint's right-click menu; by default the "Table" tab answers it
  * @param go where a double-clicked hint goes; by default the editor (tests pass their own)
  */
 class HintsPanel(
     private val project: Project,
     private val model: BranchReviewModel,
+    private val ask: (String) -> Unit = { TableAction.show(project, it) },
     private val go: ((ReviewSnapshot.Ready, HintTarget) -> Unit)? = null,
 ) : SimpleToolWindowPanel(true, true), Disposable {
 
@@ -72,6 +77,26 @@ class HintsPanel(
     /** The header's first line, e.g. "5 risk hints · checklist 2 of 7 ticked". */
     internal var title: String = ""
         private set
+
+    private val diffAction = object : DumbAwareAction("Show Diff Against Base", "Compare the selected hint's file with the branch point", AllIcons.Actions.Diff) {
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        override fun update(e: AnActionEvent) {
+            e.presentation.isEnabled = selectedRow()?.hint != null
+        }
+        override fun actionPerformed(e: AnActionEvent) {
+            selectedRow()?.let(::showDiff)
+        }
+    }
+
+    private val openAction = object : DumbAwareAction("Open in Editor", "Open the code the selected hint is about", AllIcons.Actions.EditSource) {
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        override fun update(e: AnActionEvent) {
+            e.presentation.isEnabled = selectedRow()?.hint != null
+        }
+        override fun actionPerformed(e: AnActionEvent) {
+            selectedRow()?.let(::activate)
+        }
+    }
 
     init {
         setContent(JPanel(BorderLayout()).apply {
@@ -238,6 +263,25 @@ class HintsPanel(
     private fun installOpenGestures() {
         val open = { node: DefaultMutableTreeNode -> (node.userObject as? HintsRow)?.takeIf { it.hint != null }?.let(::activate) != null }
         TreeTabs.openWith(tree, doubleClick = open, enter = open)
+        tree.addMouseListener(object : PopupHandler() {
+            override fun invokePopup(comp: Component, x: Int, y: Int) {
+                tree.selectionPath = tree.getPathForLocation(x, y) ?: return
+                val actions = selectedRow()?.let(::menu).orEmpty().ifEmpty { return }
+                ActionManager.getInstance().createActionPopupMenu("ReviewBuddy.Hints", DefaultActionGroup(actions)).component.show(comp, x, y)
+            }
+        })
+    }
+
+    /** What a right-click on [row] offers; nothing on a row without a hint. */
+    internal fun menu(row: HintsRow): List<AnAction> {
+        val hint = row.hint ?: return emptyList()
+        return listOf(openAction, diffAction) + hint.tables.take(MOST_TABLES).map { table ->
+            object : DumbAwareAction() {
+                // Without this an underscore of the name is taken for the key to press, and left out
+                init { templatePresentation.setText("Who Uses $table", false) }
+                override fun actionPerformed(e: AnActionEvent) = ask(table)
+            }
+        }
     }
 
     private fun toolbarActions(): DefaultActionGroup {
@@ -247,24 +291,8 @@ class HintsPanel(
             object : DumbAwareAction("Refresh", "Compare the branch with its base again and read the review guide again", AllIcons.Actions.Refresh) {
                 override fun actionPerformed(e: AnActionEvent) = model.refresh()
             },
-            object : DumbAwareAction("Show Diff Against Base", "Compare the selected hint's file with the branch point", AllIcons.Actions.Diff) {
-                override fun getActionUpdateThread() = ActionUpdateThread.EDT
-                override fun update(e: AnActionEvent) {
-                    e.presentation.isEnabled = selectedRow()?.hint != null
-                }
-                override fun actionPerformed(e: AnActionEvent) {
-                    selectedRow()?.let(::showDiff)
-                }
-            }.also { it.registerCustomShortcutSet(ActionManager.getInstance().getAction("Diff.ShowDiff").shortcutSet, this) },
-            object : DumbAwareAction("Open in Editor", "Open the code the selected hint is about", AllIcons.Actions.EditSource) {
-                override fun getActionUpdateThread() = ActionUpdateThread.EDT
-                override fun update(e: AnActionEvent) {
-                    e.presentation.isEnabled = selectedRow()?.hint != null
-                }
-                override fun actionPerformed(e: AnActionEvent) {
-                    selectedRow()?.let(::activate)
-                }
-            }.also { it.registerCustomShortcutSet(ActionManager.getInstance().getAction("EditSource").shortcutSet, this) },
+            diffAction.also { it.registerCustomShortcutSet(ActionManager.getInstance().getAction("Diff.ShowDiff").shortcutSet, this) },
+            openAction.also { it.registerCustomShortcutSet(ActionManager.getInstance().getAction("EditSource").shortcutSet, this) },
             actions.createExpandAllAction(expander, tree),
             actions.createCollapseAllAction(expander, tree),
         )
@@ -313,6 +341,9 @@ class HintsPanel(
     }
 
     private companion object {
+        /** A longer menu doesn't fit on the screen; the tab takes any name. */
+        const val MOST_TABLES = 15
+
         /** How a guide's path ends, as the file system reports it in a change event. */
         val guideEnds = ReviewGuides.PATHS.map { "/$it" }
     }

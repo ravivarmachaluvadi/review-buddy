@@ -16,12 +16,15 @@ import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiMethodCallExpression
+import com.intellij.psi.PsiMethodReferenceExpression
+import com.intellij.psi.PsiModifierList
 import com.intellij.psi.PsiModifierListOwner
 import com.intellij.psi.PsiNewExpression
 import com.intellij.psi.PsiReferenceExpression
 import com.intellij.psi.PsiType
 import com.intellij.psi.PsiAnnotationMemberValue
 import com.intellij.psi.impl.java.stubs.index.JavaAnnotationIndex
+import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.GlobalSearchScopesCore
 import com.intellij.psi.search.PsiSearchHelper
 import com.intellij.psi.search.UsageSearchContext
@@ -30,36 +33,83 @@ import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import io.github.ravivarmachaluvadi.reviewbuddy.psi.JavaMembers
 
+/** When a `@TransactionalEventListener` hears an event. */
+enum class Phase(val how: String) {
+    BEFORE_COMMIT(", before the commit"),
+    AFTER_COMMIT(", after the commit"),
+    AFTER_ROLLBACK(", after a rollback"),
+    AFTER_COMPLETION(", after the transaction"),
+}
+
+/** What such a listener waits for. [orAtOnce]: where there is no transaction it hears the event right away, as it says `fallbackExecution = true`. */
+data class Waiting(val phase: Phase, val orAtOnce: Boolean)
+
 /**
- * Where a message goes: "Kafka orders", "RabbitMQ exchange shop, key placed", or only "Kafka" when the name isn't known.
+ * Where a message goes: "Kafka orders", "RabbitMQ exchange shop, key placed", or only "Kafka" when the name isn't known. Or, for
+ * an [event] inside a Spring application (phase 8a), what it is: "OrderPlaced", or nothing when that isn't known.
  *
  * @param written the same without any value from the project's configuration files, "Kafka ${topics.orders}": for the
  *   add-on, which gives none of them to an AI
+ * @param how what else there is to say of its way to a listener: ", after the commit, in another thread"
+ * @param waiting for what, when the listener waits for the transaction of whoever publishes it (phase 8d)
  */
-data class MessageName(val text: String, val written: String = text)
+data class MessageName(val text: String, val written: String = text, val event: Boolean = false, val how: String = "", val waiting: Waiting? = null) {
 
-/** " · sent to by OrderEvents.placed": a listener's senders, the first few by name. */
-internal fun sentBy(senders: List<String>): String? =
-    if (senders.isEmpty()) null else "sent to by " + senders.take(SENDERS_SHOWN).joinToString(", ") + if (senders.size > SENDERS_SHOWN) " and ${senders.size - SENDERS_SHOWN} more" else ""
+    /** "by message" or "by event": how a step comes about that nobody calls. */
+    val kind: String get() = if (event) "by event" else "by message"
+
+    /** "by message, Kafka orders", "by event, OrderPlaced, after the commit". [name] is [text] or [written]. */
+    fun by(name: String = text): String = "$kind, $name$how"
+
+    /** "sends to Kafka orders", "publishes event OrderPlaced". */
+    fun sends(name: String = text): String = if (!event) "sends to $name" else if (name.isEmpty()) "publishes an event" else "publishes event $name"
+
+    /** The sender goes on only when the listener is done, so that one runs in its thread and its transaction (phase 8d). */
+    val waits: Boolean get() = event && (how.isEmpty() || how == Phase.BEFORE_COMMIT.how)
+
+    val inAnotherThread: Boolean get() = !event || how.endsWith(ANOTHER_THREAD)
+
+    /** Both, when one method sends the same listener two of them. */
+    fun and(other: MessageName): MessageName =
+        if (text.split(AND).containsAll(other.text.split(AND))) this else copy(text = text + AND + other.text, written = written + AND + other.written)
+
+    internal companion object {
+        private const val AND = " and "
+        const val ANOTHER_THREAD = ", in another thread"
+    }
+}
+
+/** " · sent to by OrderEvents.placed": a listener's senders, the first few by name; those of an [event] publish it. */
+internal fun sentBy(senders: List<String>, event: Boolean = false): String? =
+    if (senders.isEmpty()) null else (if (event) "published by " else "sent to by ") + senders.take(SENDERS_SHOWN).joinToString(", ") + if (senders.size > SENDERS_SHOWN) " and ${senders.size - SENDERS_SHOWN} more" else ""
 
 private const val SENDERS_SHOWN = 5
 
-/** A message sent to no listener that is known, and [why], in words that hold no value of a configuration file. */
+/**
+ * A message sent to no listener that is known, and [why], in words that hold no value of a configuration file. An event can have listeners
+ * and one of these too, for what they don't say: that it goes out of the application, or that somebody hears every event.
+ */
 data class UnlinkedSend(val message: MessageName, val why: String)
 
 /**
- * One call that sends a message. Holds IntelliJ's parsed code: only for inside the read action it was made in.
+ * One call that sends a message, or a method reference that does. Holds IntelliJ's parsed code: only for inside the read action it was made in.
  *
  * @param listeners who gets it, by name; empty: [why] says why nobody is known
- * @param conditions for a listener that is one of several handlers of its class, of which only one runs
+ * @param conditions for a listener that is one of several handlers of its class, of which only one runs; or that hears only some of the events
+ * @param messages for a listener with a word of its own on how it gets there
+ * @param through the project's own method that hands it on, when [call] calls that one
  */
 internal class Sent(
-    val call: PsiMethodCallExpression,
+    val call: PsiExpression,
     val message: MessageName,
     val listeners: List<PsiMethod>,
     val why: String? = null,
     val conditions: Map<PsiMethod, Condition> = emptyMap(),
+    private val messages: Map<PsiMethod, MessageName> = emptyMap(),
+    val through: PsiMethod? = null,
 ) {
+    fun to(listener: PsiMethod): MessageName = messages[listener] ?: message
+
     fun unlinked(): UnlinkedSend? = why?.let { UnlinkedSend(message, it) }
 }
 
@@ -71,7 +121,7 @@ internal class Sent(
  * broker as far as that can be told: never another kind of broker, nor another address, nor an application that uses several.
  * Everything else gives no link and says why. A pattern a listener listens to isn't compared.
  *
- * An application's own events (`publishEvent`) are only named, without their listeners.
+ * An application's own events (`publishEvent`) go by their class, not by a name: [EventLinks] (phase 8a).
  *
  * Not seen: a name that a method gets from its callers, `@SendTo`, queues bound in `@Bean` methods, listeners written as a
  * class, and other libraries.
@@ -88,28 +138,20 @@ internal class MessageLinks(private val project: Project) {
     }
 
     /** Null when [call] sends no message. */
-    fun sent(call: PsiMethodCallExpression): Sent? = when (call.methodExpression.referenceName) {
-        in SENDING -> reader().sent(call)
-        "publishEvent" -> event(call)
-        else -> null
-    }
+    fun sent(call: PsiExpression): Sent? = reader().sent(call)
 
-    /** Spring's own events, inside one application: their listeners aren't looked for, and that is said (phase 7j). */
-    private fun event(call: PsiMethodCallExpression): Sent? {
-        val on = (call.methodExpression.qualifierExpression?.type as? PsiClassType) ?: return null
-        val publisher = on.resolve()?.let { InheritanceUtil.isInheritor(it, PUBLISHER) }
-            ?: ((call.containingFile as? PsiJavaFile)?.let(JavaMembers::importedNames)?.get(on.className) == PUBLISHER)
-        if (!publisher) return null
-        val event = call.argumentList.expressions.firstOrNull()?.type?.presentableText ?: "of an unknown type"
-        return Sent(call, MessageName("event $event"), emptyList(), "the listeners of an application's own events aren't looked for; each has a flow of its own")
-    }
+    /**
+     * Whether the broker [call] sends to is told to hold a message back until the transaction is over (phase 8d): the application sets it up,
+     * by its configuration or in its code.
+     */
+    fun sendsWithTheTransaction(call: PsiMethodCallExpression): Boolean = reader().isHeldBack(call)
 
     /** Every message [method]'s own code sends, in the order written. */
     fun sends(method: PsiMethod): List<Sent> = sendsIn(method)
 
     /** The messages of the whole project's main code that [listener] gets, by file and position. Empty for any other method. */
     fun sendersOf(listener: PsiMethod): List<Sent> = reader().let { reader ->
-        if (reader.listening.none { it.method == listener }) emptyList() else reader.sends.filter { listener in it.listeners }
+        if (reader.listening.none { it.method == listener } && !reader.events.isListener(listener)) emptyList() else reader.sends.filter { listener in it.listeners }
     }
 
     /** The files that may send something, for reading them one at a time with [sendsIn]. */
@@ -125,7 +167,9 @@ internal class MessageLinks(private val project: Project) {
         private val scope = GlobalSearchScopesCore.projectProductionScope(project)
         private val names = MessageNames(project)
         private val brokers = BrokerAddresses(project, names)
-        private val sent = HashMap<PsiMethodCallExpression, Sent?>()
+        private val sent = HashMap<PsiExpression, Sent?>()
+
+        val events = EventLinks(project, names)
 
         val listening: List<Listening> by lazy(::listeners)
 
@@ -138,7 +182,7 @@ internal class MessageLinks(private val project: Project) {
 
         fun files(): List<VirtualFile> {
             val found = HashSet<VirtualFile>()
-            for (name in SENDING) {
+            for (name in SENDING + events.publishing) {
                 ProgressManager.checkCanceled()
                 PsiSearchHelper.getInstance(project).processAllFilesWithWord(name, Searches.java(scope), { file: PsiFile -> file.virtualFile?.let(found::add); true }, true)
             }
@@ -151,13 +195,24 @@ internal class MessageLinks(private val project: Project) {
             code.accept(object : JavaRecursiveElementWalkingVisitor() {
                 override fun visitMethodCallExpression(expression: PsiMethodCallExpression) {
                     super.visitMethodCallExpression(expression)
-                    if (expression.methodExpression.referenceName in SENDING) sent(expression)?.let(found::add)
+                    this@Reader.sent(expression)?.let(found::add)
+                }
+
+                override fun visitMethodReferenceExpression(expression: PsiMethodReferenceExpression) {
+                    super.visitMethodReferenceExpression(expression)
+                    this@Reader.sent(expression)?.let(found::add)
                 }
             })
             return found
         }
 
-        fun sent(call: PsiMethodCallExpression): Sent? = sent.getOrPut(call) { link(call) }
+        fun sent(call: PsiExpression): Sent? {
+            val name = nameOf(call)
+            if (name !in SENDING && name !in events.publishing) return null
+            return sent.getOrPut(call) {
+                (call as? PsiMethodCallExpression)?.takeIf { name in SENDING }?.let(::link) ?: if (name in events.publishing) events.published(call) else null
+            }
+        }
 
         private fun link(call: PsiMethodCallExpression): Sent? {
             val (broker, target) = target(call) ?: return null
@@ -206,6 +261,17 @@ internal class MessageLinks(private val project: Project) {
             this == Broker.RABBITMQ && target is Target.Named && !target.toQueue && ownExchange(application) -> "a template of this application has an exchange of its own"
             this == Broker.JMS && mixesTopics(application) -> "this application has both queues and topics, which can share a name"
             else -> null
+        }
+
+        private val heldBack = HashMap<Pair<String, Broker>, Boolean>()
+
+        fun isHeldBack(call: PsiMethodCallExpression): Boolean {
+            val broker = broker(call.methodExpression.qualifierExpression) ?: return false
+            val application = names.application(call)
+            return heldBack.getOrPut(application to broker) {
+                broker.heldBackBy.any { names.values(application, it).any { value -> !value.isNullOrEmpty() && value != "false" } } ||
+                    broker.heldBackIn.any { set -> brokers.calls(set).any { names.application(it) == application && it.argumentList.expressions.singleOrNull()?.text != "false" } }
+            }
         }
 
         private val exchanges = HashMap<String, Boolean>()
@@ -322,19 +388,31 @@ internal class MessageLinks(private val project: Project) {
 
         // ---- the side that listens ----
 
+        /** Also through a team's own annotation that carries the broker's, from a library too (phase 8b). */
         private fun listeners(): List<Listening> = Broker.entries.flatMap { broker ->
-            JavaAnnotationIndex.getInstance().getAnnotations(broker.listener.substringAfterLast('.'), project, scope).flatMap { annotation ->
+            val found = LinkedHashSet<PsiAnnotation>()
+            closure(setOf(broker.listener.substringAfterLast('.'))) { name, _ ->
                 ProgressManager.checkCanceled()
-                if (!EntryPointDetector.isAnnotation(annotation, broker.listener) || ProjectCode.isTest(annotation)) emptyList() else listening(broker, annotation)
+                JavaAnnotationIndex.getInstance().getAnnotations(name, project, GlobalSearchScope.allScope(project)).mapNotNull { annotation ->
+                    if (annotation.containingFile?.virtualFile?.let(scope::contains) == true) found += annotation
+                    ((annotation.owner as? PsiModifierList)?.parent as? PsiClass)?.takeIf { it.isAnnotationType }?.name
+                }
+            }
+            found.flatMap { annotation ->
+                ProgressManager.checkCanceled()
+                val way = if (ProjectCode.isTest(annotation)) null else EntryPointDetector.way(annotation, broker.listener)
+                way?.let { listening(broker, it) }.orEmpty()
             }
         }.sortedWith(compareBy({ it.method.containingFile?.virtualFile?.path }, { it.method.textOffset }))
 
-        private fun listening(broker: Broker, annotation: PsiAnnotation): List<Listening> {
+        /** @param way from what stands on the method or class to the broker's own annotation */
+        private fun listening(broker: Broker, way: List<PsiAnnotation>): List<Listening> {
+            val annotation = way.first()
             val owner = PsiTreeUtil.getParentOfType(annotation, PsiModifierListOwner::class.java)
             val methods = when (owner) {
                 is PsiMethod -> listOf(owner)
                 // One for each type of message; a parent class may have written them (phase 7o)
-                is PsiClass -> owner.allMethods.filter { broker.handler != null && EntryPointDetector.annotation(it, broker.handler) != null && owner.findMethodBySignature(it, true) == it }
+                is PsiClass -> owner.allMethods.filter { broker.handler != null && EntryPointDetector.way(it, broker.handler) != null && owner.findMethodBySignature(it, true) == it }
                 else -> emptyList()
             }
             if (methods.isEmpty()) return emptyList()
@@ -342,22 +420,22 @@ internal class MessageLinks(private val project: Project) {
             fun named(values: List<PsiAnnotationMemberValue>): List<Name.Known> = values.mapNotNull { value ->
                 names.annotated(value).let { name -> (name as? Name.Known) ?: null.also { unreadable = true } }
             }
-            fun written(on: PsiAnnotation, vararg attributes: String): List<PsiAnnotationMemberValue> =
-                attributes.firstNotNullOfOrNull { on.findDeclaredAttributeValue(it) }?.let(EntryPointDetector::values).orEmpty()
+            fun written(on: List<PsiAnnotation>, vararg attributes: String): List<PsiAnnotationMemberValue> = EntryPointDetector.said(on, *attributes)?.let(EntryPointDetector::values).orEmpty()
+            fun written(on: PsiAnnotation, vararg attributes: String) = written(listOf(on), *attributes)
 
             val bindings = ArrayList<Binding>()
             var address: Name? = null
             val queues = when (broker) {
-                Broker.JMS -> named(written(annotation, "destination"))
+                Broker.JMS -> named(written(way, "destination"))
                 Broker.KAFKA -> {
-                    if (written(annotation, "topicPattern").isNotEmpty()) unreadable = true
-                    address = written(annotation, "properties").map(names::annotated).firstNotNullOfOrNull { property ->
+                    if (written(way, "topicPattern").isNotEmpty()) unreadable = true
+                    address = written(way, "properties").map(names::annotated).firstNotNullOfOrNull { property ->
                         (property as? Name.Known)?.takeIf { it.id.startsWith(BOOTSTRAP) }?.let { it.copy(id = it.id.substring(BOOTSTRAP.length).trimStart(' ', '=', ':')) }
                     }
-                    named(written(annotation, "topics")) + EntryPointDetector.nested(annotation, "topicPartitions").flatMap { named(written(it, "topic")) }
+                    named(written(way, "topics")) + EntryPointDetector.nested(way, "topicPartitions").flatMap { named(written(it, "topic")) }
                 }
                 Broker.RABBITMQ -> {
-                    val bound = EntryPointDetector.nested(annotation, "bindings")
+                    val bound = EntryPointDetector.nested(way, "bindings")
                     for (binding in bound) {
                         val exchange = EntryPointDetector.nested(binding, "exchange").firstOrNull() ?: continue
                         val name = named(written(exchange, "value", "name")).firstOrNull() ?: continue
@@ -365,7 +443,7 @@ internal class MessageLinks(private val project: Project) {
                         val kind = type?.let { (names.constant(it) as? String) ?: it.text.substringAfterLast('.') }?.lowercase() ?: "direct"
                         bindings += Binding(name, kind, named(written(binding, "key")).ifEmpty { listOf(Name.Known("")) })
                     }
-                    named(written(annotation, "queues")) + (EntryPointDetector.nested(annotation, "queuesToDeclare") + bound.flatMap { EntryPointDetector.nested(it, "value") }).flatMap { named(written(it, "value", "name")) }
+                    named(written(way, "queues")) + (EntryPointDetector.nested(way, "queuesToDeclare") + bound.flatMap { EntryPointDetector.nested(it, "value") }).flatMap { named(written(it, "value", "name")) }
                 }
             }
             val application = names.application(annotation)
@@ -380,10 +458,10 @@ internal class MessageLinks(private val project: Project) {
         private val EXTRAS = setOf("MessagePostProcessor", "CorrelationData", "ParameterizedTypeReference")
         private const val BOOTSTRAP = "bootstrap.servers"
 
-        private const val PUBLISHER = "org.springframework.context.ApplicationEventPublisher"
-
         /** The name of every method that sends: a look at it saves resolving each call of the project. */
-        private val SENDING: Set<String> = Broker.entries.flatMap { it.sending }.toSet()
+        private val SENDING: Set<String> = Broker.entries.flatMap { it.sending }.toSet() + EventLinks.PUBLISHES
+
+        private fun nameOf(call: PsiExpression): String? = (call as? PsiMethodCallExpression)?.methodExpression?.referenceName ?: (call as? PsiMethodReferenceExpression)?.referenceName
     }
 }
 
@@ -453,7 +531,9 @@ private class Listening(
 }
 
 /** @param templates the library's types that send; [sending] their methods; [handler] on the methods of a class that listens */
-internal enum class Broker(val label: String, val listener: String, val handler: String?, val templates: List<String>, val sending: List<String>) {
+internal enum class Broker(
+    val label: String, val listener: String, val handler: String?, val templates: List<String>, val sending: List<String>, val heldBackBy: List<String> = emptyList(), val heldBackIn: List<String> = emptyList(),
+) {
     KAFKA(
         "Kafka", EntryPointDetector.KAFKA_LISTENER, EntryPointDetector.KAFKA_HANDLER,
         listOf(
@@ -461,6 +541,7 @@ internal enum class Broker(val label: String, val listener: String, val handler:
             "org.springframework.kafka.core.reactive.ReactiveKafkaProducerTemplate", "org.apache.kafka.clients.producer.Producer", "org.apache.kafka.clients.producer.KafkaProducer",
         ),
         listOf("send", "sendDefault", "sendAndReceive"),
+        heldBackBy = listOf("spring.kafka.producer.transaction-id-prefix"), heldBackIn = listOf("setTransactionIdPrefix"),
     ),
     RABBITMQ(
         "RabbitMQ", EntryPointDetector.RABBIT + "RabbitListener", EntryPointDetector.RABBIT + "RabbitHandler",
@@ -469,11 +550,13 @@ internal enum class Broker(val label: String, val listener: String, val handler:
             "org.springframework.amqp.rabbit.AsyncRabbitTemplate", "org.springframework.amqp.rabbit.core.RabbitMessagingTemplate", "org.springframework.amqp.rabbit.core.RabbitMessageOperations",
         ),
         listOf("send", "sendAndReceive", "convertAndSend", "convertSendAndReceive", "convertSendAndReceiveAsType"),
+        heldBackIn = listOf("setChannelTransacted"),
     ),
     JMS(
         "JMS", EntryPointDetector.JMS_LISTENER, null,
         listOf("org.springframework.jms.core.JmsTemplate", "org.springframework.jms.core.JmsOperations", "org.springframework.jms.core.JmsMessagingTemplate", "org.springframework.jms.core.JmsMessageOperations"),
         listOf("send", "sendAndReceive", "convertAndSend", "convertSendAndReceive"),
+        heldBackBy = listOf("spring.jms.template.session.transacted"), heldBackIn = listOf("setSessionTransacted"),
     ),
 }
 
