@@ -13,6 +13,7 @@ import com.intellij.ui.components.JBTextArea
 import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.Diagram
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramStep
 import java.awt.BorderLayout
 import java.awt.CardLayout
 import java.awt.Font
@@ -45,10 +46,10 @@ internal class DiagramCards(private val browser: DiagramView?) : JPanel(CardLayo
         }
     }
 
-    /** Hands [diagram] over, without showing it yet; [keepView] as in [DiagramView.load]. */
-    fun load(diagram: Diagram, keepView: Boolean) {
+    /** Hands [diagram] over, without showing it yet; [keepView] and [step] as in [DiagramView.load]. */
+    fun load(diagram: Diagram, keepView: Boolean, step: DiagramStep? = null) {
         if (browser != null) {
-            browser.load(diagram.source, keepView, diagram.tips)
+            browser.load(diagram.source, keepView, diagram.tips, step)
         } else {
             text.text = diagram.source
             text.caretPosition = 0

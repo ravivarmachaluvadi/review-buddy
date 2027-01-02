@@ -19,6 +19,12 @@ data class DiagramHit(
     val to: String? = null,
 )
 
+/**
+ * For a diagram that is built step by step (phase 9): its newest step, a message `m3` or an arrow `L_n1_n2_0`, or null before
+ * the first. Flow Lens lights it and brings it into view.
+ */
+data class DiagramStep(val newest: String?)
+
 /** What the caret lights on the diagram: a flowchart box, or a sequence message by its number in the part. */
 sealed interface DiagramSelection {
     data class Box(val id: String) : DiagramSelection
@@ -72,6 +78,13 @@ object DiagramBridge {
     /** Hands the page the texts [TIPS_SCRIPT] shows. An empty map takes the last diagram's away. */
     fun tipsScript(tips: Map<String, String>): String =
         "window.reviewBuddyTips = " + tips.entries.joinToString(", ", "{", "}") { (id, text) -> jsString(id) + ": " + jsString(text) } + ";"
+
+    /** Right and Left in a diagram built step by step (phase 9): Next and Back. Null: the message says something else. */
+    fun stepPress(message: String): StepPress? = when (message) {
+        "step${TAB}next" -> StepPress.Next
+        "step${TAB}back" -> StepPress.Back
+        else -> null
+    }
 
     fun parse(message: String): DiagramHit? {
         val fields = message.split(TAB)
@@ -145,8 +158,8 @@ object DiagramBridge {
     fun keepsView(previous: Diagram?, next: Diagram): Boolean = previous != null && previous.title == next.title && previous.kind == next.kind
 
     /** Draws [source] and then sends [DRAWN]; [keepView] keeps the zoom and position, for a redraw of the same diagram. [tips]: [Diagram.tips]. */
-    fun loadScript(source: String, keepView: Boolean, tips: Map<String, String> = emptyMap()): String =
-        tipsScript(tips) + " FlowLens.load(${jsString(source)}, {keepView: $keepView}).then(window.reviewBuddyDrawn, window.reviewBuddyDrawn);"
+    fun loadScript(source: String, keepView: Boolean, tips: Map<String, String> = emptyMap(), step: DiagramStep? = null): String =
+        tipsScript(tips) + " FlowLens.load(${jsString(source)}, {keepView: $keepView${step?.let { ", step: ${it.newest?.let(::jsString)}" }.orEmpty()}}).then(window.reviewBuddyDrawn, window.reviewBuddyDrawn);"
 
     fun selectScript(selection: DiagramSelection?): String = when (selection) {
         is DiagramSelection.Box -> "FlowLens.select(${jsString(selection.id)});"
@@ -169,7 +182,7 @@ object DiagramBridge {
             "requestAnimationFrame(function(){requestAnimationFrame(function(){s.opacity='';});});})();"
 
     /**
-     * Tells Flow Lens to report double-clicks, walk steps and finished drawings. [send] turns the name of a JavaScript variable holding the
+     * Tells Flow Lens to report double-clicks, walk steps, the keys for the next step and back, and finished drawings. [send] turns the name of a JavaScript variable holding the
      * message into code that hands it to the IDE (`JBCefJSQuery.inject`). Hovering an arrow shows its condition.
      */
     fun hookScript(send: (String) -> String): String = """
@@ -188,6 +201,10 @@ object DiagramBridge {
           };
           FlowLens.onOpen(function (info) { report('open', info); });
           FlowLens.onWalk(function (info) { report('walk', info); });
+          FlowLens.onStep(function (where) {
+            var message = 'step\t' + where;
+            ${send("message")}
+          });
         })();
     """.trimIndent() + "\n" + TIPS_SCRIPT
 }

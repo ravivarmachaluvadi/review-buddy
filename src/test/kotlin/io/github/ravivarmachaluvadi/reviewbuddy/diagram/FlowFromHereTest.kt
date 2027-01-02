@@ -94,6 +94,52 @@ class FlowFromHereTest : LightJavaCodeInsightFixtureTestCase() {
         assertTrue(drawn.callSites.values.all { it.filePath!!.endsWith("shop/order/OrderService.java") })
     }
 
+    // ---- step by step (phase 9a) ----
+
+    private val demo by lazy { demoChanges() }
+
+    private fun steps(vararg presses: StepPress, kind: DiagramKind = DiagramKind.SEQUENCE): FromHere {
+        val changes = demo // writes the demo's code, which the trees are read from
+        fun tree(opened: Set<List<String>>) = StepTree(CallSequenceBuilder.steps(project, opened).build(method("shop.order.OrderService.placeOrder")), opened)
+        var run = StepRun.start(tree(emptySet()), FromHereOptions(), changes)
+        for (press in presses) {
+            run.opens(press)?.let { run = run.with(tree(it), FromHereOptions(), changes) }
+            run = run.press(press)
+        }
+        return FlowFromHere.diagram(run, FromHereOptions(), changes, kind)
+    }
+
+    fun testStepByStepDrawsOnlyWhatWasGoneThrough() {
+        assertEquals("sequenceDiagram\n  autonumber\n  participant p1 as OrderService", steps().diagram.source)
+        val asked = steps(StepPress.Next, StepPress.Choose(0))
+        assertEquals(
+            """
+            sequenceDiagram
+              autonumber
+              participant p1 as OrderService
+              rect rgba(201, 133, 0, 0.18)
+                p1->>p1: calculateTotal · Modified
+              end
+              opt if<br>discountCode<br>!= null
+                rect rgba(46, 158, 79, 0.16)
+                  p1->>p1: applyDiscount · Added · more inside
+                end
+              end
+            """.trimIndent(),
+            asked.diagram.source,
+        )
+        assertEquals("2 calls across 1 class", asked.size)
+        assertEquals(listOf("m1" to 10, "m2" to 12), asked.callSites.map { (id, site) -> id to site.line })
+        assertFalse("more inside" in steps(StepPress.Next, StepPress.Choose(0), StepPress.Into).diagram.source)
+    }
+
+    fun testStepByStepAsAFlowchart() {
+        val source = steps(StepPress.Next, StepPress.Choose(0), kind = DiagramKind.FLOWCHART).diagram.source
+        assertTrue(source, "applyDiscount<br>Added<br>more inside" in source)
+        assertFalse(source, "calculateTotal<br>Modified<br>more inside" in source)
+        assertFalse("more inside" in draw("shop.order.OrderService.placeOrder", FromHereOptions(depth = 1)).diagram.source)
+    }
+
     // ---- what a click opens, and what the caret lights (phase 3b-2) ----
 
     private fun message(action: DiagramAction, index: Int) = DiagramHit(action, message = index, from = "p1", to = "p1")

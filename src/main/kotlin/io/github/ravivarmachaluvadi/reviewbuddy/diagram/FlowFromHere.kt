@@ -4,6 +4,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiMethod
 import io.github.ravivarmachaluvadi.reviewbuddy.changes.ChangeMap
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.BlockKind
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.BlockSteps
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.Boundaries
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.Boundary
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallSequence
@@ -16,6 +17,7 @@ import io.github.ravivarmachaluvadi.reviewbuddy.graph.MessageName
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.MethodNode
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.NoEntryPoint
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SeqBlock
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.SeqBranch
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SeqCall
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SeqEvent
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.SeqSend
@@ -80,6 +82,9 @@ object FlowFromHere {
     /** As in the branch's sequence diagrams. */
     const val MAX_PARTICIPANTS = MermaidGenerator.MAX_PARTICIPANTS
 
+    /** Step by step (phase 9): only what was gone through is there, and no class may change into "Others" halfway. */
+    const val MAX_IN_STEPS = 14
+
     /** With a way to the method in front of it (phase 7g), the Client not counted. */
     const val MAX_WITH_WAY = 7
 
@@ -88,6 +93,8 @@ object FlowFromHere {
 
     /** Says which method on a way is the one picked. */
     private const val PICKED = "picked method"
+
+    private const val MORE = "more inside"
 
     /** The merged participant's key: not a class name, so no class can take its place. */
     private const val OTHERS = "<others>"
@@ -106,23 +113,38 @@ object FlowFromHere {
         kind: DiagramKind = DiagramKind.SEQUENCE,
         way: Way? = null,
         conditions: Boolean = true,
+    ): FromHere = diagram(sequence, options, changes, maxParticipants, kind, way, conditions, steps = false)
+
+    /** The steps taken so far (phase 9): a call that does more, and wasn't gone into, says "more inside". */
+    fun diagram(run: StepRun, options: FromHereOptions, changes: Map<String, ChangeKind>, kind: DiagramKind, way: Way? = null, conditions: Boolean = true): FromHere =
+        diagram(run.sequence, options, changes, MAX_IN_STEPS, kind, way, conditions, steps = true)
+
+    private fun diagram(
+        sequence: CallSequence,
+        options: FromHereOptions,
+        changes: Map<String, ChangeKind>,
+        maxParticipants: Int?,
+        kind: DiagramKind,
+        way: Way?,
+        conditions: Boolean,
+        steps: Boolean,
     ): FromHere {
         val changed = changes.filterValues { it != ChangeKind.MECHANICAL }
         val before = Boundaries.before(way?.entryPoint)
         val first = Boundaries.enter(before, if (way == null) sequence.entering else way.entering, null, way?.methods?.first() ?: sequence.start)
-        val plain = Filter(options, changed).apply(sequence.events)
+        val plain = if (steps) sequence.events else Filter(options, changed).apply(sequence.events)
         val events = Boundaries.mark(way?.let { onto(it, plain) } ?: plain, first.inside, way?.methods?.first() ?: sequence.start)
         val picked = if (way != null && way.methods.size > 1) pickedCall(events, way.methods.size) else null
         val own = picked?.inner ?: events
         // The method's own size and steps, whatever is drawn in front of it
         val ownCalls = ArrayList<SeqCall>().also { collect(own, it) }
         val classes = (listOf(CallSequenceBuilder.classOf(sequence.start)) + ownCalls.flatMap { listOf(it.callerClass, classOf(it)) }).distinct().size
-        val drawing = Drawing(way?.methods?.first() ?: sequence.start, way?.entryPoint, picked, pickedFirst = way != null && picked == null, changed, first)
+        val drawing = Drawing(way?.methods?.first() ?: sequence.start, way?.entryPoint, picked, pickedFirst = way != null && picked == null, changed, first, steps)
         val (diagram, sites, merged, cut) = when (kind) {
             DiagramKind.SEQUENCE -> sequence(sequence.start, drawing, events, maxParticipants ?: if (way == null) MAX_PARTICIPANTS else MAX_WITH_WAY)
             DiagramKind.FLOWCHART -> flowchart(sequence.start, drawing, events, conditions)
         }
-        val size = sizeLine(ownCalls.size, classes, merged, sequence.truncated) + below(ownCalls, options.depth) + if (cut) " · the flowchart stops at $MAX_ARROWS arrows" else ""
+        val size = sizeLine(ownCalls.size, classes, merged, sequence.truncated) + (if (steps) "" else below(ownCalls, options.depth)) + if (cut) " · the flowchart stops at $MAX_ARROWS arrows" else ""
         return FromHere(diagram, sites, size, steps(sequence.start, listOf(own), changed, emptySet()).copy(boundary = picked?.boundary ?: first))
     }
 
@@ -137,7 +159,11 @@ object FlowFromHere {
         val pickedFirst: Boolean,
         val changed: Map<String, ChangeKind>,
         val boundary: Boundary,
+        private val steps: Boolean,
     ) {
+        /** What this call does isn't drawn, and can be gone into. */
+        fun hasMore(call: SeqCall): Boolean = steps && call.more
+
         /** By identity: the method picked may call itself, and that is a call like any other. */
         fun isPicked(call: SeqCall): Boolean = call === picked
     }
@@ -214,7 +240,7 @@ object FlowFromHere {
                         val change = changed[event.method.key]
                         // Mermaid's dotted arrow: a call to another server (phase 4i-1)
                         val line = if (event.remote || event.message != null) "-->>" else "->>"
-                        arrow("${ids.getValue(slot(event.callerClass))}$line${ids.getValue(to)}: ${MermaidGenerator.escape(name)}${pickedMark(drawing.isPicked(event))}${suffix(event, change)}", change, indent)
+                        arrow("${ids.getValue(slot(event.callerClass))}$line${ids.getValue(to)}: ${MermaidGenerator.escape(name)}${pickedMark(drawing.isPicked(event))}${suffix(event, change)}${if (drawing.hasMore(event)) " · $MORE" else ""}", change, indent)
                         targets["m$number"] = event.method
                         sites["m$number"] = event.site
                         if (event.inner.isNotEmpty()) {
@@ -256,6 +282,7 @@ object FlowFromHere {
         val sites = LinkedHashMap<String, CallSite>()
         val arrows = MermaidGenerator.Arrows()
         val sends = HashMap<String, LinkedHashSet<UnlinkedSend>>()
+        val more = HashSet<String>()
         var cut = false
 
         fun id(method: MethodNode): String = ids.getOrPut(method.key) { "n${ids.size + 1}".also { targets[it] = method } }
@@ -271,6 +298,7 @@ object FlowFromHere {
                         val to = id(event.method)
                         val arrow = arrows.add(from, to, if (conditions) event.under else emptyList(), note = "RPC".takeIf { event.remote }, dotted = event.remote, message = event.message, boundary = event.boundary)
                         sites[arrow] = event.site
+                        if (drawing.hasMore(event)) more += to else more -= to
                         emit(event.inner, to)
                     }
                     is SeqSend -> sends.getOrPut(from) { LinkedHashSet() } += event.send
@@ -292,7 +320,7 @@ object FlowFromHere {
         for ((id, method) in targets) {
             if (id == "ep") continue
             val change = drawing.changed[method.key]
-            val text = listOfNotNull(method.display, PICKED.takeIf { id == picked }, change?.label ?: "outside this project".takeIf { method.outsideProject }) + sends[id].orEmpty().flatMap(MermaidGenerator::sendsTo)
+            val text = listOfNotNull(method.display, PICKED.takeIf { id == picked }, change?.label ?: "outside this project".takeIf { method.outsideProject }, MORE.takeIf { id in more }) + sends[id].orEmpty().flatMap(MermaidGenerator::sendsTo)
             lines += "  " + MermaidGenerator.box(id, text, method.sql)
             byStyle.getOrPut(MermaidGenerator.styleOf(change, method.outsideProject)) { ArrayList() } += id
         }
@@ -452,7 +480,7 @@ object FlowFromHere {
      * alone says what it skips ("unless deadline ≤ 0", "unless case 1"). The first branch of "one of these runs" keeps
      * saying so.
      */
-    private fun tidy(block: SeqBlock): SeqBlock? {
+    internal fun tidy(block: SeqBlock): SeqBlock? {
         val kept = block.branches.filter { it.events.isNotEmpty() }
         if (kept.isEmpty()) return null
         if (kept.size == block.branches.size) return block
@@ -492,6 +520,10 @@ object FlowFromHere {
 
     private fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
 
+    /** A walk for going through step by step ([CallSequenceBuilder.steps]), without what [options] hides. */
+    internal fun visible(events: List<SeqEvent>, options: FromHereOptions, changes: Map<String, ChangeKind>): List<SeqEvent> =
+        Filter(options, changes.filterValues { it != ChangeKind.MECHANICAL }).apply(events)
+
     /**
      * Leaves out what [options] hides, keeping anything the branch changed (and the calls that lead to it). A client
      * chain's setup step counts as a simple call (phase 4i-1), with what it calls in turn.
@@ -505,11 +537,14 @@ object FlowFromHere {
                     when {
                         event.method.outsideProject && !options.libraryCalls && !changedHere -> emptyList()
                         (event.method.trivial || event.setup) && !options.simpleCalls && !hasChange(event) -> emptyList()
-                        event.isPrivate && !options.privateMethods && !changedHere -> apply(event.inner).let { inner -> event.entering?.let { Boundaries.through(it, inner) } ?: inner }
+                        event.isPrivate && !options.privateMethods && !changedHere -> apply(event.inner).let { inner -> event.entering?.let { Boundaries.through(it, inner) } ?: inner }.let { inner ->
+                            // Step by step, a `return` in it leaves it, and not the method it is shown in
+                            if (event.path.isEmpty() || inner.isEmpty()) inner else listOf(SeqBlock(BlockKind.SCOPE, listOf(SeqBranch("", inner)), BlockSteps(BlockSteps.METHOD)))
+                        }
                         else -> listOf(event.copy(inner = apply(event.inner)))
                     }
                 }
-                is SeqBlock -> listOfNotNull(tidy(event.copy(branches = event.branches.map { it.copy(events = apply(it.events)) })))
+                is SeqBlock -> event.copy(branches = event.branches.map { it.copy(events = apply(it.events)) }).let { if (it.steps == null) listOfNotNull(tidy(it)) else listOf(it) }
                 is SeqSend -> listOf(event)
             }
         }

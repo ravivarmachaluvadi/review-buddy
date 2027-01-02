@@ -2,6 +2,7 @@ package io.github.ravivarmachaluvadi.reviewbuddy.ui
 
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramBridge
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramSelection
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramStep
 
 /**
  * What [FlowLensBrowser] tells the Flow Lens page, and when, kept apart from JCEF so a test can drive it (a headless IDE
@@ -32,6 +33,7 @@ internal class FlowLensHost(
     /** The diagram the page should show: drawn again if the page reloads. */
     private var source: String? = null
     private var tips: Map<String, String> = emptyMap()
+    private var step: DiagramStep? = null
 
     /** A drawing the page hasn't been given: the browser is hidden, or the page still draws the one before. Only the last is kept. */
     private var pending: Pending? = null
@@ -48,11 +50,12 @@ internal class FlowLensHost(
     /** Set when the page changed theme and the browser hasn't painted its whole view since. */
     private var repaintOwed = false
 
-    fun load(source: String, keepView: Boolean, tips: Map<String, String> = emptyMap()) {
+    fun load(source: String, keepView: Boolean, tips: Map<String, String> = emptyMap(), step: DiagramStep? = null) {
         this.source = source
         this.tips = tips
+        this.step = step
         // The view to keep would be that of the drawing this one replaces, which was never on screen
-        pending = Pending(source, keepView && pending?.keepView != false, tips)
+        pending = Pending(source, keepView && pending?.keepView != false, tips, step)
         flush()
     }
 
@@ -84,7 +87,7 @@ internal class FlowLensHost(
         run(hook)
         tellTheme()
         drawing = false
-        source?.let { pending = Pending(it, keepView = false, tips) }
+        source?.let { pending = Pending(it, keepView = false, tips, step) }
         flush()
     }
 
@@ -120,11 +123,11 @@ internal class FlowLensHost(
         pending = null
         drawing = true
         val mine = ++given
-        run(DiagramBridge.loadScript(next.source, next.keepView, next.tips))
+        run(DiagramBridge.loadScript(next.source, next.keepView, next.tips, next.step))
         later(DRAWN_WITHIN_MS) { if (mine == given && drawing) drawn() }
     }
 
-    private class Pending(val source: String, val keepView: Boolean, val tips: Map<String, String>)
+    private class Pending(val source: String, val keepView: Boolean, val tips: Map<String, String>, val step: DiagramStep?)
 
     private companion object {
         /** A page that has said nothing for so long gets the next drawing all the same: the tab must not keep an old one. */

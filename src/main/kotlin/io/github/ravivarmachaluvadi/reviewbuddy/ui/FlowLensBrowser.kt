@@ -16,7 +16,9 @@ import com.intellij.ui.jcef.JBCefOSRHandlerFactory
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramBridge
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramHit
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramSelection
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramStep
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FlowLensPage
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.StepPress
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
 import org.cef.handler.CefLoadHandlerAdapter
@@ -48,8 +50,9 @@ internal interface DiagramView {
     /**
      * Draws [source]; [keepView] keeps the zoom and position, for a redraw of the same diagram. [tips] are the whole texts of
      * its arrows' conditions, shown on hover ([io.github.ravivarmachaluvadi.reviewbuddy.diagram.Diagram.tips]).
+     * [step]: the diagram is built step by step, and this is its newest.
      */
-    fun load(source: String, keepView: Boolean, tips: Map<String, String>)
+    fun load(source: String, keepView: Boolean, tips: Map<String, String>, step: DiagramStep? = null)
 
     /** Lights a box or message; null clears the highlight. */
     fun select(selection: DiagramSelection?)
@@ -72,7 +75,7 @@ internal interface DiagramView {
  *
  * Only built when JCEF is supported (`JBCefApp.isSupported()`).
  */
-internal class FlowLensBrowser(parent: Disposable, private val onHit: (DiagramHit) -> Unit) : DiagramView {
+internal class FlowLensBrowser(parent: Disposable, private val onHit: (DiagramHit) -> Unit, private val onStep: (StepPress) -> Unit = {}) : DiagramView {
 
     private val browser: JBCefBrowser = JBCefBrowser.createBuilder()
         .setEnableOpenDevToolsMenuItem(false)
@@ -107,7 +110,12 @@ internal class FlowLensBrowser(parent: Disposable, private val onHit: (DiagramHi
         Disposer.register(parent, browser)
         Disposer.register(browser, query)
         query.addHandler { message ->
-            if (message == DiagramBridge.DRAWN) onUiThread { host.drawn() } else DiagramBridge.parse(message)?.let { hit -> onUiThread { onHit(hit) } }
+            val press = DiagramBridge.stepPress(message)
+            when {
+                message == DiagramBridge.DRAWN -> onUiThread { host.drawn() }
+                press != null -> onUiThread { onStep(press) }
+                else -> DiagramBridge.parse(message)?.let { hit -> onUiThread { onHit(hit) } }
+            }
             null
         }
         val client = browser.jbCefClient
@@ -128,7 +136,7 @@ internal class FlowLensBrowser(parent: Disposable, private val onHit: (DiagramHi
         browser.loadURL(FlowLensPage.url(page, startDark))
     }
 
-    override fun load(source: String, keepView: Boolean, tips: Map<String, String>) = host.load(source, keepView, tips)
+    override fun load(source: String, keepView: Boolean, tips: Map<String, String>, step: DiagramStep?) = host.load(source, keepView, tips, step)
 
     override fun select(selection: DiagramSelection?) = host.select(selection)
 

@@ -26,6 +26,14 @@
         <p>Everything is worked out inside the IDE. Review Buddy sends nothing anywhere, collects no data, and has no AI in it.</p>
     ]]></description>
     <change-notes><![CDATA[
+        <p>New in 1.3.0:</p>
+        <ul>
+            <li><b>Flow from here, step by step:</b> a flow too big to read at once opens with only its method. <b>Next</b> draws one call,
+                <b>Go into</b> opens it, <b>Return</b> comes back out. At an <code>if</code>, a <code>switch</code>, a <code>catch</code> or several
+                implementations you choose the way, and only that way is drawn. The newest call is lit and always large enough to read, and the
+                editor shows its line</li>
+            <li>The switch <b>Whole picture | Step by step</b> above the picture changes between the two at any time</li>
+        </ul>
         <p>New in 1.2.0:</p>
         <ul>
             <li><b>Events:</b> a flow goes on from <code>publishEvent</code> to the Spring listeners that hear the event, and says when: after the

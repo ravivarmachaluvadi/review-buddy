@@ -1,11 +1,12 @@
 package io.github.ravivarmachaluvadi.reviewbuddy.ui
 
+import java.awt.Component
 import java.awt.Container
 import java.awt.Dimension
 import java.awt.LayoutManager
 
 /**
- * Lays its components out left to right, as FlowLayout does (gaps before, between and after), going on to a new row
+ * Lays its components out left to right, as FlowLayout does (gaps before, between and after, lower ones in the middle of the row), going on to a new row
  * when the next one doesn't fit; a component wider than a whole row is narrowed to it.
  *
  * Its preferred height is worked out for [room], the width the container is about to get: Swing asks a container for
@@ -28,9 +29,9 @@ internal class WrappingRowLayout(private val hgap: Int, private val vgap: Int, p
         arrange(target, target.width, place = true)
     }
 
-    override fun addLayoutComponent(name: String?, comp: java.awt.Component?) = Unit
+    override fun addLayoutComponent(name: String?, comp: Component?) = Unit
 
-    override fun removeLayoutComponent(comp: java.awt.Component?) = Unit
+    override fun removeLayoutComponent(comp: Component?) = Unit
 
     /** Rows for a container [width] wide: their size, and with [place] the components' bounds. */
     private fun arrange(target: Container, width: Int, place: Boolean): Dimension {
@@ -40,10 +41,16 @@ internal class WrappingRowLayout(private val hgap: Int, private val vgap: Int, p
         var y = insets.top + vgap
         var rowHeight = 0
         var widest = 0
+        val row = ArrayList<Component>()
+        fun endRow() {
+            if (place) row.forEach { it.setLocation(it.x, y + (rowHeight - it.height) / 2) }
+            row.clear()
+        }
         for (component in target.components.filter { it.isVisible }) {
             val size = component.preferredSize
             val w = minOf(size.width, inner)
             if (x > 0 && x + hgap + w > inner) {
+                endRow()
                 y += rowHeight + vgap
                 x = 0
                 rowHeight = 0
@@ -53,7 +60,9 @@ internal class WrappingRowLayout(private val hgap: Int, private val vgap: Int, p
             x += w
             widest = maxOf(widest, x)
             rowHeight = maxOf(rowHeight, size.height)
+            row += component
         }
+        endRow()
         val height = if (rowHeight == 0) insets.top + insets.bottom else y + rowHeight + vgap + insets.bottom
         return Dimension(insets.left + insets.right + 2 * hgap + widest, height)
     }

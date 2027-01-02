@@ -39,12 +39,20 @@ import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramAction
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramHit
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramKind
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramSelection
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramStep
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FlowFromHere
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FromHere
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FromHereOptions
 import io.github.ravivarmachaluvadi.reviewbuddy.diagram.FromHerePlace
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.PictureSize
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.StepNext
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.StepPress
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.StepRun
+import io.github.ravivarmachaluvadi.reviewbuddy.diagram.StepTree
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallPath
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallSequence
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallSequenceBuilder
+import io.github.ravivarmachaluvadi.reviewbuddy.graph.CallSite
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPoint
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.EntryPointKind
 import io.github.ravivarmachaluvadi.reviewbuddy.graph.Flow
@@ -77,6 +85,8 @@ import javax.swing.Timer
  *   is drawn in front of the method; the only one is picked at once.
  * - The picture doesn't wait for the ways: they are looked for after it, and only when the code changed. Only a new method
  *   waits for them [waysWaitMs], so that its picture isn't drawn twice in a moment.
+ * - Under them the switch "Whole picture | Step by step" (phase 9, [StepBar]). Step by step, the picture holds the calls gone through so
+ *   far ([StepRun]), the newest lit, and the editor shows the line of each. After an edit it goes on from the same step.
  * - Toolbar: kind of picture (remembered per project), depth (1–6), and whether simple calls, library calls and private methods are drawn. Simple calls is the same
  *   setting as in the Flows and Diagram tabs; the others are remembered per project. Refresh, Copy as Mermaid, Open in
  *   Browser.
@@ -142,7 +152,7 @@ class FromHerePanel(
         add(waysPane)
         isVisible = false
     }
-    private val browser: FlowLensBrowser? = if (jcefSupported) FlowLensBrowser(this, ::hit) else null
+    private val browser: FlowLensBrowser? = if (jcefSupported) FlowLensBrowser(this, ::hit, ::press) else null
     private val cards = DiagramCards(browser)
 
     /** Lights a step on the diagram, or none (null): Flow Lens, or [light] in the tests, which have no JCEF. */
@@ -156,6 +166,23 @@ class FromHerePanel(
 
     /** What the last drawing is made from: another way or kind is drawn from it at once. */
     private var picture: Picture? = null
+
+    /** Where the reader is, step by step; kept while the whole picture shows. */
+    private var run: StepRun? = null
+
+    /** What the reader switched to for this method; null: the flow's size says. */
+    private var switched: Boolean? = null
+
+    /** Whether the flow was too large to read in this window when it was opened, or its kind of picture changed ([PictureSize]). */
+    private var tooLarge = false
+
+    /** The code of a call gone into is being read, and what was pressed meanwhile. */
+    private var reading = false
+    private val waiting = ArrayDeque<StepPress>()
+
+    /** The line the editor was just sent to by a step: the caret landing there picks nothing. */
+    private var followed: FromHerePlace.Line? = null
+    internal val bar = StepBar({ stepByStep = it }, ::press, ::follow) { width }.apply { isVisible = false }
     private var current: FromHere? = null
 
     /** The ways to the method, null until they are known, and the state of the code they were found in. */
@@ -222,12 +249,25 @@ class FromHerePanel(
     val sizeLine: String get() = sizeLabel.text
     val lineTooltips: List<String?> get() = listOf(titleLabel, reachedLabel, sizeLabel).map { it.toolTipText }
 
+    /** What the page was told is the newest step; null for the whole picture (for the tests, as [stepping]). */
+    internal var newest: DiagramStep? = null
+        private set
+    internal val stepping: Boolean get() = reading
+
+    var stepByStep: Boolean
+        get() = run != null && (switched ?: tooLarge)
+        set(value) {
+            switched = value
+            if (picture != null) render()
+        }
+
     val waysKnown: Boolean get() = ways != null
     val waysVisible: Boolean get() = waysPane.isVisible
     val waysTitle: String get() = waysLabel.text
 
     /** The list's rows: "None", the ways, and what isn't listed. */
     val wayRows: List<String> get() = waysModel.items
+    val rowsInView: Int get() = waysList.visibleRowCount
     var pickedRow: Int
         get() = waysList.selectedIndex
         set(value) {
@@ -242,7 +282,9 @@ class FromHerePanel(
         set(value) {
             if (value != kind) props.setValue(KIND, value.name, DiagramKind.SEQUENCE.name)
             syncKindBox()
-            if (current != null) render()
+            if (current == null) return
+            judgeSize()
+            render()
         }
 
     var depth: Int
@@ -271,7 +313,10 @@ class FromHerePanel(
 
     init {
         setContent(JPanel(BorderLayout()).apply {
-            add(header, BorderLayout.NORTH)
+            add(JPanel(BorderLayout()).apply {
+                add(header, BorderLayout.NORTH)
+                add(bar, BorderLayout.CENTER)
+            }, BorderLayout.NORTH)
             add(cards, BorderLayout.CENTER)
         })
         toolbar = JPanel(BorderLayout()).apply {
@@ -339,6 +384,10 @@ class FromHerePanel(
         methodName = listOfNotNull(method.containingClass?.name, method.name).joinToString(".")
         current = null
         picture = null
+        run = null
+        switched = null
+        reading = false
+        waiting.clear()
         ways = null
         waysStamp = -1
         pickedId = null
@@ -386,8 +435,9 @@ class FromHerePanel(
         if (stale) return
         val options = FromHereOptions(depth = depth, simpleCalls = model.showSimpleCalls, libraryCalls = libraryCalls, privateMethods = privateMethods)
         val changes = changes
+        val opened = run?.opened.orEmpty()
         val started = System.nanoTime()
-        ReadAction.nonBlocking(Callable { work(pointer, options, changes) })
+        ReadAction.nonBlocking(Callable { work(pointer, options, changes, opened) })
             .inSmartMode(project)
             .expireWith(this)
             .coalesceBy(this)
@@ -399,12 +449,90 @@ class FromHerePanel(
             .submit(AppExecutorUtil.getAppExecutorService())
     }
 
-    private class Picture(val sequence: CallSequence, val options: FromHereOptions, val changes: Map<String, ChangeKind>, val isTest: Boolean)
+    private class Picture(val sequence: CallSequence, val steps: StepTree, val options: FromHereOptions, val changes: Map<String, ChangeKind>, val isTest: Boolean) {
+        /** The whole of it, for its size and for other plugins' actions, whatever is drawn. */
+        val whole: FromHere by lazy { FlowFromHere.diagram(sequence, options, changes) }
+    }
 
     /** In a read action. Null when the method is gone. */
-    private fun work(pointer: SmartPsiElementPointer<PsiMethod>, options: FromHereOptions, changes: Map<String, ChangeKind>): Picture? {
+    private fun work(pointer: SmartPsiElementPointer<PsiMethod>, options: FromHereOptions, changes: Map<String, ChangeKind>, opened: Set<CallPath>): Picture? {
         val method = pointer.element?.takeIf { it.isValid } ?: return null
-        return Picture(CallSequenceBuilder(project, options.depth).build(method), options, changes, ProjectCode.isTest(method))
+        return Picture(CallSequenceBuilder(project, options.depth).build(method), steps(method, opened, options), options, changes, ProjectCode.isTest(method))
+    }
+
+    /** A flow that can't be read in this window opens step by step. Not asked again for an edit or a new window size: the picture would change under the reader. */
+    private fun judgeSize() {
+        val picture = picture ?: return
+        val whole = if (kind == DiagramKind.SEQUENCE) picture.whole else FlowFromHere.diagram(picture.sequence, picture.options, picture.changes, kind = kind, conditions = model.showConditions)
+        val room = cards.size
+        tooLarge = !PictureSize.readable(whole.diagram, if (room.width > 0) room.width else USUAL_WIDTH, if (room.height > 0) room.height else USUAL_HEIGHT)
+    }
+
+    private fun steps(method: PsiMethod, opened: Set<CallPath>, options: FromHereOptions) =
+        StepTree(CallSequenceBuilder.steps(project, opened, privates = !options.privateMethods).build(method), opened)
+
+    // ---- step by step ----
+
+    /** A button of the [bar], or an arrow key on the picture. What can't be done now does nothing. */
+    internal fun press(press: StepPress) {
+        if (!stepByStep) return
+        waiting += press
+        if (!reading) pressWaiting()
+    }
+
+    private fun pressWaiting() {
+        var moved = false
+        var site: CallSite? = null
+        while (true) {
+            val press = waiting.firstOrNull() ?: break
+            val run = run ?: break
+            val opens = run.opens(press)
+            if (opens != null) {
+                read(opens)
+                break
+            }
+            waiting.removeFirst()
+            if (!run.can(press)) continue
+            val next = run.press(press)
+            this.run = next
+            moved = true
+            // The newest step's line, or that of the condition when nothing came before it
+            site = if (next.step != run.step || next.next !is StepNext.Question) next.lastSite else (next.next as StepNext.Question).site
+        }
+        if (moved) {
+            render()
+            site?.let(::follow)
+        }
+    }
+
+    /** Reads the code of a call that is gone into for the first time, in the background; then the presses go on. */
+    private fun read(opened: Set<CallPath>) {
+        val pointer = pointer ?: return
+        val picture = picture ?: return
+        reading = true
+        ReadAction.nonBlocking(Callable { pointer.element?.takeIf { it.isValid }?.let { steps(it, opened, picture.options) } })
+            .inSmartMode(project)
+            .expireWith(this)
+            .coalesceBy(this, bar)
+            .finishOnUiThread(ModalityState.any()) { tree ->
+                if (pointer !== this.pointer) return@finishOnUiThread
+                reading = false
+                val now = this.picture
+                if (tree == null || now == null) {
+                    waiting.clear()
+                    return@finishOnUiThread
+                }
+                run = run?.with(tree, now.options, now.changes)
+                pressWaiting()
+            }
+            .submit(AppExecutorUtil.getAppExecutorService())
+    }
+
+    /** The editor shows the line of a step, or of a condition, and the keyboard stays where it is. */
+    private fun follow(site: CallSite) {
+        val place = FromHerePlace.Line(site.filePath ?: return, site.line ?: return, site.column)
+        followed = place
+        open(place, false)
     }
 
     /** Looks for the ways to the method in the background, unless they are those of the code as it is. */
@@ -437,6 +565,9 @@ class FromHerePanel(
         return ways.ways.firstOrNull { it.id == pickedId } ?: ways.ways.singleOrNull()?.takeIf { ways.rest() == null }
     }
 
+    /** Step by step begins with the method: the way to it is in front only when the reader picked it. */
+    private fun drawnWay(): Way? = if (stepByStep && pickedId == null) null else way()
+
     /** A row picked in the list. The one that counts the rest is none: the row before stays. */
     private fun pick(row: Int) {
         val ways = ways ?: return
@@ -463,8 +594,8 @@ class FromHerePanel(
             if (ways == null || !listed) return
             val all = ways.ways.size + ways.more
             waysLabel.text = "$WAYS: ${if (ways.uncounted) "more than " else ""}$all ${if (all == 1) "way" else "ways"}"
-            waysList.visibleRowCount = minOf(rows.size, SHOWN_ROWS)
-            val row = way()?.let { ways.ways.indexOf(it) + 1 } ?: 0
+            waysList.visibleRowCount = minOf(rows.size, if (stepByStep) SHOWN_ROWS_IN_STEPS else SHOWN_ROWS)
+            val row = drawnWay()?.let { ways.ways.indexOf(it) + 1 } ?: 0
             if (row != waysList.selectedIndex) {
                 waysList.selectedIndex = row
                 waysList.ensureIndexIsVisible(row)
@@ -485,12 +616,22 @@ class FromHerePanel(
         if (result == null) {
             current = null
             picture = null
+            run = null
             waysWait.stop()
             showStatus("$methodName no longer exists. $START")
             return
         }
         val first = picture == null
         picture = result
+        val run = run
+        if (run == null) {
+            this.run = StepRun.start(result.steps, result.options, result.changes)
+            judgeSize()
+        } else if (result.steps.opened.containsAll(run.opened)) {
+            this.run = run.with(result.steps, result.options, result.changes)
+        } else {
+            recompute() // a call was gone into while the code was read: once more, with that call
+        }
         methodName = result.sequence.start.display
         if (logNext || millis > SLOW_MS) LOG.info("Review Buddy: flow from $methodName worked out in $millis ms")
         logNext = false
@@ -505,26 +646,35 @@ class FromHerePanel(
     /** Draws the last picture with the way and the kind picked. On the UI thread; nothing is looked up. */
     private fun render() {
         val picture = picture ?: return
-        val way = way()
-        val drawn = FlowFromHere.diagram(picture.sequence, picture.options, picture.changes, kind = kind, way = way, conditions = model.showConditions)
+        val run = run.takeIf { stepByStep }
+        val way = drawnWay()
+        val drawn = if (run == null) {
+            FlowFromHere.diagram(picture.sequence, picture.options, picture.changes, kind = kind, way = way, conditions = model.showConditions)
+        } else {
+            FlowFromHere.diagram(run, picture.options, picture.changes, kind, way, model.showConditions)
+        }
         current = drawn
         drawnWithConditions = model.showConditions
         ActivityTracker.getInstance().inc()
         // A narrow tool window cuts a long line off (seen on apache/dolphinscheduler): hovering it shows all of it
         showLine(titleLabel, "From ${drawn.diagram.title}")
         showLine(reachedLabel, ways?.let { FlowFromHere.reachedFrom(it, picture.isTest, imports.running) } ?: LOOKING)
-        showLine(sizeLabel, drawn.size)
+        showLine(sizeLabel, if (run == null) drawn.size else "In the whole picture: " + picture.whole.size.replaceFirstChar(Char::lowercase))
+        bar.show(run != null, this.run)
+        bar.isVisible = true
+        depthBox.isEnabled = run == null
         fillWays()
         status = ""
         header.isVisible = true
-        display(drawn.diagram, listOf(drawn.diagram.title, drawn.diagram.kind, way?.id))
+        display(drawn.diagram, listOf(drawn.diagram.title, drawn.diagram.kind, way?.id, run != null), run?.let { DiagramStep(if (it.step == 0) null else drawn.callSites.keys.lastOrNull()) })
     }
 
-    private fun display(diagram: Diagram, of: List<Any?>) {
-        if (diagram.source != drawnSource) {
+    private fun display(diagram: Diagram, of: List<Any?>, step: DiagramStep?) {
+        if (diagram.source != drawnSource || step != newest) {
             draws++
             lit = null
-            cards.load(diagram, keepView = of == drawnOf)
+            newest = step
+            cards.load(diagram, keepView = of == drawnOf, step)
             drawnSource = diagram.source
             drawnOf = of
         }
@@ -534,6 +684,7 @@ class FromHerePanel(
     private fun showStatus(text: String) {
         status = text
         header.isVisible = false
+        bar.isVisible = false
         drawnSource = null
         cards.showStatus(text)
     }
@@ -566,6 +717,12 @@ class FromHerePanel(
                 caretsRead++
                 val drawn = current ?: return@finishOnUiThread
                 val selection = FlowFromHere.selection(drawn, path, line, key, column)
+                val followed = followed
+                this.followed = null
+                if (followed != null && followed.filePath == path && followed.line == line) {
+                    lit = selection
+                    return@finishOnUiThread
+                }
                 if (selection == lit) return@finishOnUiThread
                 lit = selection
                 lightStep?.invoke(selection)
@@ -587,7 +744,8 @@ class FromHerePanel(
     override fun uiDataSnapshot(sink: DataSink) {
         super.uiDataSnapshot(sink)
         val ready = compared ?: return
-        val drawn = current?.takeIf { it.root.hasChange() } ?: return
+        // All of it also step by step: what these actions are about is the flow, not how far the reader is
+        val drawn = (if (stepByStep) picture?.whole else current)?.takeIf { it.root.hasChange() } ?: return
         sink[SelectedFlow.KEY] = SelectedFlow(ready.root, ready.map, Flow(EntryPoint(EntryPointKind.METHOD, drawn.diagram.title), drawn.root), reachedFromLine.takeIf { ways != null })
     }
 
@@ -639,6 +797,9 @@ class FromHerePanel(
         /** Rows of the list shown before it scrolls. */
         const val SHOWN_ROWS = 6
 
+        /** The buttons need room too, and what is left is the picture's. */
+        const val SHOWN_ROWS_IN_STEPS = 2
+
         /** How long a new method's picture waits for the ways to it. */
         const val WAYS_WAIT_MS = 700
 
@@ -646,6 +807,10 @@ class FromHerePanel(
 
         /** How long the code must rest before the diagram is drawn again. */
         const val REDRAW_DELAY_MS = 500
+
+        /** The room of a picture that isn't laid out yet. */
+        const val USUAL_WIDTH = 700
+        const val USUAL_HEIGHT = 600
 
         /** How long the caret rests before its step lights. */
         const val CARET_DELAY_MS = 250

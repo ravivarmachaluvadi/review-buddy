@@ -124,6 +124,12 @@ class DiagramBridgeTest : TestCase() {
             """window.reviewBuddyTips = {"L_n1_n2_0": "if a \u003c \"b\"\nif c"}; FlowLens.load("x", {keepView: true}).then(window.reviewBuddyDrawn, window.reviewBuddyDrawn);""",
             DiagramBridge.loadScript("x", keepView = true, tips = mapOf("L_n1_n2_0" to "if a < \"b\"\nif c")),
         )
+        assertEquals(
+            "step by step (phase 9)",
+            """window.reviewBuddyTips = {}; FlowLens.load("x", {keepView: true, step: "m3"}).then(window.reviewBuddyDrawn, window.reviewBuddyDrawn);""",
+            DiagramBridge.loadScript("x", keepView = true, step = DiagramStep("m3")),
+        )
+        assertTrue("before the first step", "{keepView: false, step: null}" in DiagramBridge.loadScript("x", keepView = false, step = DiagramStep(null)))
         assertEquals("""FlowLens.select("n2");""", DiagramBridge.selectScript(DiagramSelection.Box("n2")))
         assertEquals("""FlowLens.select({message: 3});""", DiagramBridge.selectScript(DiagramSelection.Message(3)))
         assertEquals("""FlowLens.select(null);""", DiagramBridge.selectScript(null))
@@ -142,6 +148,8 @@ class DiagramBridgeTest : TestCase() {
         assertTrue(script, "'\\t'" in script)
         assertTrue("and says when a drawing is finished", Regex("""window\.reviewBuddyDrawn = function \(\) \{\s*var message = 'drawn';\s*IDE\.send\(message\);\s*};""").containsMatchIn(script))
         assertNull("which is no click", DiagramBridge.parse(DiagramBridge.DRAWN))
+        assertTrue("and the keys for Next and Back", Regex("""FlowLens\.onStep\(function \(where\) \{\s*var message = 'step\\t' \+ where;\s*IDE\.send\(message\);\s*}\);""").containsMatchIn(script))
+        assertEquals(listOf(StepPress.Next, StepPress.Back, null, null), listOf("step\tnext", "step\tback", "step\tagain", "drawn").map(DiagramBridge::stepPress))
         assertTrue("and hovering an arrow shows its condition", DiagramBridge.TIPS_SCRIPT in script)
     }
 

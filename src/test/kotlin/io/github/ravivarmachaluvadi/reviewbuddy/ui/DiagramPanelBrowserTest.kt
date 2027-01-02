@@ -40,7 +40,7 @@ class DiagramPanelBrowserTest : LightJavaCodeInsightFixtureTestCase() {
         val lit = ArrayList<DiagramSelection?>()
         var tips: Map<String, String> = emptyMap()
 
-        override fun load(source: String, keepView: Boolean, tips: Map<String, String>) {
+        override fun load(source: String, keepView: Boolean, tips: Map<String, String>, step: io.github.ravivarmachaluvadi.reviewbuddy.diagram.DiagramStep?) {
             this.tips = tips
             loads += source to keepView
         }
